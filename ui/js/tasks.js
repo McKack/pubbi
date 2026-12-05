@@ -16,7 +16,7 @@ const ghArg = (s, re) => [...s.matchAll(re)].map(m => m[2] ?? m[3] ?? m[4]);
 function issueGuess(pid, d) {
   const cmd = String(d.detail?.command || ''), t = team[pid];
   if (!/\bgh\s+issue\s+(create|close|edit|reopen)\b/.test(cmd) || !Array.isArray(t?.tasks)) return;
-  ISSUE_TOOL[d.id] = pid; ISSUE_LINK[d.id] = cmd.split(/ghs+issues+create/).slice(1).map(seg => !/suggestion/.test(seg));
+  ISSUE_TOOL[d.id] = pid; ISSUE_LINK[d.id] = cmd.split(/ghs+issues+create/).slice(1).map(seg => !/suggestion/.test(seg));
   for (const seg of cmd.split(/\bgh\s+issue\s+create\b/).slice(1)) {
     if (!/clauracle/.test(seg)) continue;
     const title = ghArg(seg, /(?:--title|-t)\s+("([^"]*)"|'([^']*)'|(\S+))/g)[0]; if (!title) continue;
@@ -547,7 +547,7 @@ const webSimple = () => document.body.classList.contains('simple'), prevOf = pid
 const webUp = () => webSimple() ? PVBOX.isConnected : !RC() && tab === 'web';
 // the preview that is still the newest thing in the chat (notes like "Fresh session" don't count), also from an earlier session: it is reused, never a second one
 const pvLive = pid => { const l = logs[pid] || []; for (let i = l.length - 1; i >= 0; i--) { if (l[i].kind !== 'note') return l[i].part === 'preview' ? l[i] : null; } return null; };
-const webShow = () => { if (!webSimple()) return webUp() ? drawWeb() : barR('web'); const e = pvLive(cur);
+const webShow = () => { if (!webSimple()) return webUp() ? drawWeb() : barR('web'); pvRan(cur); const e = pvLive(cur);
   if (e?.old) { delete e.old; saveLog(cur); drawLog(); } else if (e && webUp()) drawWeb(); else { prevDrop(); addEntry(cur, {kind: 'part', part: 'preview', text: 'Preview'}); drawLog(); } toEnd(true); };
 const prevDrop = () => { logs[cur] = (logs[cur] || []).filter(e => e.part !== 'preview'); delete PVBOX.dataset.pid; PVBOX.remove(); saveLog(cur); };
 function prevClose() { const v = prevOf(cur); if (v.on) prevPick(); if (PVFLOAT) prevFloat(false, true); prevDrop(); drawLog(); syncWeb(); }
@@ -587,7 +587,7 @@ async function drawWeb() {
   // only this project's own server: from its build log, else one that runs out of its folder (found below); else an empty page
   let url = webUrl[cur] || '';
   if (!url) { url = (builds[cur]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || ''; if (url) webUrl[cur] = webAuto[cur] = url; }
-  { const e = chat && url && pvLive(cur); if (e && e.url !== url) { e.url = url; saveLog(cur); } } // so a restart later says "Previous session stopped"
+  if (url && cur && PVRAN[cur] !== url) { PVRAN[cur] = url; localStorage.pvran = JSON.stringify(PVRAN); } // so a restart later says "Previous session stopped"
   const opts = BROWSERS.flatMap(b => (b.profiles.length ? b.profiles : [{dir: '', name: 'default'}]).map(p =>
     `<option value='${esc(JSON.stringify([b.exe, p.dir]))}'>${esc(b.name)} | ${esc(p.name)}${p.user ? ' (' + esc(p.user) + ')' : ''}</option>`)).join('');
   let phone = '';
@@ -622,7 +622,12 @@ async function drawWeb() {
 const prevH = () => { const l = $('log'), w = PVBOX.querySelector('#web, .phone')?.getBoundingClientRect(), under = w ? l.scrollHeight - FOL.pad - l.scrollTop + l.getBoundingClientRect().top - w.bottom : 0;
   return Math.max(180, Math.round(l.clientHeight - 64 - (pvLive(cur) ? Math.max(60, under) : 110))); };
 // a preview that showed a page before (the app or the session was restarted since): it offers to start that again in the same place
-const webNone = () => { const was = !!pvLive(cur)?.url; return empty(was ? 'Previous session stopped' : `Nothing is running for ${esc(P()?.name || 'this project')}`, P()?.build.run ? `<button class="btn sm" onclick="stepGo(this, 'run')">${icon('play')}${was ? 'Restart' : 'Run'}</button>`
+// projects whose page the preview has shown (kept across restarts): nothing running now means that session stopped
+let PVRAN = {}; try { PVRAN = JSON.parse(localStorage.pvran || '{}'); } catch {}
+const PVBOOT = Date.now();
+// a preview from an earlier app run or session counts as "ran" (seen before the preview is replaced, see webShow)
+const pvRan = pid => { if (!PVRAN[pid] && (logs[pid] || []).some(x => x.part === 'preview' && (x.old || Date.parse(x.ts) < PVBOOT))) { PVRAN[pid] = 'earlier'; localStorage.pvran = JSON.stringify(PVRAN); } return !!PVRAN[pid]; };
+const webNone = () => { const was = pvRan(cur); return empty(was ? 'Previous session stopped' : `Nothing is running for ${esc(P()?.name || 'this project')}`, P()?.build.run ? `<button class="btn sm" onclick="stepGo(this, 'run')">${icon('play')}${was ? 'Restart' : 'Run'}</button>`
   : `<button class="btn sm" onclick="openManager(cur); jumpTo('[data-f=p-build]')">Set the Run command</button>`); };
 async function webOwn() { const pid = cur, u = webUrl[pid] || '', port = localPort(u);
   if (u && (!port || webAuto[pid] !== u)) return;
