@@ -17,6 +17,19 @@ static ONE: Mutex<()> = Mutex::new(());
 /// project → sites the user let the AI use there (until Pubbi restarts).
 static SITES: Mutex<Option<HashMap<String, HashSet<String>>>> = Mutex::new(None);
 const OFF: f64 = -20000.0;
+/// The page says it won't sign in here (embedded browsers are refused by Google's sign-in and some others).
+fn refuses_embedded(page: &str) -> bool {
+    let t = page.to_lowercase();
+    ["this browser or app may not be secure", "browser or app may not be secure", "nettleseren eller appen er kanskje ikke sikker",
+     "use a secure browser", "this browser is not supported", "disallowed_useragent"].iter().any(|p| t.contains(p))
+}
+#[cfg(test)]
+#[test]
+fn sees_refused_sign_in() {
+    assert!(refuses_embedded("Couldn't sign you in\nThis browser or app may not be secure. Learn more"));
+    assert!(!refuses_embedded("Google Play Console: Sign in"));
+}
+
 /// Pointer questions waiting for the user's thumbs: id → (project, site, step key, the element's name, the step's words).
 static JUDGE: std::sync::LazyLock<Mutex<HashMap<String, (String, String, String, String, String)>>> = std::sync::LazyLock::new(Default::default);
 
@@ -794,7 +807,15 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
             emit(app, "webyours", json!({"pid": pid, "lit": true, "label": step, "judge": ask}));
             return text(if ask.is_some() { "Pubbi points at it and asks the user whether it's the right place; a thumbs down comes back to you as a message." } else { "Pubbi points at it (the user confirmed this place before)." }.into())
         }
-        "open" | "read" => return text(snapshot(&v, &here).await?),
+        "open" | "read" => {
+            let s = snapshot(&v, &here).await?;
+            if !refuses_embedded(&s) { return text(s) }
+            // Google and a few others refuse sign-in in an embedded browser: the user goes on in their own, with steps
+            let url = v.url().map(|u| u.to_string()).unwrap_or_default();
+            emit(app, "webblocked", json!({"pid": pid, "url": url, "host": v.url().ok().and_then(|u| u.host_str().map(String::from)).unwrap_or_default()}));
+            return text(format!("{s}\n\n(Pubbi) This site refuses sign-in inside Pubbi's browser. Pubbi offers the user to open it in their own browser. \
+                Give them the remaining steps there as a short numbered list (what to press, in the site's own words), then end the turn: they tell you when it's done."))
+        }
         "console" => { let s = page(&v, json!({"do": "logs"})).await?; return text(match s.as_str().unwrap_or("") { _ if !loc => "Only for local pages.".into(), "" => "No errors or warnings.".into(), s => hide_taken(s) }) }
         "eval" => {
             if !loc { return Err("eval works on local pages only".into()) }
