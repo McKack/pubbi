@@ -947,3 +947,10 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 .fillrow > input.grow { flex:2 1 14rem; min-width:0; min-height:40px; }
 .fkeep { display:flex; align-items:center; gap:6px; flex:none; font-size:var(--fs-sm); color:var(--dim); } .fkeep input { width:18px; height:18px; accent-color:var(--accent); }
 @container (max-width: 560px) { .fillrow { flex-wrap:wrap; } .fillrow .fl { width:auto; flex:1; } .fillrow > input.grow { flex-basis:100%; order:3; } }
+/* the preview's address bar; while nothing runs it says so and holds the Run/Restart button at its right end (tasks.js webIdle) */
+.wbar { position:relative; display:flex; min-width:0; container-type:inline-size; } .wbar > input { flex:1; min-width:0; }
+.wbar > .wrun { position:absolute; right:6px; top:6px; bottom:6px; min-height:0; height:auto; padding:0 12px; gap:5px; font-size:var(--fs-sm); border:0; background:var(--soft); color:var(--accent2); } .wbar > .wrun:hover { background:color-mix(in srgb, var(--accent) 30%, var(--soft)); } .wbar > .wrun .i { width:14px; height:14px; }
+.wbar.idle:not(.typed) > input { padding-right:7.5rem; } .wbar.typed > .wrun { display:none; }
+.wbar.idle > input::placeholder { font-size:var(--fs-sm); }
+/* too narrow for both (a phone, both side panels open): the button stands beside the bar */
+@container (max-width: 270px) { .wbar > .wrun { position:static; flex:none; margin-left:6px; padding:0 14px; } .wbar.idle:not(.typed) > input { padding-right:12px; } }

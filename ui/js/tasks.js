@@ -604,12 +604,13 @@ async function drawWeb() {
       <a class="mono" data-url="${esc(purl)}" style="display:block;overflow-wrap:anywhere;color:var(--accent);cursor:pointer">${esc(purl)}</a></div></div>${fix}`;
   }
   // reload ↔ go: typing a different address turns it into "go"
+  const idle = webIdle();
   host.innerHTML = `<div class="row pvhead" style="margin-bottom:8px" onpointerdown="prevMove(event)"><button class="ib" id="wgo" title="Reload" onclick="webGo()">${icon('refresh')}</button>
-    <input id="wurl" class="grow sel mono" style="min-width:0" value="${esc(url)}" onkeydown="if(event.key==='Enter')webGo()"
-      oninput="const g = this.value !== webUrl[cur]; $('wgo').innerHTML = icon(g ? 'go' : 'refresh'); $('wgo').title = g ? 'Go' : 'Reload'">
+    <span class="wbar grow${url ? '' : ' idle'}"><input id="wurl" class="sel${url ? ' mono' : ''}" value="${esc(url)}" placeholder="${url ? '' : esc(idle.text)}" onkeydown="if(event.key==='Enter')webGo()"
+      oninput="const g = this.value !== webUrl[cur]; $('wgo').innerHTML = icon(g ? 'go' : 'refresh'); $('wgo').title = g ? 'Go' : 'Reload'; this.parentElement.classList.toggle('typed', !!this.value)">${url ? '' : idle.btn}</span>
     <span class="seg"><button class="${webPhone ? '' : 'on'}" title="Desktop" onclick="webPhone=false; drawWeb()">${icon('monitor')}</button><button class="${webPhone ? 'on' : ''}" title="Phone" onclick="webPhone=true; drawWeb()">${icon('phone')}</button></span>${chat ? `<button class="ib${PVFLOAT ? ' on' : ''}" title="${PVFLOAT ? 'Put the preview back in the chat' : 'Float the preview over the app: move it and try any size'}" onclick="prevFloat()">${icon(PVFLOAT ? 'wrest' : 'expand')}</button><button class="ib" title="Open in another browser" onclick="webElse(this)">${icon('go')}</button><button class="ib" title="Close the preview" onclick="prevClose()">${icon('x')}</button>` : ''}</div>
     ${phone}${webPhone ? `<div class="phone"><div class="screen"><div class="sbar"><b id="ptime">${new Date().toTimeString().slice(0, 5)}</b><i class="cam"></i><span class="bat"></span></div>
-      <div id="web"></div></div></div>` : url ? `<div id="web"></div>` : `<div id="webnone">${webNone()}</div>`}`
+      <div id="web"></div></div></div>` : url ? `<div id="web"></div>` : chat ? '' : `<div id="webnone">${webNone()}</div>`}`
     + (chat && PVFLOAT ? `<small class="dim pvsize" id="pvsize"></small><div class="pvgrip" title="Drag to resize" onpointerdown="prevSize(event)"></div>` : '')
     + (chat ? url ? '<div id="pvnotes"></div>' : '' : `<div class="row" style="margin-top:8px"><small class="dim">Open in</small><select id="bsel" class="grow">${opts || '<option value="">no Chromium browser found</option>'}</select>
       <button class="btn" onclick="openIn()">Open</button></div>`);
@@ -627,8 +628,11 @@ let PVRAN = {}; try { PVRAN = JSON.parse(localStorage.pvran || '{}'); } catch {}
 const PVBOOT = Date.now();
 // a preview from an earlier app run or session counts as "ran" (seen before the preview is replaced, see webShow)
 const pvRan = pid => { if (!PVRAN[pid] && (logs[pid] || []).some(x => x.part === 'preview' && (x.old || Date.parse(x.ts) < PVBOOT))) { PVRAN[pid] = 'earlier'; localStorage.pvran = JSON.stringify(PVRAN); } return !!PVRAN[pid]; };
-const webNone = () => { const was = pvRan(cur); return empty(was ? 'Previous session stopped' : `Nothing is running for ${esc(P()?.name || 'this project')}`, P()?.build.run ? `<button class="btn sm" onclick="stepGo(this, 'run')">${icon('play')}${was ? 'Restart' : 'Run'}</button>`
-  : `<button class="btn sm" onclick="openManager(cur); jumpTo('[data-f=p-build]')">Set the Run command</button>`); };
+// nothing running: the address bar says so (its placeholder) and holds the button that starts it, at its right end; typing an address hides both
+const webIdle = () => { const was = pvRan(cur); return {text: was ? 'Previous session stopped' : `Nothing is running for ${P()?.name || 'this project'}`,
+  btn: P()?.build.run ? `<button class="btn sm wrun" onclick="stepGo(this, 'run')">${icon('play')}${was ? 'Restart' : 'Run'}</button>`
+    : `<button class="btn sm wrun" onclick="openManager(cur); jumpTo('[data-f=p-build]')">Set the Run command</button>`}; };
+const webNone = () => { const i = webIdle(); return empty(esc(i.text), i.btn.replace(' wrun', '')); };
 async function webOwn() { const pid = cur, u = webUrl[pid] || '', port = localPort(u);
   if (u && (!port || webAuto[pid] !== u)) return;
   const l = await servers(); if (pid !== cur || !webUp() || (webUrl[pid] || '') !== u) return;
@@ -660,13 +664,16 @@ function srvShell(pid, d) { const t = SHTAIL[pid] = ((SHTAIL[pid] || '') + d).sl
 // native webview follows #web's box; hidden when #web is gone or a dialog/menu is open (a native view covers any HTML)
 // ponytail: 4×/s poll, catches resize/rail/tabs/modals in one place; ResizeObserver+events if lag shows
 let webAt = ''; const webNav = {}; // pid → address its view has loaded
+// the docked preview's width and left margin: 16:10 at the preview's height, centred in the free part of the chat (open side panels float over it)
+function pvFit(full) { const lr = $('log').getBoundingClientRect(); let a = lr.left, b = lr.right;
+  for (const x of [$('side'), $('right')]) { if (!x || x.classList.contains('rail') || x.classList.contains('dock')) continue; const q = x.getBoundingClientRect(); if (q.width < 5) continue; if (q.left + q.width / 2 < lr.left + lr.width / 2) a = Math.max(a, q.right); else b = Math.min(b, q.left); }
+  const w = Math.max(320, full ? b - a - 48 : Math.min(b - a - 48, Math.round(prevH() * 1.6)));
+  return [w, Math.round(a + (b - a - w) / 2 - PVBOX.parentElement.getBoundingClientRect().left) + 'px']; }
 function syncWeb() {
   const el = $('web'), z = LOOK.scale / 100, r = el?.getBoundingClientRect();
   const chat = el && PVBOX.contains(el), lap = e => { const b = e.getBoundingClientRect(); return b.width > 4 && b.right > r.left + 2 && b.left < r.right - 2; };
-  if (chat && !PVFLOAT) { const lr = $('log').getBoundingClientRect(); let a = lr.left, b = lr.right; // the free part of the chat: open side panels float over it
-    for (const x of [$('side'), $('right')]) { if (!x || x.classList.contains('rail') || x.classList.contains('dock')) continue; const q = x.getBoundingClientRect(); if (q.width < 5) continue; if (q.left + q.width / 2 < lr.left + lr.width / 2) a = Math.max(a, q.right); else b = Math.min(b, q.left); }
-    const w = el.closest('.phone') ? 0 : Math.max(320, Math.min(b - a - 48, Math.round(prevH() * 1.6))), h = Math.round(w / 1.6) + 'px';
-    const ml = w && Math.round(a + (b - a - w) / 2 - PVBOX.parentElement.getBoundingClientRect().left) + 'px';
+  if (!el && webSimple() && PVBOX.isConnected && !PVFLOAT) { const [w, ml] = pvFit(true); if (PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml) { PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; } } // idle: only the address row, as wide as the page would be
+  if (chat && !PVFLOAT) { const [w0, ml] = pvFit(), w = el.closest('.phone') ? 0 : w0, h = Math.round(w / 1.6) + 'px';
     if (w && (el.style.height !== h || PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml)) { const end = atEnd(); PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; el.style.height = h; if (end) toEnd(true); return; } }
   if (chat && PVFLOAT) { const s = $('pvsize'); if (s && r) s.textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`; }
   const cover = [...document.querySelectorAll('dialog[open], :popover-open')].some(e => e.id !== 'tip') || chat && !PVFLOAT && (!webSeen() || [$('side'), $('right')].some(x => !x.classList.contains('rail') && !x.classList.contains('dock') && lap(x)));
