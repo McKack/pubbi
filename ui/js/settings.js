@@ -645,6 +645,7 @@ function devCard(d) {
       <div class="btns"><button class="btn" onclick="devDlg('${d.kind}', '${e}')">${icon('key')}Edit keys…</button>${k.url ? `<button class="btn" data-url="${k.url}">Open ${k.name}</button>` : ''}<span class="grow"></span><button class="btn ghost" onclick="devRm('${e}')">Remove</button></div></div></details>`;
 }
 async function devDlg(kind, id = '', use = '') { // use = project id that takes the account right after Save
+  if (!id && CONNECTS[kind] && P(use || cur)) return chatConnect(kind); // a new Stripe/Supabase/Resend login: guided in the Browser tab, no pasting
   const k = DEVK[kind], d = S.devs.find(x => x.id === id), vals = Object.fromEntries(id ? await call('dev_keys', {id}).catch(() => []) : []);
   const inp = x => devLong(x) ? `<textarea id="dk-${x}" class="mono" rows="2" style="width:100%">${esc(vals[x] || '')}</textarea>` : `<input id="dk-${x}" class="mono" type="${/_ORG$/.test(x) ? 'text' : 'password'}" value="${esc(vals[x] || '')}">`;
   const dl = $('dlg2'), g = DEVGUIDE[kind] || [], rest = k.keys.filter(x => !g.some(s => s.keys?.includes(x)));
