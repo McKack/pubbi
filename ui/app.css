@@ -1,12 +1,12 @@
 /* Pubbi's look (master reference: .unslop-anything/master/master.png): cream paper and plum-black, ink buttons, Pubbi pink where something needs you */
 @font-face { font-family:'Nunito Sans'; font-weight:400 800; font-display:swap; src:url(fonts/nunito-sans.woff2) format('woff2'); } @font-face { font-family:'Rubik'; font-weight:500 700; font-display:swap; src:url(fonts/rubik.woff2) format('woff2'); }
 :root { --bg:#faf2e5; --side:#f4eadb; --card:#fffdf8; --line:#e6dccb; --line2:#d6cab6; --hover:#f1e7d6; --code:#f4ebdd; --text:#1a1a1a; --dim:#6d6460; --faint:#a39a92;
-  --accent:#c93f74; --accent2:#b0325f; --soft:#f7d3e8; --primary:#1a1a1a; --primary2:#3a3434; --ink:#faf2e5; --pubbi:#f66994; --you:#e8894a; --ysoft:#f6dfcb; --chip:#f1e7d6;
+  --accent:#c93f74; --accent2:#b0325f; --soft:#f7d3e8; --primary:#1a1a1a; --primary2:#3a3434; --ink:#faf2e5; --pubbi:#f66994; --you:#e8894a; --pie:#2563eb; --ysoft:#f6dfcb; --chip:#f1e7d6;
   --pbody:#1c1920; --peye:#faf2e5; /* Pubbi: the other theme's colours */
   --err:#c4281c; --danger:#c4281c; --danger-ink:#fff; --ok:#5d7d1f; --crab:#d77757; --shadow:0 1px 2px #3a2a1a0d, 0 2px 12px #3a2a1a0a; color-scheme:light;
   --on-accent:#fff; --warn:#b7791f; --shadow-pop:0 8px 24px #3a2a1a30; --shadow-lg:0 18px 50px #3a2a1a38; --shadow-sm:0 1px 4px rgb(58 42 26 / .25); --head:'Rubik',system-ui,sans-serif; }
 :root[data-theme=dark] { --bg:#1c1920; --side:#211d25; --card:#26222b; --line:#3a3440; --line2:#4a4350; --hover:#2f2a35; --code:#211d25; --text:#f3ece2; --dim:#b5aba2; --faint:#7d746e;
-  --accent:#f66994; --accent2:#f88bb0; --soft:#4a2a3c; --primary:#f3ece2; --primary2:#ffffff; --ink:#1c1920; --ysoft:#45332a; --chip:#2f2a35;
+  --accent:#f66994; --accent2:#f88bb0; --soft:#4a2a3c; --primary:#f3ece2; --primary2:#ffffff; --ink:#1c1920; --ysoft:#45332a; --pie:#5b9dff; --chip:#2f2a35;
   --pbody:#faf2e5; --peye:#1c1920;
   --err:#ff7b6e; --danger:#e5484d; --danger-ink:#fff; --ok:#c5dc7a; --shadow:0 1px 2px #00000040, 0 4px 16px #00000030; color-scheme:dark; --on-accent:#1c1920; --warn:#d9a21b; }
 /* Mono accent: pure black/white, high contrast (utilitarian); keep surfaces in sync with MONO in JS */
@@ -99,7 +99,9 @@ input[type=range] { padding:0; border:0; background:none; accent-color:var(--acc
 #head > .grow { align-self:stretch; min-width:0; } .home #head :is(#branch, #stabs, #tasksBtn, .vsw) { display:none; }
 /* panels: float over the sides of the chat and fade out downwards, over the avatars; code and browser keep their column */
 .simple #main { grid-column:2; } .simple :is(#side, #right:not(.dock)):not(.rail) { position:fixed; top:48px; bottom:calc(var(--dh, 150px) + 4px); z-index:6; border:0; background:none; mask-image:linear-gradient(#000 calc(100% - 170px), var(--fe) calc(100% - 8px)); }
-.simple #side:not(.rail) { left:0; bottom:calc(var(--dh, 150px) + 124px); } .simple #right:not(.dock):not(.rail) { right:6px; } .simple :is(#side, #right:not(.dock)) :is(#rbody, #files, #notes) { padding-bottom:170px; }
+.simple #side:not(.rail) { left:0; bottom:calc(var(--dh, 150px) + 124px); }
+/* the chat and the composer moved aside for them: the panels use the full height */
+.simple.pfull :is(#side, #right:not(.dock)):not(.rail) { bottom:6px; mask-image:linear-gradient(#000 calc(100% - 40px), var(--fe) calc(100% - 4px)); } .simple.pfull :is(#side, #right:not(.dock)) :is(#rbody, #files, #notes) { padding-bottom:40px; } .simple #right:not(.dock):not(.rail) { right:6px; } .simple :is(#side, #right:not(.dock)) :is(#rbody, #files, #notes) { padding-bottom:170px; }
 .simple :is(#side, #right:not(.dock)):not(.rail)::before { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(var(--to, to left), var(--bg) 88%, transparent); } .simple #side { --to:to right; }
 .simple #log { transition:padding .2s ease-out; padding-left:calc(24px + var(--pl, 0px)); padding-right:calc(24px + var(--pr, 0px)); } body:has(#wbar > #head) #log:not(.term) { margin-top:0; padding-top:18px; mask-image:linear-gradient(var(--fe), #000 26px); }
 .simple #log > .col { transition:opacity .2s; } .simple.over #log > .col { opacity:.08; pointer-events:none; } .simple.over #log { cursor:pointer; }
@@ -902,7 +904,7 @@ h1, h2, h3, dialog h2, .brandname, #pname, .sh h3 { font-family:var(--head); fon
 .simple #log .msg.part:not(.pv) .pbody { display:flex; flex-direction:column; gap:14px; } .simple #log .msg.part:not(.pv) .pbody > small { order:-1; } .simple #log .msg.part:not(.pv) .btnrow { display:flex; flex-wrap:wrap; gap:10px; } .simple #log .msg.part:not(.pv) .btnrow .btn { padding:12px 22px; }
 /* usage pies: context, and the 5 hours (front) over the week (outer ring) */
 #status button > #use { flex-direction:row; align-items:center; gap:6px !important; margin-left:6px; }
-.upie { position:relative; display:inline-block; flex:none; width:22px; height:22px; border-radius:50%; background:conic-gradient(var(--you) calc(var(--c) * 1%), var(--line2) 0); } .upie > i { position:absolute; inset:3px; border-radius:50%; background:conic-gradient(var(--pubbi) calc(var(--h) * 1%), transparent 0), conic-gradient(color-mix(in srgb, var(--pubbi) 38%, var(--card)) calc(var(--w) * 1%), var(--card) 0); box-shadow:0 0 0 1px var(--card); }
+.upie { position:relative; display:inline-block; flex:none; width:22px; height:22px; border-radius:50%; background:conic-gradient(var(--you) calc(var(--c) * 1%), var(--line2) 0); } .upie > i { position:absolute; inset:3px; border-radius:50%; background:conic-gradient(var(--pie) calc(var(--h) * 1%), transparent 0), conic-gradient(color-mix(in srgb, var(--pie) 45%, var(--card)) calc(var(--w) * 1%), var(--card) 0); box-shadow:0 0 0 1px var(--card); }
 .upair .upie { width:26px; height:26px; } .upair .upie > i { inset:4px; }
 .mside .ubar > i { background:var(--you); } /* context = the pie's ring colour */
 /* ---- Settings and dialogs in the master look: solid cream, 2px lines, Rubik titles, no spaced capitals ---- */

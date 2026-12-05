@@ -61,6 +61,7 @@ function layout(keep) {
   $('right').classList.toggle('rail', rc); $('right').style.width = rw + 'px';
   const fits = innerWidth - (lc ? 0 : lw) - (rc ? 0 : rw) >= 520; document.body.classList.toggle('over', sim && !(lc && rc) && !fits); // no room at all: the chat steps back behind the panel
   const pad = (k, w) => document.body.style.setProperty(k, sim && fits ? w + 'px' : '0px'); pad('--pl', lc ? 0 : lw - 24); pad('--pr', rc || dock ? 0 : rw - 10); // the chat makes room for floating panels
+  document.body.classList.toggle('pfull', sim && fits); // ...so they reach the window's bottom beside the composer
   drawRails(); if (fold) drawRight();
 }
 addEventListener('resize', () => layout());

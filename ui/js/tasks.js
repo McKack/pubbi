@@ -545,7 +545,10 @@ const webAuto = {}; // pid → address picked here, not typed or opened by the A
 const PVBOX = document.createElement('div'), PREV = {}; PVBOX.id = 'pvbox'; // pid → {on, list: [{n, label, sel, text}]}
 const webSimple = () => document.body.classList.contains('simple'), prevOf = pid => PREV[pid] ||= {on: false, seq: 0, list: []};
 const webUp = () => webSimple() ? PVBOX.isConnected : !RC() && tab === 'web';
-const webShow = () => { if (!webSimple()) return webUp() ? drawWeb() : barR('web'); if (webUp() && logs[cur].at(-1)?.part === 'preview') drawWeb(); else { prevDrop(); addEntry(cur, {kind: 'part', part: 'preview', text: 'Preview'}); drawLog(); } toEnd(true); };
+// the preview that is still the newest thing in the chat (notes like "Fresh session" don't count), also from an earlier session: it is reused, never a second one
+const pvLive = pid => { const l = logs[pid] || []; for (let i = l.length - 1; i >= 0; i--) { if (l[i].kind !== 'note') return l[i].part === 'preview' ? l[i] : null; } return null; };
+const webShow = () => { if (!webSimple()) return webUp() ? drawWeb() : barR('web'); const e = pvLive(cur);
+  if (e?.old) { delete e.old; saveLog(cur); drawLog(); } else if (e && webUp()) drawWeb(); else { prevDrop(); addEntry(cur, {kind: 'part', part: 'preview', text: 'Preview'}); drawLog(); } toEnd(true); };
 const prevDrop = () => { logs[cur] = (logs[cur] || []).filter(e => e.part !== 'preview'); delete PVBOX.dataset.pid; PVBOX.remove(); saveLog(cur); };
 function prevClose() { const v = prevOf(cur); if (v.on) prevPick(); if (PVFLOAT) prevFloat(false, true); prevDrop(); drawLog(); syncWeb(); }
 /* the preview floats over the app (moved and sized freely, to try the page at any size) instead of sitting in the chat; its chat row says so */
@@ -584,6 +587,7 @@ async function drawWeb() {
   // only this project's own server: from its build log, else one that runs out of its folder (found below); else an empty page
   let url = webUrl[cur] || '';
   if (!url) { url = (builds[cur]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || ''; if (url) webUrl[cur] = webAuto[cur] = url; }
+  { const e = chat && url && pvLive(cur); if (e && e.url !== url) { e.url = url; saveLog(cur); } } // so a restart later says "Previous session stopped"
   const opts = BROWSERS.flatMap(b => (b.profiles.length ? b.profiles : [{dir: '', name: 'default'}]).map(p =>
     `<option value='${esc(JSON.stringify([b.exe, p.dir]))}'>${esc(b.name)} | ${esc(p.name)}${p.user ? ' (' + esc(p.user) + ')' : ''}</option>`)).join('');
   let phone = '';
@@ -616,9 +620,10 @@ async function drawWeb() {
 }
 // as high as fits with its address row over it and, while it is the newest message, the comments and time under it
 const prevH = () => { const l = $('log'), w = PVBOX.querySelector('#web, .phone')?.getBoundingClientRect(), under = w ? l.scrollHeight - FOL.pad - l.scrollTop + l.getBoundingClientRect().top - w.bottom : 0;
-  return Math.max(180, Math.round(l.clientHeight - 64 - (logs[cur]?.at(-1)?.part === 'preview' ? Math.max(60, under) : 110))); };
-const webNone = () => empty(`Nothing is running for ${esc(P()?.name || 'this project')}`, P()?.build.run ? `<button class="btn sm" onclick="call('run_step', {pid: cur, step: 'run'})">${icon('play')}Run</button>`
-  : `<button class="btn sm" onclick="openManager(cur); jumpTo('[data-f=p-build]')">Set the Run command</button>`);
+  return Math.max(180, Math.round(l.clientHeight - 64 - (pvLive(cur) ? Math.max(60, under) : 110))); };
+// a preview that showed a page before (the app or the session was restarted since): it offers to start that again in the same place
+const webNone = () => { const was = !!pvLive(cur)?.url; return empty(was ? 'Previous session stopped' : `Nothing is running for ${esc(P()?.name || 'this project')}`, P()?.build.run ? `<button class="btn sm" onclick="stepGo(this, 'run')">${icon('play')}${was ? 'Restart' : 'Run'}</button>`
+  : `<button class="btn sm" onclick="openManager(cur); jumpTo('[data-f=p-build]')">Set the Run command</button>`); };
 async function webOwn() { const pid = cur, u = webUrl[pid] || '', port = localPort(u);
   if (u && (!port || webAuto[pid] !== u)) return;
   const l = await servers(); if (pid !== cur || !webUp() || (webUrl[pid] || '') !== u) return;

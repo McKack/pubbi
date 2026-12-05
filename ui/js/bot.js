@@ -161,7 +161,7 @@ function botOutline(b = $('botbub')) { const w = b.offsetWidth, h = b.offsetHeig
   if (BOTEND && b.id) toEnd(true); }
 // what the user could say next, as ready replies on their side of the chat (simple view; the other views keep the ribbon over the composer)
 function botReplies(sim) { const q = $('qr'), next = nextUp(cur), say = (l, js) => `<button title="Pubbi suggests this: press to send it" onclick="${js}">${icon('sparkle')}${esc(l)}</button>`;
-  const h = !sim || busy[cur] || logs[cur]?.at(-1)?.part === 'preview' || $('ready').hidden || $('prompt').value ? '' : contQ[cur] ? '' : next.length ? say(`Go on with “${next[0].length > 70 ? next[0].slice(0, 68) + '…' : next[0]}”`, 'contClick(cur)')
+  const h = !sim || busy[cur] || pvLive(cur) || $('ready').hidden || $('prompt').value ? '' : contQ[cur] ? '' : next.length ? say(`Go on with “${next[0].length > 70 ? next[0].slice(0, 68) + '…' : next[0]}”`, 'contClick(cur)')
     : say(nextStep(P())[0], nextStep(P())[2]) + [['Give me ideas', 2], ['Look for problems', 0], ['Test it', 1]].map(([l, i]) => say(l, `askNext(${i})`)).join('');
   if (q._h === h) return; const end = atEnd(); q._h = q.innerHTML = h; q.hidden = !h; if (end) toEnd(true); }
 function botTick() {

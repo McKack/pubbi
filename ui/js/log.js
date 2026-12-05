@@ -193,7 +193,7 @@ function sayNow(v) {
 }
 // consecutive tool lines share one compact group in chat view; the same call again bumps "×N" on its line; click → what it did
 function put(box, e) {
-  if (e.part === 'preview' && e.old) return; // an earlier session's preview
+  if (e.part === 'preview' && e.old && e !== pvLive(cur)) return; // an earlier session's preview, unless it is still the newest thing
   if (e.kind === 'user') box._gt = null; // a new turn starts a new thread
   if (UI.gt && gtPut(box, e)) return;
   const el = entry(e);
@@ -242,7 +242,7 @@ function put(box, e) {
     const prev = box.lastElementChild;
     if (prev?.classList.contains('crow') && prev.classList.contains(e.kind) && !prev.matches('.reply, .thead')) el.classList.add('cont');
   }
-  if (e.old) el.classList.add('old');
+  if (e.old && e.part !== 'preview') el.classList.add('old'); // a kept preview stays whole: it can restart in place
   const qs = box.querySelector('.qpin');
   if (el._txt) { const pv = qs ? qs.previousElementSibling : box.lastElementChild; // #463 same plain note again right after → one row "×N", time range on its head
     if (pv?._txt === el._txt) { pv.dataset.n = '×' + (pv._n = (pv._n || 1) + 1); const h = pv._head || pv;
