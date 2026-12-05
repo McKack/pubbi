@@ -61,7 +61,7 @@ fn ensure(app: &AppHandle, pid: &str, url: &tauri::Url, at: Option<[f64; 4]>) ->
 /// The Browser tab's placeholder of project `pid`: rect None → hide. nav → load url (else only move/resize).
 /// No IPC for these views: capabilities need `remote.urls` for external pages. Navigations → event `weburl` (address bar).
 #[tauri::command(async)]
-pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f64; 4]>, zoom: f64, nav: bool, bg: Option<String>) -> R<()> {
+pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f64; 4]>, clip: Option<[f64; 2]>, zoom: f64, nav: bool, bg: Option<String>) -> R<()> {
     let e = |e: tauri::Error| e.to_string();
     let _one = lock(&ONE);
     let l = label(&pid);
@@ -78,12 +78,29 @@ pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f
         if nav { v.navigate(u).map_err(e)?; }
     }
     v.set_zoom(zoom).map_err(e)?;
+    #[cfg(windows)] cut(&app, &v, w, h, clip);
     if let Some(c) = bg.filter(|c| c.len() < 40 && c.chars().all(|c| c.is_ascii_alphanumeric() || "#(),. ".contains(c))) {
         let new_bg = *lock(&BG) != c; if new_bg { *lock(&BG) = c; } if new_bg || new { frame(&v); }
     }
     *lock(&SHOWN) = Some(l.clone());
     if let Some(s) = lock(&PARKED).as_mut() { s.remove(&l); }
     v.show().map_err(e)
+}
+
+/// Only the part of the view inside the chat shows (`clip` = its top and bottom, from the view's top): the view keeps its full
+/// size, so the page doesn't lay itself out again for a smaller window while the chat scrolls. Each view sits in its own small
+/// window (wry's container), and a window region cuts that; None = all of it.
+#[cfg(windows)]
+fn cut(app: &AppHandle, v: &Webview, w: f64, h: f64, clip: Option<[f64; 2]>) {
+    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+    let k = app.get_window("main").and_then(|m| m.scale_factor().ok()).unwrap_or(1.0);
+    let _ = v.with_webview(move |pw| unsafe {
+        let mut hw = Default::default();
+        if pw.controller().ParentWindow(&mut hw).is_err() { return }
+        let hw = hw.0 as windows_sys::Win32::Foundation::HWND;
+        let rg = match clip { Some([t, b]) if t > 0.5 || b < h - 0.5 => CreateRectRgn(0, (t * k).round() as i32, (w * k).ceil() as i32, (b * k).round() as i32), _ => std::ptr::null_mut() };
+        SetWindowRgn(hw, rg, 1); // the window owns the region from here on
+    });
 }
 
 /// A removed project's browser goes with it.
@@ -188,17 +205,17 @@ const STRIPE_TEST: &str = r##"(() => { const h = location.hostname, href = locat
   document.readyState === 'loading' ? addEventListener('DOMContentLoaded', go) : go(); })();"##;
 
 // The view's frame inside the page (a native view can't be clipped by the app): round corners in the app's background colour
-// (`__clframe(colour)`, set again after every load) and a scrollbar like the app's. A page's own scrollbar styles still win.
+// (`__clframe(colour)`, set again after every load) and a scrollbar like the app's. A page's own scrollbar styles still win (`:where`, first in the head).
 const FRAME: &str = r#"if (window.top === window && !window.__clframe) { let box = null, c0 = '';
   const put = c => { c0 = c || c0; if (!c0 || !document.documentElement) return;
     if (!box) { box = document.createElement('div'); const r = box.attachShadow({mode: 'closed'});
       r.innerHTML = '<style>i{position:fixed;width:14px;height:14px}</style>' + ['top:0;left:0', 'top:0;right:0', 'bottom:0;left:0', 'bottom:0;right:0'].map(x => '<i style="' + x + '"></i>').join(''); box.r = r; }
     box.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483646';
     box.r.querySelectorAll('i').forEach((i, k) => { i.style.background = 'radial-gradient(circle at ' + ['100% 100%', '0 100%', '100% 0', '0 0'][k] + ', transparent 13.5px, ' + c0 + ' 14px)'; });
-    if (!box.isConnected) document.documentElement.append(box); };
-  Object.defineProperty(window, '__clframe', {value: put});
+    if (!box.isConnected) document.documentElement.append(box); css.textContent = ':where(html){scrollbar-color:#8a8290 ' + c0 + ';scrollbar-width:thin}'; };
   const css = document.createElement('style');
-  css.textContent = '::-webkit-scrollbar{width:14px;height:14px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}::-webkit-scrollbar-thumb{background:#8a829099;border-radius:99px;border:4px solid transparent;background-clip:content-box;min-height:40px}::-webkit-scrollbar-thumb:hover{background:#f66994;border:3px solid transparent;background-clip:content-box}';
+  Object.defineProperty(window, '__clframe', {value: put});
+  // the standard property (WebView2 now ignores ::-webkit-scrollbar): the browser's own bar, thumb like the app's, the track in the app's colour around the view
   const go = () => { (document.head || document.documentElement).prepend(css); put(); };
   if (document.documentElement) go(); else document.addEventListener('readystatechange', go, {once: true}); }"#;
 static BG: Mutex<String> = Mutex::new(String::new()); // the app's colour around the view, for the frame's corners

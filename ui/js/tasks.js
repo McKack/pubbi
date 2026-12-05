@@ -669,7 +669,7 @@ function pvFit(full) { const lr = $('log').getBoundingClientRect(); let a = lr.l
   for (const x of [$('side'), $('right')]) { if (!x || x.classList.contains('rail') || x.classList.contains('dock')) continue; const q = x.getBoundingClientRect(); if (q.width < 5) continue; if (q.left + q.width / 2 < lr.left + lr.width / 2) a = Math.max(a, q.right); else b = Math.min(b, q.left); }
   const col = PVBOX.parentElement.getBoundingClientRect();
   if (full) { const l = Math.max(col.left, a + 24), w = Math.max(240, Math.min(col.right, b - 24) - l); return [Math.round(w), Math.round(l - col.left) + 'px']; } // idle: on the messages, clear of Pubbi beside them
-  const w = Math.max(320, Math.min(b - a - 48, Math.round(prevH() * 1.6)));
+  const w = Math.round(Math.max(320, Math.min(b - a - 48, prevH() * 1.6))); // whole px: the style keeps 3 decimals, so a fraction never matched and every check resized instead of placing the view
   return [w, Math.round(a + (b - a - w) / 2 - col.left) + 'px']; }
 function syncWeb() {
   const el = $('web'), z = LOOK.scale / 100, r = el?.getBoundingClientRect();
@@ -681,12 +681,12 @@ function syncWeb() {
   const cover = [...document.querySelectorAll('dialog[open], :popover-open')].some(e => e.id !== 'tip') || chat && !PVFLOAT && (!webSeen() || [$('side'), $('right')].some(x => !x.classList.contains('rail') && !x.classList.contains('dock') && lap(x)));
   el?.classList.toggle('away', !!chat && cover);
   const lg = chat && !PVFLOAT && $('log').getBoundingClientRect(), top = lg ? Math.max(r.top, lg.top) : r?.top, bot = lg ? Math.min(r.bottom, lg.bottom) : r?.bottom; // in the chat: only the part inside the log
-  const rect = r?.width && r.height && !cover && bot - top > 4 ? [r.x, top, r.width, bot - top].map(v => v * z) : null;
+  const rect = r?.width && r.height && !cover && bot - top > 4 ? [r.x, r.y, r.width, r.height].map(v => v * z) : null, clip = rect && [top - r.y, bot - r.y].map(v => v * z); // full size, cut to the part in view (Rust: browser.rs cut)
   const ph = el?.closest('.phone'), wz = ph ? z * (+ph.style.zoom || 1) : 1; // phone: keep its 390px viewport
-  const url = webUrl[cur] || '', nav = !!rect && url !== webNav[cur], bg = el && webBg(el), key = JSON.stringify([cur, rect, wz, url, bg]);
+  const url = webUrl[cur] || '', nav = !!rect && url !== webNav[cur], bg = el && webBg(el), key = JSON.stringify([cur, rect, clip, wz, url, bg]);
   if (key === webAt && !nav) return; webAt = key; if (nav) webNav[cur] = url;
   if (!cur) return;
-  call('web_view', {pid: cur, url, rect, zoom: wz, nav, bg}).catch(e => { if (nav) toast(String(e), 'err'); });
+  call('web_view', {pid: cur, url, rect, clip, zoom: wz, nav, bg}).catch(e => { if (nav) toast(String(e), 'err'); });
 }
 // the colour around the view, for the page's round corners: the first solid background behind #web
 const webBg = el => { for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(.*, 0\)$|transparent/.test(c)) return c; } return getComputedStyle(document.body).backgroundColor; };
