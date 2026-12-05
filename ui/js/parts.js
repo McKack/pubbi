@@ -5,7 +5,7 @@ const PARTS = {ai: ['Which AI works on this project', () => PW_AI()], model: ['M
   setup: ['What kind of project this is', () => PW_SETUP()],
   accounts: ['Your other accounts', () => `<div class="idcards">${otherCards()}<button class="btn" onclick="otherAdd(this)">${icon('plus')}GitHub, Google…</button></div>`],
   look: ['How Pubbi looks', () => lookPage()], notify: ['Notifications', () => notifyPage()],
-  confirm: ['Press to confirm', null], connect: ['Connect an account', null], fill: ['Fill in a form', null]}; // drawn by doHtml, conHtml, fillHtml
+  confirm: ['Press to confirm', null], connect: ['Connect an account', null], fill: ['Fill in a form', null], judge: ['Is this the right place?', null]}; // drawn by doHtml, conHtml, fillHtml, judgeHtml
 // confirm buttons, a fixed list: action → (project, entry) → {ic, label, what: exactly what happens, why: can't be pressed, go: () => promise of the result line}
 const stepDo = (k, ic, label, done) => p => { const c = p.build[k]; return {ic, label, cmd: c !== 'clauracle:site', unset: !c, what: c === 'clauracle:site' ? `uploads site/ to ${p.site?.domain || 'the server'}` : c, why: !c ? `No ${k} command is set` : bBusy(p.id) ? 'A build is running' : '',
   go: async () => { if (!await call('run_step', {pid: p.id, step: k})) throw 'failed, see the Build tab'; return done; }}; };
@@ -95,13 +95,20 @@ const FILLS = new Set(), FROM = {saved: 'Saved', git: 'From git', project: 'From
 function fillHtml(e, pid) { const a = e.ask; if (!a) return '';
   if (e.did) return `<div class="row">${icon(e.did.ok ? 'check' : 'x')}<span class="grow">${esc(e.did.text)}</span></div>`;
   if (!FILLS.has(a.id)) return '<small class="dim">This ask ended (Pubbi was restarted). Ask the AI again if the form still needs it.</small>';
-  e.v ||= Object.fromEntries(a.fields.map(f => [f.ref, f.value])); e.on ||= Object.fromEntries(a.fields.map(f => [f.ref, !!f.value])); e.keep ||= {};
+  // `how` (browser.rs): learned = the user confirmed it on this site before, sure = the fixed rules; guess (fuzzy) and ai
+  // wait for a thumbs up (or a tick) before they're filled. Thumbs are remembered per site (details.rs form memory).
+  const unsure = f => f.how === 'guess' || f.how === 'ai';
+  e.v ||= Object.fromEntries(a.fields.map(f => [f.ref, f.value])); e.on ||= Object.fromEntries(a.fields.map(f => [f.ref, !!f.value && !unsure(f)])); e.keep ||= {}; e.ok ||= {};
   const rows = a.fields.map(f => { const v = e.v[f.ref] ?? '', mine = v !== f.value || f.from !== 'saved' && f.from !== 'git' && f.from !== 'project';
-    const can = f.key && v.trim() && mine, list = f.options?.length ? ` list="fo${esc(a.id)}${f.ref}"` : '';
-    return `<label class="fillrow"><input type="checkbox" data-fon="${f.ref}" ${e.on[f.ref] ? 'checked' : ''} aria-label="Fill in ${esc(f.label || f.title || 'this field')}">
-      <span class="fl"><span class="fln">${esc(f.label || f.title || 'Field')}</span><span class="fls">${esc(v === f.value ? FROM[f.from] || (f.key ? 'New: type it once' : '') : 'Yours')}</span></span>
+    const can = f.key && v.trim() && mine, list = f.options?.length ? ` list="fo${esc(a.id)}${f.ref}"` : '', ok = e.ok[f.ref], what = f.label || f.title || 'this field';
+    const said = ok === false ? 'Not this one: remembered' : v !== f.value ? 'Yours' : f.how === 'guess' ? `Pubbi's guess: ${f.title}. Right?` : f.how === 'ai' ? "The AI's answer. Right?" : FROM[f.from] || (f.key ? 'New: type it once' : '');
+    const thumbs = f.value && v === f.value || ok === false ? `<span class="fthumbs" role="group" aria-label="Is this the right answer for ${esc(what)}?">
+      <button type="button" class="ib${ok === true ? ' on' : ''}" data-do="up" data-ref="${f.ref}" aria-pressed="${ok === true}" title="Yes, that's right">${icon('thumb')}</button>
+      <button type="button" class="ib down${ok === false ? ' on' : ''}" data-do="down" data-ref="${f.ref}" aria-pressed="${ok === false}" title="No, that's not right here">${icon('thumb')}</button></span>` : '';
+    return `<label class="fillrow${unsure(f) && ok == null && v === f.value ? ' unsure' : ''}"><input type="checkbox" data-fon="${f.ref}" ${e.on[f.ref] ? 'checked' : ''} aria-label="Fill in ${esc(what)}">
+      <span class="fl"><span class="fln">${esc(f.label || f.title || 'Field')}</span><span class="fls">${esc(said)}</span></span>
       <input class="grow" data-fv="${f.ref}" value="${esc(v)}" placeholder="${esc(f.title || 'Type it here')}"${list}>${list ? `<datalist id="fo${esc(a.id)}${f.ref}">${f.options.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}
-      ${can ? `<span class="fkeep" data-tip="Remember it for the next form that asks"><input type="checkbox" data-fkeep="${f.ref}" ${e.keep[f.ref] !== false ? 'checked' : ''}>Remember</span>` : ''}</label>`; }).join('');
+      ${thumbs}${can ? `<span class="fkeep" data-tip="Remember it for the next form that asks"><input type="checkbox" data-fkeep="${f.ref}" ${e.keep[f.ref] !== false ? 'checked' : ''}>Remember</span>` : ''}</label>`; }).join('');
   const n = a.fields.filter(f => e.on[f.ref] && (e.v[f.ref] || '').trim()).length;
   return `<div class="fillrows">${rows}</div><div class="btnrow"><button class="btn primary" data-do="fill" ${n ? '' : 'disabled'}>${icon('check')}Fill in ${n} field${n === 1 ? '' : 's'}</button><button class="btn ghost" data-do="no">Not now</button></div>
     <small class="dim">Only the ticked fields, and nothing is sent: pressing the form's own button stays yours. Passwords, cards and codes are never part of this.</small>`; }
@@ -110,15 +117,35 @@ function fillInput(b, ev) { const e = b._e, t = ev.target, r = t.dataset.fv ?? t
   const btn = b.querySelector('[data-do=fill]'), n = e.ask.fields.filter(f => e.on[f.ref] && (e.v[f.ref] || '').trim()).length;
   if (btn) { btn.disabled = !n; btn.innerHTML = `${icon('check')}Fill in ${n} field${n === 1 ? '' : 's'}`; }
   if (t.dataset.fv != null) { const on = b.querySelector(`[data-fon="${r}"]`); if (on) on.checked = !!e.on[r]; } }
-async function fillPress(e, pid, what) { const a = e.ask; if (!a || e.did || !FILLS.has(a.id)) return;
+async function fillPress(e, pid, what, ref) { const a = e.ask; if (!a || e.did || !FILLS.has(a.id)) return;
+  if (what === 'up' || what === 'down') { const f = a.fields.find(x => String(x.ref) === ref); if (!f) return; const up = what === 'up';
+    e.ok[f.ref] = e.ok[f.ref] === up ? undefined : up; // pressed again = take it back
+    if (e.ok[f.ref] === true) { e.v[f.ref] = f.value; e.on[f.ref] = true; } else if (e.ok[f.ref] === false) { e.v[f.ref] = ''; e.on[f.ref] = false; } else e.v[f.ref] = f.value;
+    return; }
+  // what the user taught: a thumbs, or ticking a guess = yes; per field: the detail's key, or the AI's own answer
+  const learn = a.fields.filter(f => f.value && (e.ok[f.ref] != null || (f.how === 'guess' || f.how === 'ai') && what === 'fill' && e.on[f.ref] && e.v[f.ref] === f.value))
+    .map(f => ({sig: f.sig, what: f.how === 'ai' ? 'ai:' + f.value : f.key, ok: e.ok[f.ref] ?? true})).filter(l => l.what);
   const go = what === 'fill' ? a.fields.filter(f => e.on[f.ref] && (e.v[f.ref] || '').trim()).map(f => { const v = e.v[f.ref].trim(), mine = v !== f.value || !['saved', 'git', 'project'].includes(f.from);
     return {ref: f.ref, value: v, key: f.key, save: !!(f.key && mine && e.keep[f.ref] !== false)}; }) : [];
-  await call('answer_ask', {id: a.id, answer: {fill: go}}); FILLS.delete(a.id);
-  delete e.v; delete e.on; delete e.keep; e.ask = {id: a.id, site: a.site, fields: []}; // the chat keeps no copy of the answers
+  await call('answer_ask', {id: a.id, answer: {fill: go, learn}}); FILLS.delete(a.id);
+  delete e.v; delete e.on; delete e.keep; delete e.ok; e.ask = {id: a.id, site: a.site, fields: []}; // the chat keeps no copy of the answers
   const kept = go.filter(x => x.save).length;
   e.did = {ok: !!go.length, text: go.length ? `Filling in ${go.length} field${go.length === 1 ? '' : 's'} on ${a.site}${kept ? `, ${kept} remembered for next time` : ''}` : 'Not now: nothing was filled in'};
   if (kept) { DETS = null; toast(`Remembered ${kept} detail${kept === 1 ? '' : 's'}. Change or forget them in Settings › Your details.`, 'ok', ['Open', () => openSettings('details')]); }
   saveLog(pid); partsDraw(); }
+
+// the place Pubbi points at on a site (browser.rs `point`), when he doesn't know it from before: the user's thumbs are
+// remembered for that site and step; a thumbs down sends the AI looking for another place. Lives in this app run only.
+const JUDGES = new Set();
+function judgeHtml(e) { const a = e.ask; if (!a) return '';
+  if (e.did) return `<div class="row">${icon(e.did.ok ? 'check' : 'x')}<span class="grow">${esc(e.did.text)}</span></div>`;
+  if (!JUDGES.has(a.id)) return '<small class="dim">This question ended (Pubbi was restarted).</small>';
+  return `<div class="judge"><button class="btn" data-do="up">${icon('thumb')}Yes, that's it</button><button class="btn down" data-do="down">${icon('thumb')}No, something else</button></div>`; }
+async function judgePress(e, what) { const a = e.ask; if (!a || e.did || !JUDGES.has(a.id)) return; const ok = what === 'up';
+  try { await call('point_judge', {id: a.id, ok}); } catch (x) { toast(String(x), 'err'); }
+  JUDGES.delete(a.id);
+  e.did = {ok, text: ok ? `Right place: Pubbi remembers it for ${a.label}.` : 'Not this one: Pubbi remembers it, and the AI looks for the right place.'};
+  saveLog(cur); partsDraw(); }
 function doHtml(e, pid) {
   if (e.did) return `<div class="row">${icon(e.did.ok ? 'check' : 'x')}<span class="grow" style="overflow-wrap:anywhere">${esc(e.did.text)}</span><small class="dim">${new Date(e.did.at).toTimeString().slice(0, 5)}</small>${e.did.ok ? '' : '<button class="btn sm" data-do="again">Try again</button>'}</div>`;
   if (e.action === 'push' && !DOGIT.has(e)) { DOGIT.set(e, null); Promise.all(['list', 'status'].map(x => call('git_do', {pid, action: x, arg: ''})))
@@ -264,8 +291,8 @@ function partRow(e) {
   if (e.old && e.did) d.insertAdjacentHTML('beforeend', `<small class="dim">${esc(e.did.text)}</small>`);
   if (!e.old && PARTS[e.part]) { // an earlier session's part is only its line
     const b = document.createElement('div'); b.className = 'pbody'; b.dataset.part = e.part; b.dataset.pid = cur; d.append(b);
-    if (e.part === 'confirm' || e.part === 'connect' || e.part === 'fill') { b._e = e; b.addEventListener('click', ev => { const x = ev.target.closest('[data-do]'); if (!x || !ev.isTrusted) return; // a real press: a script's click is not trusted
-      if (x.dataset.do === 'again') { delete e.did; partsDraw(); } else (e.part === 'connect' ? conPress(e, b.dataset.pid, x.dataset.do) : e.part === 'fill' ? fillPress(e, b.dataset.pid, x.dataset.do) : doPress(e, b.dataset.pid, x.dataset.what, x.dataset.do === 'alt')).finally(() => partFill(b)); });
+    if (e.part === 'confirm' || e.part === 'connect' || e.part === 'fill' || e.part === 'judge') { b._e = e; b.addEventListener('click', ev => { const x = ev.target.closest('[data-do]'); if (!x || !ev.isTrusted) return; // a real press: a script's click is not trusted
+      if (x.dataset.do === 'again') { delete e.did; partsDraw(); } else (e.part === 'connect' ? conPress(e, b.dataset.pid, x.dataset.do) : e.part === 'fill' ? fillPress(e, b.dataset.pid, x.dataset.do, x.dataset.ref) : e.part === 'judge' ? judgePress(e, x.dataset.do) : doPress(e, b.dataset.pid, x.dataset.what, x.dataset.do === 'alt')).finally(() => partFill(b)); });
       if (e.part === 'fill') { b.addEventListener('input', ev => fillInput(b, ev)); b.addEventListener('change', ev => fillInput(b, ev)); } }
     // the controls act on `mp` (the project Settings shows): make it this part's project before any of them runs
     for (const ev of ['pointerdown', 'click', 'change', 'focusin']) b.addEventListener(ev, () => mp = b.dataset.pid, true);
@@ -273,6 +300,6 @@ function partRow(e) {
     partFill(b); }
   return chatRow('claude', d, e.ts);
 }
-function partFill(b) { const h = b._e ? (b._e.part === 'connect' ? conHtml : b._e.part === 'fill' ? fillHtml : doHtml)(b._e, b.dataset.pid) : partHtml(b.dataset.part, b.dataset.pid); if (b._h === h || b._h && b.matches(':focus-within') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return; b._h = h; b.innerHTML = h; }
+function partFill(b) { const h = b._e ? (b._e.part === 'connect' ? conHtml : b._e.part === 'fill' ? fillHtml : b._e.part === 'judge' ? judgeHtml : doHtml)(b._e, b.dataset.pid) : partHtml(b.dataset.part, b.dataset.pid); if (b._h === h || b._h && b.matches(':focus-within') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return; b._h = h; b.innerHTML = h; }
 const partsDraw = () => { if (cur && !document.hidden) [...$('log').querySelectorAll('.part .pbody')].filter((b, i, l) => i >= l.length - 4 || b._e && !b._e.did).forEach(partFill); };
 setInterval(partsDraw, 1000);

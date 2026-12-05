@@ -71,9 +71,83 @@ pub(crate) fn details_set(key: String, value: String) -> R<()> {
     write(&m)
 }
 
+// ---- the fuzzy backup and what the user taught Pubbi per site ----
+
+/// A word worth comparing: four letters or more and not a filler ("your" would meet "you" in any question).
+fn word(w: &str) -> bool { w.chars().count() > 3 && !["your", "what", "will", "with", "this", "that", "here", "line"].contains(&w) }
+/// The plain words of a KINDS pattern (its regex alternatives with the syntax taken out), for the fuzzy match.
+fn kind_words(k: &(&str, &str, &str, &str)) -> Vec<String> {
+    let mut w: Vec<String> = k.3.split('|').map(|a| a.replace("\\b", "").replace(".?", " ").replace(['(', ')', '?', '^', '$', '\\'], "").replace("s/", "s"))
+        .flat_map(|a| a.split_whitespace().map(String::from).chain([a.replace(' ', "")]).collect::<Vec<_>>()).filter(|w| word(w) && w.chars().all(|c| c.is_alphabetic())).collect();
+    w.extend(k.1.to_lowercase().split_whitespace().filter(|w| word(w)).map(String::from));
+    w.sort(); w.dedup(); w
+}
+/// How alike two words are: shared letter pairs (Dice), so "Adress", "adresse" and "address" still meet.
+fn alike(a: &str, b: &str) -> f32 {
+    let pairs = |s: &str| { let c: Vec<char> = s.chars().collect(); c.windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>() };
+    let (x, mut y) = (pairs(a), pairs(b));
+    if x.is_empty() || y.is_empty() { return if a == b { 1.0 } else { 0.0 } }
+    let n = x.len() + y.len();
+    let mut same = 0;
+    for p in &x { if let Some(i) = y.iter().position(|q| q == p) { y.swap_remove(i); same += 1; } }
+    // and the edit distance with swapped letters as one step ("Compnay"), whichever says more alike
+    let (s, t): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut d = vec![vec![0usize; t.len() + 1]; s.len() + 1];
+    for i in 0..=s.len() { d[i][0] = i; }
+    for j in 0..=t.len() { d[0][j] = j; }
+    for i in 1..=s.len() { for j in 1..=t.len() {
+        let c = usize::from(s[i - 1] != t[j - 1]);
+        d[i][j] = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + c);
+        if i > 1 && j > 1 && s[i - 1] == t[j - 2] && s[i - 2] == t[j - 1] { d[i][j] = d[i][j].min(d[i - 2][j - 2] + 1); }
+    } }
+    let edit = 1.0 - d[s.len()][t.len()] as f32 / s.len().max(t.len()) as f32;
+    (2.0 * same as f32 / n as f32).max(edit)
+}
+/// The backup when the fixed rules find nothing: the detail whose words look most like the field's label (typos, other
+/// spellings, other languages close to English), only when it's clearly alike. Never trusted alone: the user confirms it.
+pub(crate) fn fuzzy_kind(label: &str, id: &str, not: &[String]) -> Option<&'static str> {
+    let words: Vec<String> = format!("{label} {id}").to_lowercase().split(|c: char| !c.is_alphanumeric()).filter(|w| word(w)).map(String::from).collect();
+    KINDS.iter().filter(|k| !not.iter().any(|n| n == k.0))
+        .map(|k| (k.0, words.iter().flat_map(|w| kind_words(k).into_iter().map(move |x| alike(w, &x))).fold(0.0f32, f32::max)))
+        .filter(|(_, s)| *s >= 0.72).max_by(|a, b| a.1.total_cmp(&b.1)).map(|k| k.0)
+}
+
+/// What the user said on a site: per field (label and name) or per pointer step, the answer that was right and the ones
+/// that weren't. `~/.clauracle/form-memory.json`: {host: {sig: {"yes": "...", "no": ["..."]}}}. On this PC only.
+fn mem_file() -> std::path::PathBuf { store::home().join("form-memory.json") }
+fn mem() -> serde_json::Value { std::fs::read_to_string(mem_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(|| serde_json::json!({})) }
+/// A field's or step's lasting name: its words, lower case, no numbers that change per visit.
+pub(crate) fn sig(a: &str, b: &str) -> String {
+    format!("{a} {b}").to_lowercase().split(|c: char| !c.is_alphabetic()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ").chars().take(80).collect()
+}
+/// (the answer the user confirmed, the ones they turned down) for this site and field or step.
+pub(crate) fn learned(host: &str, sig: &str) -> (Option<String>, Vec<String>) {
+    let m = mem();
+    let e = &m[host][sig];
+    (e["yes"].as_str().map(String::from), e["no"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect())
+}
+pub(crate) fn learn(host: &str, sig: &str, what: &str, ok: bool) {
+    if host.is_empty() || sig.is_empty() || what.is_empty() { return }
+    let mut m = mem();
+    let e = &mut m[host][sig];
+    let mut no: Vec<String> = e["no"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).filter(|x| x != what).collect();
+    if ok { e["yes"] = what.into(); } else { if e["yes"] == what { e["yes"] = serde_json::Value::Null; } no.push(what.into()); no.truncate(20); }
+    e["no"] = no.into();
+    let _ = std::fs::write(mem_file(), serde_json::to_string_pretty(&m).unwrap_or_default());
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fuzzy() {
+        assert_eq!(fuzzy_kind("Adresse", "", &[]), Some("address"));
+        assert_eq!(fuzzy_kind("Postcode", "", &[]), Some("postal_code"));
+        assert_eq!(fuzzy_kind("Compnay", "", &[]), Some("company"));
+        assert_eq!(fuzzy_kind("Compnay", "", &["company".into(), "org_number".into()]), None); // turned down = never offered again
+        assert_eq!(fuzzy_kind("What will you build?", "", &[]), None);
+        assert_eq!(sig("Your Name *", "field_123"), "your name field");
+    }
     #[test]
     fn kinds() {
         assert_eq!(kind_of("", "billing organization", "", "text"), Some("company"));

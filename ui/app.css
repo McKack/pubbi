@@ -945,6 +945,10 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 .fillrow:has([data-fon]:checked) { border-color:color-mix(in srgb, var(--accent) 55%, var(--line)); } .fillrow > [data-fon] { width:20px; height:20px; flex:none; accent-color:var(--accent); }
 .fillrow .fl { display:flex; flex-direction:column; flex:0 1 10rem; min-width:6rem; } .fillrow .fln { font-weight:600; color:var(--text); font-size:var(--fs); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .fillrow .fls { font-size:var(--fs-sm); color:var(--dim); }
 .fillrow > input.grow { flex:2 1 14rem; min-width:0; min-height:40px; }
+/* thumbs on an answer Pubbi guessed (fuzzy) or the AI gave: up = fill it and remember, down = never offer it here again; an unsure row is dashed until answered (shape, not colour alone) */
+.fthumbs { display:flex; gap:4px; flex:none; } .fthumbs .ib { width:40px; height:40px; } .fthumbs .ib.down svg { transform:rotate(180deg); }
+.fillrow.unsure { border-style:dashed; } .fillrow.unsure .fls { color:var(--accent); font-weight:600; }
+.judge { display:flex; gap:8px; flex-wrap:wrap; align-items:center; } .judge .btn svg { flex:none; } .judge .down svg { transform:rotate(180deg); }
 .fkeep { display:flex; align-items:center; gap:6px; flex:none; font-size:var(--fs-sm); color:var(--dim); } .fkeep input { width:18px; height:18px; accent-color:var(--accent); }
 @container (max-width: 560px) { .fillrow { flex-wrap:wrap; } .fillrow .fl { width:auto; flex:1; } .fillrow > input.grow { flex-basis:100%; order:3; } }
 /* the preview's address bar; while nothing runs it says so and holds the Run/Restart button at its right end (tasks.js webIdle) */
