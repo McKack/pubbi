@@ -16,6 +16,7 @@ const P = {'/darklit': '<title>Dark</title><body style="background:#15131a;color
   '/loginlate': '<title>Login</title><form><input type="password"></form><script>setTimeout(() => document.forms[0].remove(), 4000)</script>',
   '/keynames': `<title>Names</title><button>Create restricted key</button><button>${TK}</button><button>Code 123456</button><input value="typed-secret-1" placeholder="Name it">`,
   '/register': '<title>Reg</title><form><input type="email" name="email"></form>',
+  '/form': '<title>Form</title><form><label>Company name <input id="co"></label><label>Work email <input type="email" id="em"></label><label>Password <input type="password" id="pw"></label><input autocomplete="cc-number" id="cc" placeholder="Card"><label>What will you build? <input id="what"></label></form>',
   '/agent': '<title>Agent</title><div><div>Restricted keys</div><button id="old">Reveal restricted key</button></div><button id="sec">Create secret key</button><button id="mk">Create restricted key</button>',
   '/take': `<title>Take</title><p>Your key ${TK}</p>`, '/copy': `<title>Copy</title><p id="k">${CP}</p><script>setTimeout(() => { getSelection().selectAllChildren(k); dispatchEvent(new ClipboardEvent('copy', {bubbles: true})); }, 5000)</script>`};
 const D = path.join(os.tmpdir(), 'clauracle-take-check'); fs.rmSync(D, {recursive: true, force: true}); fs.mkdirSync(D);
@@ -31,6 +32,13 @@ srv.listen(0, '0.0.0.0', () => {
     let r = await T('click', {ref: ref(t, 'Plain')}); ok('click', /^clicked "Plain"[\\s\\S]*clicked </.test(r), r);
     r = await T('type', {ref: ref(t, 'Nick'), text: 'Sam'}); ok('type', /typed Sam/.test(r), r);
     r = await T('eval', {js: '[!!window.__clcur, getComputedStyle(document.documentElement).getPropertyValue("--x") === "", !!window.__clframe].join()'}); ok('Pubbi cursor and the frame are in the page', r === '"true,true,true"', r);
+    { // fill: the user's yes per field, never secrets or cards; the AI's own answers offered too
+      await T('open', {url: '${L}form'}); const asks = [], un = await window.__TAURI__.event.listen('clauracle', e => { if (e.payload.event !== 'fillask' || e.payload.data.pid !== pid) return; const d = e.payload.data; asks.push(d);
+        call('answer_ask', {id: d.id, answer: {fill: d.fields.filter(f => f.key === 'company' || f.from === 'ai').map(f => ({ref: f.ref, value: f.key === 'company' ? 'Check AS' : f.value, key: f.key, save: false}))}}); });
+      const rt = await T('read'), wr = ref(rt, 'What will you build'), r2 = await call('browser_try', {pid, a: {action: 'fill', values: {[wr]: 'A shop'}}}).then(r => r[0].text); un();
+      const f = asks[0]?.fields || [], v = await T('eval', {js: '[co.value, em.value, pw.value, cc.value, what.value].join("|")'});
+      ok('fill offers only plain fields', f.length === 3 && !f.some(x => /Password|Card/.test(x.label)) && f.some(x => x.key === 'company') && f.some(x => x.key === 'email') && f.some(x => x.from === 'ai' && x.value === 'A shop'), JSON.stringify(f));
+      ok('fill types what was said yes to', /Filled on localhost/.test(r2) && v === '"Check AS||||A shop"', r2 + ' ' + v); t = await T('open', {url: '${L}'}); }
     const long = 'x'.repeat(400); r = await T('type', {ref: ref(t, 'Nick'), text: long}); ok('long text typed whole', r.includes('typed ' + long), r.slice(0, 80));
     r = await T('click', {ref: ref(t, 'Covered')}); ok('covered is told', /#lid covers it/.test(r), r);
     r = await T('eval', {js: '1 + 1'}); ok('eval local', r === '2', r);

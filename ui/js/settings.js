@@ -1,7 +1,7 @@
 // ---- settings: Accounts (AI + GitHub) | Projects | Build | Extensions | Agents | Appearance | Notifications ----
 // #38 order: who + what | what Pubbi gets + Pubbi itself (divider before cx)
 // #59: GitHub folded into Accounts; old page keys still open their new home
-const PAGES = {ai: ['user', 'Accounts'], projects: ['folder', 'Projects'], build: ['hammer', 'Build &amp; Release'], cx: ['plug', 'Extensions'], agents: ['bot', 'Agents'], look: ['sliders', 'Appearance'], notify: ['bell', 'Notifications']};
+const PAGES = {ai: ['user', 'Accounts'], projects: ['folder', 'Projects'], build: ['hammer', 'Build &amp; Release'], cx: ['plug', 'Extensions'], agents: ['bot', 'Agents'], look: ['sliders', 'Appearance'], notify: ['bell', 'Notifications'], details: ['pen', 'Your details']};
 let AGENTS = null;
 // GitHub accounts / catalog changed: drop the cache and load again
 const reloadSettings = p => { SET = null; return openSettings(p); };
@@ -24,7 +24,7 @@ async function openSettings(p) {
   sjumpFill(); setTimeout(sjumpFill, 1500); // ponytail: 2nd pass ∵ some pages fill sections async
 }
 // #420 title-row search: native <datalist> of every page's labels (pages rendered into an inert <template> on focus); pick → open page + jumpTo
-const SPG = {look: () => lookPage(), projects: () => projectsPage(), build: () => buildPage(), cx: () => cxPage(), agents: () => ccAgents() + agentsPage(), ai: () => aiPage(), notify: () => notifyPage()};
+const SPG = {look: () => lookPage(), projects: () => projectsPage(), build: () => buildPage(), cx: () => cxPage(), agents: () => ccAgents() + agentsPage(), ai: () => aiPage(), notify: () => notifyPage(), details: () => detailsPage()};
 const SSEL = '.opt-row .grow > div:first-child, .label, .grid2 > span:nth-child(odd), summary b';
 const sTxt = e => [...e.childNodes].filter(n => n.nodeName !== 'BUTTON').map(n => n.textContent).join('').replace(/\s+/g, ' ').trim();
 function sidxFill() { const dl = $('sidx'); if (!dl || dl.options.length) return; const seen = new Set();
@@ -1029,6 +1029,19 @@ function lookPage() {
     + sec('Performance', `<div class="box">${optRow('Frosted glass', 'Blur behind menus and dialogs. Off is lighter to draw', sw(LOOK.glass, 'setLook({glass:this.checked})'))}
     ${optRow('Animations', 'Shimmer, pulses and fades', sw(LOOK.motion, 'setLook({motion:this.checked})'))}</div>`);
 }
+// what Pubbi offers when the AI asks to fill in a form (Rust details.rs): on this PC only, remembered from a fill's "Remember", changed or forgotten here
+const DKINDS = [['full_name', 'Full name'], ['given_name', 'First name'], ['family_name', 'Last name'], ['email', 'Email'], ['phone', 'Phone'], ['company', 'Company'], ['org_number', 'Organisation number'], ['vat', 'VAT number'],
+  ['job_title', 'Job title'], ['address', 'Street address'], ['address2', 'Address line 2'], ['postal_code', 'Postal code'], ['city', 'City'], ['region', 'State or region'], ['country', 'Country'], ['website', 'Website'], ['username', 'Username']];
+let DETS = null;
+function detailsPage() {
+  if (!DETS) { call('details_list').then(l => { DETS = Object.fromEntries(l.map(([k, , v]) => [k, v])); inPart() ? partsDraw() : openSettings('details'); }).catch(() => DETS = {}); return skel(60, 'b100'); }
+  const n = Object.keys(DETS).length;
+  return sec('Your details for forms' + infoI('When the AI wants to fill in a form (a sign-up, an app listing, a business profile), Pubbi shows each field with what is here and fills it in only after your yes. Kept on this PC only. Passwords, cards and codes are never kept or filled.'),
+    `<p class="hint">${n ? `${n} saved. ` : 'Nothing saved yet: tick Remember when you fill in a form, or type them here. '}Your git name and email are used when nothing else is saved.</p>
+    <div class="box">${DKINDS.map(([k, t]) => optRow(t, '', `<span class="row" style="gap:6px"><input class="sel" style="min-width:16rem" value="${esc(DETS[k] || '')}" placeholder="Not saved" onchange="detSave('${k}', this)">${DETS[k] ? `<button class="ib" data-tip="Forget it" onclick="detSave('${k}', null)">${icon('x')}</button>` : ''}</span>`)).join('')}</div>`); }
+async function detSave(k, inp) { const v = inp ? inp.value.trim() : '';
+  try { await call('details_set', {key: k, value: v}); if (v) DETS[k] = v; else delete DETS[k]; toast(v ? 'Saved for the next forms.' : 'Forgotten.', 'ok'); } catch (e) { toast('Not saved: ' + e, 'err'); }
+  if (!inp) inPart() ? partsDraw() : openSettings('details'); }
 function notifyPage() {
   const n = S.notify;
   return sec('Desktop' + infoI('When questions need you in auto mode, or the loop pauses at a limit.'), `<div class="box">${optRow('Desktop notifications', '', sw(n.desktop, 'saveNotify({desktop:this.checked})'))}</div>`)

@@ -6,6 +6,8 @@ What changed for people using Pubbi, newest first. One short line per change.
 
 - When the AI clicks or types in a page, Pubbi rides a cursor there first, presses, and types letter by letter, so you can follow each step.
 - The page preview is 16:10 (a phone 10:16), as wide as the free part of the chat, with round corners and the app's scrollbar. It can float over the app to try any size.
+- Connect Stripe, Supabase, Vercel or Cloudflare in your own browser: Pubbi asks first, opens the service's page where you're usually signed in, and you approve Pubbi there. No keys to copy for the AI's part; the access stays in the keychain and renews itself.
+- The AI can ask to fill in a form with your details: a card shows each empty field with what Pubbi knows (saved details, git name and email, the project, the AI's answers), you change or untick what you want and press Fill in. New answers can be remembered; see and change them in Settings › Your details. Passwords, cards and codes are never part of it.
 - A preview that is still the newest thing in the chat stays after a restart: "Previous session stopped" with Restart starts it again in the same place.
 - Side panels reach the bottom of the window when the chat moves aside for them.
 - The usage pie's inside is a strong blue, apart from its orange ring.

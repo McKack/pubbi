@@ -25,6 +25,8 @@ ureq = "2"
 regex = "1"
 portable-pty = "0.8"
 dirs = "5"
+sha2 = "0.10" # PKCE for the browser sign-in (oauth.rs); already built for other crates
+getrandom = "0.2"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] } # Browser tab: phone-preview QR
 
 [target.'cfg(windows)'.dependencies]

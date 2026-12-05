@@ -50,6 +50,7 @@ T.event.listen('clauracle', ({payload: {event, data: d}}) => { EVPID = d?.pid ||
   janitor: () => toast(`Storage Janitor freed ${mb(d.freed)} (old caches, Claude Code versions, temp files)`, 'ok'),
   questions: () => refresh().then(() => { hiddenQs[d.pid] = false; if (d.pid === cur) drawLog(); }),
   ask: () => addEntry(d.pid, {kind: 'ask', ...d}),
+  fillask: () => { FILLS.add(d.id); addEntry(d.pid, {kind: 'part', part: 'fill', text: `May I fill in the form on ${d.site}?`, ask: d}); if (d.pid === cur) toEnd(true); }, // the AI's browser `fill`: the user says yes per field
   react: () => rxFrom(d.pid, d.emoji),
   part: () => { addEntry(d.pid, {kind: 'part', part: d.part, text: d.text, ...d.part === 'confirm' && {action: d.action, service: d.service}, ...d.part === 'connect' && {service: d.service, ai: 1}}); if (d.part === 'connect') yourStep(d.pid, 'connect ' + d.service); },
   svccon: () => { if (d.done) { delete CON[d.pid]; CONI = {}; for (const k in DEVKEYS) delete DEVKEYS[k]; } else if (CON[d.pid]) Object.assign(CON[d.pid], {step: d.step, have: d.have}); partsDraw(); },

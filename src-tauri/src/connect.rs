@@ -18,26 +18,29 @@ pub(crate) struct Svc {
     writes: &'static [&'static str],
     /// what the user does on the key page
     make: &'static str,
+    /// the MCP server that lets the user approve Pubbi in their own browser (oauth.rs); "" = keys only. For a `rest` service its
+    /// tools are the MCP server's, and `mreads` are the ones that only read
+    pub mcp: &'static str, mreads: &'static [&'static str],
 }
 pub(crate) const SVCS: &[Svc] = &[Svc { kind: "stripe", name: "Stripe", host: "dashboard.stripe.com", signup: "https://dashboard.stripe.com/register",
     keys: "https://dashboard.stripe.com/test/apikeys", want: &["STRIPE_PUBLISHABLE_KEY", "STRIPE_SECRET_KEY", "STRIPE_AGENT_KEY"], agent: "STRIPE_AGENT_KEY", api: "https://mcp.stripe.com", rest: false,
     reads: &["stripe_api_search", "stripe_api_details", "stripe_api_read", "get_stripe_account_info", "search_stripe_documentation", "stripe_implementation_planner", "stripe_analytics", "get_balance_summary"],
-    writes: &["stripe_api_write"], make: "Make a restricted key named Pubbi: Create restricted key, then choose access for an AI agent. Copy it when it shows" },
+    writes: &["stripe_api_write"], make: "Make a restricted key named Pubbi: Create restricted key, then choose access for an AI agent. Copy it when it shows", mcp: "https://mcp.stripe.com", mreads: &[] },
   Svc { kind: "supabase", name: "Supabase", host: "supabase.com", signup: "https://supabase.com/dashboard/sign-up", keys: "https://supabase.com/dashboard/account/tokens",
     want: &["SUPABASE_ACCESS_TOKEN"], agent: "SUPABASE_ACCESS_TOKEN", api: "https://mcp.supabase.com/mcp", rest: false,
     reads: &["list_", "search_docs", "query_logs", "get_advisors", "get_project", "get_project_url", "get_publishable_keys", "get_organization", "get_cost", "get_edge_function", "get_storage_config", "generate_typescript_types"],
-    writes: &[], make: "Make a token named Pubbi: Generate new token. Copy it when it shows" },
+    writes: &[], make: "Make a token named Pubbi: Generate new token. Copy it when it shows", mcp: "https://mcp.supabase.com/mcp", mreads: &[] },
   Svc { kind: "vercel", name: "Vercel", host: "vercel.com", signup: "https://vercel.com/signup", keys: "https://vercel.com/account/tokens",
     want: &["VERCEL_TOKEN"], agent: "VERCEL_TOKEN", api: "https://api.vercel.com", rest: true, reads: &["read"], writes: &[],
-    make: "Make a token named Pubbi: Create, pick your team, no expiration. Copy it when it shows" },
+    make: "Make a token named Pubbi: Create, pick your team, no expiration. Copy it when it shows", mcp: "https://mcp.vercel.com", mreads: &["list_", "get_", "search_", "check_"] },
   Svc { kind: "cloudflare", name: "Cloudflare", host: "dash.cloudflare.com", signup: "https://dash.cloudflare.com/sign-up",
     // DNS and zones, Pages, Workers, D1, KV, R2 filled in (Cloudflare's token template link)
     keys: "https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22page%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_kv_storage%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_r2%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=*&zoneId=all&name=Pubbi",
     want: &["CLOUDFLARE_API_TOKEN"], agent: "CLOUDFLARE_API_TOKEN", api: "https://api.cloudflare.com/client/v4", rest: true, reads: &["read"], writes: &[],
-    make: "The rights are filled in: Continue to summary, then Create Token. Copy it when it shows" },
+    make: "The rights are filled in: Continue to summary, then Create Token. Copy it when it shows", mcp: "https://mcp.cloudflare.com/mcp", mreads: &["search"] },
   Svc { kind: "resend", name: "Resend", host: "resend.com", signup: "https://resend.com/signup", keys: "https://resend.com/api-keys",
     want: &["RESEND_AGENT_KEY"], agent: "RESEND_AGENT_KEY", api: "https://mcp.resend.com/mcp", rest: false, reads: &["list-", "get-", "list_", "get_", "search"], writes: &[],
-    make: "Make a key named Pubbi with Full access: Create API Key. Copy it when it shows. The app gets its own key that can only send" }];
+    make: "Make a key named Pubbi with Full access: Create API Key. Copy it when it shows. The app gets its own key that can only send", mcp: "", mreads: &[] }];
 pub(crate) fn svc(kind: &str) -> Option<&'static Svc> { SVCS.iter().find(|s| s.kind == kind) }
 
 /// Keys kept in the keychain instead of the account's file; the page only ever sees KEPT.
@@ -52,14 +55,14 @@ pub(crate) fn vault_put(id: &str, key: &str, val: &str) -> R<()> {
     store::set_token(&slot(id, key), val);
     if vault_get(id, key).as_deref() == Some(val.trim()) { Ok(()) } else { Err("the keychain didn't keep the key".into()) }
 }
-pub(crate) fn vault_drop(id: &str) { for k in VAULT { store::drop_token(&slot(id, k)); } }
+pub(crate) fn vault_drop(id: &str) { for k in VAULT { store::drop_token(&slot(id, k)); } oauth::drop(id); }
 pub(crate) fn vault_kept(id: &str, kind: &str) -> Vec<(String, String)> {
     svc(kind).into_iter().flat_map(|s| s.want).filter(|k| vaulted(k) && vault_get(id, k).is_some()).map(|k| (k.to_string(), KEPT.into())).collect()
 }
 
 /// What the AI's tool works with: the keychain, or the account's file for keys the app uses too (and older accounts).
 fn agent_key(id: &str, s: &Svc) -> Option<String> {
-    vault_get(id, s.agent).or_else(|| setup::dev_file_keys(id).into_iter().find(|(k, v)| k == s.agent && !v.is_empty()).map(|x| x.1))
+    oauth::token(id).or_else(|| vault_get(id, s.agent)).or_else(|| setup::dev_file_keys(id).into_iter().find(|(k, v)| k == s.agent && !v.is_empty()).map(|x| x.1))
 }
 /// The picked account's key for Pubbi's own setup steps.
 pub(crate) fn key_for(st: &State, pid: &str, kind: &str) -> Option<String> { agent_key(&picked(st, pid, kind)?.id, svc(kind)?) }
@@ -74,6 +77,9 @@ pub(crate) fn live_keys(id: &str) -> bool {
 }
 #[tauri::command(async)]
 pub(crate) fn svc_live(id: String) -> bool { live_keys(&id) }
+/// The AI can work in this account: an agent key, or approved in the browser.
+#[tauri::command(async)]
+pub(crate) fn svc_agent(id: String, kind: String) -> bool { svc(&kind).is_some_and(|s| agent_key(&id, s).is_some()) }
 
 // ---- connecting ----
 
@@ -183,22 +189,51 @@ fn save(app: &AppHandle, st: &Arc<State>, pid: &str, s: &'static Svc, got: Vec<(
     let mut all = kv.clone();
     if !id.is_empty() && vaulted(s.agent) && !all.iter().any(|(k, _)| k == s.agent) { all.push((s.agent.into(), KEPT.into())); }
     let d = setup::dev_put(st, id, s.kind.into(), name, all)?;
-    {
-        let mut cfg = st.cfg.lock().unwrap();
-        let others: Vec<String> = cfg.devs.iter().filter(|x| x.kind == s.kind && x.id != d.id).map(|x| x.id.clone()).collect();
-        if let Some(p) = cfg.projects.iter_mut().find(|p| p.id == pid) {
-            p.devs.retain(|x| !others.contains(x));
-            if !p.devs.contains(&d.id) { p.devs.push(d.id.clone()); }
-            if !p.services.iter().any(|x| x == s.kind) { p.services.push(s.kind.into()); }
-        }
-        store::save(&cfg);
-    }
+    pick(st, pid, s, &d.id);
     let mut note = app_keys(app, &p, &kv);
     let agent = agent_key(&d.id, s);
     if let Some(Err(e)) = agent.as_deref().map(|k| prepare(app, &p, s, k)) { if note.is_ok() { note = Err(e); } }
     let agent = agent.is_some();
     emit(app, "svccon", json!({"pid": pid, "kind": s.kind, "done": true}));
     Ok(json!({"name": d.name, "agent": agent, "note": note.err()}))
+}
+/// The project uses this account (and no other of its kind) and has the service on.
+fn pick(st: &State, pid: &str, s: &Svc, id: &str) {
+    let mut cfg = st.cfg.lock().unwrap();
+    let others: Vec<String> = cfg.devs.iter().filter(|x| x.kind == s.kind && x.id != id).map(|x| x.id.clone()).collect();
+    if let Some(p) = cfg.projects.iter_mut().find(|p| p.id == pid) {
+        p.devs.retain(|x| !others.contains(x));
+        if !p.devs.iter().any(|x| x == id) { p.devs.push(id.into()); }
+        if !p.services.iter().any(|x| x == s.kind) { p.services.push(s.kind.into()); }
+    }
+    store::save(&cfg);
+}
+
+/// Pressed by the user: the service's own approval page in their browser (oauth.rs). The account is the project's picked one of
+/// this kind when it has one, else a new one; its app keys, if the project needs them, still come from the key page.
+#[tauri::command]
+pub(crate) async fn svc_browser(app: AppHandle, st: St<'_>, pid: String, kind: String) -> R<Value> {
+    let s = svc(&kind).filter(|s| !s.mcp.is_empty()).ok_or("this service has no browser sign-in for apps")?;
+    let st = st.inner().clone();
+    if st.project(&pid).is_none() { return Err("no such project".into()) }
+    let run = store::now() as u64 * 1000 + std::process::id() as u64 % 1000;
+    RUN.lock().unwrap_or_else(|p| p.into_inner()).get_or_insert_default().insert(pid.clone(), (run, false));
+    let (a2, p2) = (app.clone(), pid.clone());
+    let r = tauri::async_runtime::spawn_blocking(move || oauth::connect(&a2, &p2, s.kind, s.name, s.mcp, &|| run_now(&p2).is_some_and(|x| x.0 == run)))
+        .await.map_err(|e| e.to_string()).and_then(|r| r);
+    if run_now(&pid).is_some_and(|x| x.0 == run) { svc_say(pid.clone(), "stop".into()); }
+    let t = r?;
+    let d = match picked(&st, &pid, s.kind) {
+        Some(d) => d,
+        None => { let devs: Vec<String> = st.cfg.lock().unwrap().devs.iter().filter(|d| d.kind == s.kind).map(|d| d.name.clone()).collect();
+            let name = (1..).map(|i| if i == 1 { s.name.to_string() } else { format!("{} {i}", s.name) }).find(|n| !devs.contains(n)).unwrap();
+            setup::dev_put(&st, String::new(), s.kind.into(), name, vec![])? }
+    };
+    oauth::save(&d.id, &t);
+    pick(&st, &pid, s, &d.id);
+    if let (Some(p), Some(k)) = (st.project(&pid), agent_key(&d.id, s)) { let a3 = app.clone(); let _ = tauri::async_runtime::spawn_blocking(move || prepare(&a3, &p, s, &k)).await; }
+    emit(&app, "svccon", json!({"pid": pid, "kind": s.kind, "done": true}));
+    Ok(json!({"name": d.name, "agent": true}))
 }
 fn ignored(app: &AppHandle, p: &store::Project) -> R<()> {
     if store::git_ignored(&p.path, ".env") != Some(false) { return Ok(()) }
@@ -273,7 +308,7 @@ pub(crate) async fn run(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) 
         connect(&format!("{} has no agent key yet, so I can't work in it.", d.name));
         return format!("{} ({}) has app keys but no agent key, so you can't work in it. The user was shown how to add one; you get a message when it is done. Go on without it where you can.", s.name, d.name)
     };
-    let (live, args) = (live_keys(&d.id), a["arguments"].clone());
+    let (live, args, via) = (live_keys(&d.id), a["arguments"].clone(), s.rest && oauth::has(&d.id));
     let tool = a["tool"].as_str().unwrap_or("").to_string();
     let Some(p) = st.project(pid) else { return "No such project.".into() };
     let plan = p.mode == "plan";
@@ -282,7 +317,7 @@ pub(crate) async fn run(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) 
         return format!("{} is a live account and the user has not allowed that in this project. They were just asked; you get a message if they do. Go on without it.", d.name)
     }
     if !tool.is_empty() {
-        match gate(s, &tool, &args, live, plan) {
+        match gate(s, if via { s.mreads } else { s.reads }, &tool, &args, live, plan) {
             Gate::No(why) => return why,
             Gate::Ask => {
                 let t = if s.kind == "stripe" { format!("{} {}", s.name, if live { "LIVE" } else { "test" }) } else { s.name.to_string() };
@@ -294,7 +329,7 @@ pub(crate) async fn run(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) 
     let app2 = app.clone();
     let r = tauri::async_runtime::spawn_blocking(move || {
         let note = if plan { String::new() } else { prepare(&app2, &p, s, &key).err().map(|e| format!("\n(Pubbi: {e})")).unwrap_or_default() };
-        let r = work(s, &p, &key, &tool, &args)?;
+        let r = work(s, &p, &key, &tool, &args, via)?;
         Ok::<_, String>(if s.kind == "supabase" && tool == "create_project" && !plan { r + "\n(Pubbi puts its address and keys in .env with your next call, once it is up, when it has this folder's name; else `use_project`.)" } else { r } + &note)
     }).await.map_err(|e| e.to_string()).and_then(|r| r);
     let t = match r { Ok(t) => t, Err(e) => format!("Failed: {e}") };
@@ -314,14 +349,14 @@ fn supabase_url(s: &Svc, tool: &str, args: &Value, env: &[(String, String)]) -> 
 fn selects(tool: &str, args: &Value) -> bool {
     tool == "execute_sql" && args["query"].as_str().is_some_and(|q| { let q = q.trim_start().to_lowercase(); ["select", "with", "explain"].iter().any(|w| q.starts_with(w)) })
 }
-fn work(s: &Svc, p: &store::Project, key: &str, tool: &str, args: &Value) -> R<String> {
+fn work(s: &Svc, p: &store::Project, key: &str, tool: &str, args: &Value, via: bool) -> R<String> {
     let env = || store::env_parse(&store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default());
     match (s.kind, tool) {
         ("supabase", "use_project") => return release::supabase_fill(p, key, Some(args["ref"].as_str().unwrap_or(""))),
         ("vercel", "put_env") => return put_env(s, key, &env(), args),
         _ => {}
     }
-    if s.rest {
+    if s.rest && !via {
         if tool.is_empty() {
             return Ok(json!([{"name": "read", "description": format!("GET from {}", s.api), "arguments": {"path": "/… with its query"}},
                 {"name": "write", "description": "POST, PUT, PATCH or DELETE there; the user confirms each", "arguments": {"method": "", "path": "", "body": {}}},
@@ -332,7 +367,7 @@ fn work(s: &Svc, p: &store::Project, key: &str, tool: &str, args: &Value) -> R<S
         let v = rest(m, &url, key, if tool == "read" { &Value::Null } else { &args["body"] })?;
         return Ok(serde_json::from_str::<Value>(&v).map(|mut j| { bare(&mut j); j.to_string() }).unwrap_or(v))
     }
-    let url = if s.kind == "supabase" { supabase_url(s, tool, args, &env()) } else { s.api.into() };
+    let url = if s.kind == "supabase" { supabase_url(s, tool, args, &env()) } else if via { s.mcp.into() } else { s.api.into() };
     if tool.is_empty() {
         let mut t = call(&url, key, "tools/list", json!({}))?["tools"].to_string();
         if s.kind == "supabase" {
@@ -398,8 +433,8 @@ fn put_env(s: &Svc, key: &str, env: &[(String, String)], args: &Value) -> R<Stri
 
 #[derive(Debug, PartialEq)]
 enum Gate { Go, Ask, No(String) }
-fn gate(s: &Svc, tool: &str, args: &Value, live: bool, plan: bool) -> Gate {
-    let read = s.reads.iter().any(|r| *r == tool || (r.ends_with(['-', '_']) || *r == "search") && tool.starts_with(r)) || s.kind == "supabase" && selects(tool, args);
+fn gate(s: &Svc, reads: &[&str], tool: &str, args: &Value, live: bool, plan: bool) -> Gate {
+    let read = reads.iter().any(|r| *r == tool || (r.ends_with(['-', '_']) || *r == "search") && tool.starts_with(r)) || s.kind == "supabase" && selects(tool, args);
     let t = format!("{tool} {}", if s.kind == "stripe" { args.to_string() } else { String::new() }).to_lowercase();
     if s.kind == "supabase" && { let q = args.to_string().to_lowercase(); tool == "execute_sql" && (q.contains("vault.") || q.contains("decrypted_secrets") || q.contains("auth.")) && read } { return Gate::Ask } // sign-in data and stored secrets
     // their answers hold signing secrets or keys
@@ -454,7 +489,7 @@ mod tests {
     #[test]
     fn gates() {
         let s = svc("stripe").unwrap();
-        let g = |t: &str, a: Value, live, plan| gate(s, t, &a, live, plan);
+        let g = |t: &str, a: Value, live, plan| gate(s, s.reads, t, &a, live, plan);
         assert_eq!(g("stripe_api_read", json!({"path": "/v1/webhook_endpoints"}), true, true), Gate::Go);
         assert_eq!(g("stripe_api_write", json!({"path": "/v1/products"}), false, false), Gate::Go);
         assert_eq!(g("stripe_api_write", json!({"path": "/v1/products"}), true, false), Gate::Ask);
@@ -467,7 +502,7 @@ mod tests {
     }
     #[test]
     fn other_services() {
-        let g = |k: &str, t: &str, a: Value| gate(svc(k).unwrap(), t, &a, false, false);
+        let g = |k: &str, t: &str, a: Value| { let s = svc(k).unwrap(); gate(s, s.reads, t, &a, false, false) };
         assert_eq!(g("supabase", "list_tables", json!({})), Gate::Go);
         assert_eq!(g("supabase", "execute_sql", json!({"query": " SELECT 1"})), Gate::Go);
         for q in ["delete from x", "update x set y=1", "select * from auth.users", "select * from vault.decrypted_secrets"] { assert_eq!(g("supabase", "execute_sql", json!({"query": q})), Gate::Ask, "{q}"); }
@@ -479,7 +514,12 @@ mod tests {
         assert_eq!(g("resend", "list-domains", json!({})), Gate::Go);
         assert_eq!(g("resend", "send-email", json!({"html": "a webhook"})), Gate::Ask);
         assert!(matches!(g("resend", "create-api-key", json!({})), Gate::No(_)) && matches!(g("resend", "create-webhook", json!({})), Gate::No(_)));
-        assert!(matches!(gate(svc("vercel").unwrap(), "write", &json!({}), false, true), Gate::No(_)));
+        assert!(matches!(gate(svc("vercel").unwrap(), &["read"], "write", &json!({}), false, true), Gate::No(_)));
+        let v = svc("vercel").unwrap();
+        assert_eq!(gate(v, v.mreads, "list_projects", &json!({}), false, false), Gate::Go);
+        assert_eq!(gate(v, v.mreads, "deploy_to_vercel", &json!({}), false, false), Gate::Ask);
+        let c = svc("cloudflare").unwrap();
+        assert_eq!(gate(c, c.mreads, "execute", &json!({}), false, false), Gate::Ask);
         // a SELECT goes to the one project, as a read-only user; a write without that
         let (s, env) = (svc("supabase").unwrap(), [("SUPABASE_URL".to_string(), "https://abc123.supabase.co".to_string())]);
         assert_eq!(supabase_url(s, "execute_sql", &json!({"query": "with a as (delete from x) select 1"}), &env), "https://mcp.supabase.com/mcp?project_ref=abc123&read_only=true");
