@@ -113,7 +113,7 @@ pub(crate) fn tool() -> Value {
 // Stripe in test mode (a cs_test_ checkout, or card fields of a pk_test_ key): plain code types Stripe's test card and test
 // details into the empty fields, one field and one key at a time like a person, so a test payment never meets "your card was
 // declined" and you can watch it happen. A click or key of yours stops it. Pay stays your press. Live mode is never touched.
-const STRIPE_TEST: &str = r#"(() => { const h = location.hostname, href = location.href;
+const STRIPE_TEST: &str = r##"(() => { const h = location.hostname, href = location.href;
   const hosted = h === 'checkout.stripe.com' && /cs_test_/.test(href), card = h === 'js.stripe.com' && /pk_test_/.test(href);
   if (!hosted && !card && window.top !== window) return;
   const F =[['email', /^email$/, 'test@example.com'], ['cc-number', /^card-?number$/i, '4242424242424242'], ['cc-exp', /^(cardExpiry|exp-date)$/, '1234'],
@@ -134,19 +134,28 @@ const STRIPE_TEST: &str = r#"(() => { const h = location.hostname, href = locati
     const bg = x => { for (let n = x; n; n = n.parentElement) { const m = getComputedStyle(n).backgroundColor.match(/[\d.]+/g); if (m && (m[3] === undefined || +m[3] > .5)) return .2126 * m[0] + .7152 * m[1] + .0722 * m[2] < 128; } return false; };
     const dk = bg(document.body), PB = dk ? '#faf2e5' : '#1c1920', PE = dk ? '#1c1920' : '#faf2e5', box = document.createElement('div'), root = box.attachShadow({mode: 'closed'});
     box.style.cssText = 'position:fixed;inset:0;z-index:2147483646;pointer-events:none;display:block;margin:0;padding:0;border:0;background:none';
-    const body = E('g', {}, E('path', {d: MARK[0], fill: PB}), E('path', {d: MARK[1], fill: PE}), E('path', {d: MARK[2], fill: PE}));
-    const keys = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 9 - r; c++) keys.push(E('rect', {x: -62 + r * 6 + c * 14, y: 6 + r * 9, width: 11, height: 7, rx: 2, fill: '#8a8088'}));
-    const kb = E('g', {}, E('rect', {x: -70, y: 0, width: 140, height: 36, rx: 9, fill: '#2b2630', stroke: dk ? '#4a4350' : 'none', 'stroke-width': 2}), ...keys);
-    const h1 = E('circle', {r: 12, fill: PB, stroke: PE, 'stroke-width': 2}), h2 = E('circle', {r: 12, fill: PB, stroke: PE, 'stroke-width': 2});
-    const svg = E('svg', {viewBox: '-90 -140 180 190', width: 126, height: 133}, E('ellipse', {cx: 0, cy: 44, rx: 72, ry: 6, fill: '#000', opacity: '.18'}), body, kb, h1, h2);
+    // the chat's own Pubbi at work (ui/js/bot.js: botKeys, botType, botEyes 'focus', the Working mood): change them together
+    const KB = [[78, 176, 96], [49, 176, 24], [179, 176, 24], ...[0, 1, 2, 3, 4, 5].map(i => [49 + i * 26, 197, 24])], SIDE = [[1, 3, 4, 5], [2, 6, 7, 8]];
+    const rnd = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+    const press = (t, hand) => { const q = t * 3.6 + hand * .5, n = Math.floor(q), f = q % 1, c = rnd(n * 2 + hand), k = c < .34 ? 0 : SIDE[hand][Math.floor((c - .34) / .66 * 4)], [x, y, w] = KB[k], rest = rnd(n * 2 + hand + 500) < .14, dn = !rest && f > .45 && f < .85;
+      return [k ? x + w / 2 : hand ? 150 : 102, y - (dn ? 5 : rest ? 14 : 20), dn ? k : -1]; };
+    const at = (lon, lat, yaw, pitch) => { const r = Math.PI / 180, a = (lon + yaw) * r, b = lat * r, p = pitch * r, x = Math.cos(b) * Math.sin(a), y0 = Math.sin(b), z0 = Math.cos(b) * Math.cos(a), y = y0 * Math.cos(p) - z0 * Math.sin(p), c = Math.cos(a);
+      return [126 + 84 * x, 98 + 84 * y, c > 0 ? c ** .6 : 0, Math.max(.3, Math.sqrt(Math.max(0, 1 - y * y))) ** .5]; };
+    const eyes = [-28, 28].map(lon => { const [x, y, fx, fy] = at(lon, -14, 22, -7); return `<rect x="-12" y="-15" width="24" height="30" rx="6.4" fill="${PE}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${lon > 0 ? 6 : -6}) scale(${fx.toFixed(3)} ${fy.toFixed(3)})"/>`; }).join('');
+    const svg = E('svg', {viewBox: '-30 -44 300 260', width: 150, height: 130});
     svg.style.cssText = 'position:fixed;left:0;top:0;overflow:visible;transition:opacity .3s;filter:drop-shadow(0 3px 8px rgba(0,0,0,.3))'; root.append(svg); document.documentElement.append(box);
-    const P = {r: null, on: false, at: {x: innerWidth - 150, y: innerHeight + 20}, live: true};
-    const step = () => { if (!P.live) return; const t = performance.now() / 1000, r = P.r?.();
-      if (r) { const left = r.left - 140 >= 4, gx = left ? r.left - 140 : Math.min(innerWidth - 130, r.right + 12), gy = Math.max(4, Math.min(innerHeight - 140, r.top + r.height / 2 - 96));
+    const P = {r: null, on: false, at: {x: innerWidth - 170, y: innerHeight + 20}, live: true, t: 0, last: performance.now()};
+    const step = () => { if (!P.live) return; const now = performance.now(); if (P.on) P.t += (now - P.last) / 1000 * .7; P.last = now; const r = P.r?.();
+      if (r) { const left = r.left - 160 >= 4, gx = left ? r.left - 160 : Math.min(innerWidth - 155, r.right + 12), gy = Math.max(4, Math.min(innerHeight - 134, r.top + r.height / 2 - 100));
         P.at.x += (gx - P.at.x) * .14; P.at.y += (gy - P.at.y) * .14; }
-      const b = Math.sin(t * 2.4) * 2, tap = k => P.on ? -Math.max(0, Math.sin(t * 16 + k * Math.PI)) * 7 : 0;
-      svg.style.transform = `translate(${P.at.x}px,${P.at.y}px)`; body.setAttribute('transform', `translate(0 ${-62 + b}) scale(.3) translate(-250 -258)`);
-      h1.setAttribute('transform', `translate(-28 ${4 + tap(0)})`); h2.setAttribute('transform', `translate(28 ${4 + tap(1)})`); requestAnimationFrame(step); };
+      const l = P.on ? press(P.t, 0) : [102, 156, -1], g = P.on ? press(P.t, 1) : [150, 156, -1], held = [l[2], g[2]], y = -10 + (held.some(k => k >= 0) ? 2 : 0) + Math.sin(now / 1000 * 2.4) * (P.on ? 0 : 2);
+      const hand = h => `<circle r="20" fill="${PB}" transform="translate(${h[0].toFixed(1)} ${h[1].toFixed(1)}) scale(.72)"/>`;
+      svg.style.transform = `translate(${P.at.x}px,${P.at.y}px)`;
+      svg.innerHTML = `<ellipse cx="126" cy="206" rx="${(72 + y * .8).toFixed(1)}" ry="7" fill="#000" opacity=".18"/><g transform="translate(0 ${y.toFixed(1)})"><circle cx="126" cy="98" r="84" fill="${PB}"/>${eyes}</g>`
+        + '<rect x="38" y="168" width="176" height="54" rx="15" fill="#23263c"/><rect x="38" y="168" width="176" height="48" rx="15" fill="#363b5a"/>'
+        + KB.map(([x, yy, w], i) => { const d = held.includes(i); return `<rect x="${x}" y="${yy + 3}" width="${w}" height="14" rx="6" fill="#565d8c"/><rect x="${x}" y="${yy + (d ? 3 : -1)}" width="${w}" height="14" rx="6" fill="${d ? '#c4caff' : '#8c94c4'}"/>`; }).join('')
+        + hand(l) + hand(g);
+      requestAnimationFrame(step); };
     step(); return {to: i => P.r = typeof i === 'function' ? i : () => i.getBoundingClientRect(), typing: on => P.on = on, end: () => { svg.style.opacity = '0'; setTimeout(() => { P.live = false; box.remove(); }, 400); }}; };
   let me = null;
   const type = async (i, text) => { i.scrollIntoView({block: 'center', behavior: 'smooth'}); me?.to(i); await wait(450); i.focus(); me?.typing(true); i.dispatchEvent(new FocusEvent('focusin', {bubbles: true}));
@@ -176,7 +185,7 @@ const STRIPE_TEST: &str = r#"(() => { const h = location.hostname, href = locati
   const ready = () => hosted ? find(F[1]) : F.some(find);
   const go = () => { const ob = new MutationObserver(() => { if (!began && ready()) { ob.disconnect(); setTimeout(run, card ? 400 + Math.random() * 300 : 900); } });
     ob.observe(document.body, {childList: true, subtree: true}); setTimeout(() => ob.disconnect(), 60000); if (ready()) { ob.disconnect(); setTimeout(run, 900); } };
-  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', go) : go(); })();"#;
+  document.readyState === 'loading' ? addEventListener('DOMContentLoaded', go) : go(); })();"##;
 
 // The view's frame inside the page (a native view can't be clipped by the app): round corners in the app's background colour
 // (`__clframe(colour)`, set again after every load) and a scrollbar like the app's. A page's own scrollbar styles still win.

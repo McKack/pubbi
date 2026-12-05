@@ -141,7 +141,7 @@ function botNotes() { const all = BOTLIST ? NOTES : BOTN, show = BOTALL ? all.sl
   if (!all.length) return '<b>All caught up.</b> I tell you when something comes in.';
   return (BOTLIST ? `<div class="row bnh"><b class="grow">Notifications</b><button class="ib" title="Close" data-b="x">${icon('x')}</button></div>` : '') + show.map((n, i) => { const [ic, c] = TOASTK[n.kind] || TOASTK.info, go = n.act || n.go || n.pid && n.pid !== cur && P(n.pid);
     return `<div class="bn"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}${n.pid && P(n.pid) && n.pid !== cur ? `<small class="dim">${esc(P(n.pid).name)}</small>` : ''}</span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}</div>`; }).join('')
-    + (all.length > 3 ? `<button class="btn ghost sm" data-b="all">${BOTALL ? 'Show fewer' : `Show ${Math.min(all.length, 12) - 3} more`}</button>` : '') + (BOTLIST ? '<button class="btn ghost sm" data-b="card">All notifications</button>' : ''); }
+    + (all.length > 3 ? `<button class="btn ghost sm" data-b="all">${BOTALL ? 'Show fewer' : `Show ${Math.min(all.length, 12) - 3} more`}</button>` : '') + (BOTLIST ? `<button class="btn ghost sm" data-b="card">All notifications</button><button class="btn ghost sm" data-b="clr">${icon('trash')}Clear all</button>` : ''); }
 function botText() { const sim = document.body.classList.contains('simple');
   if (BOTM === 'News') return botNotes();
   if (BOTM === 'Yours') return '<b>This step is yours.</b> I point at it in the page and see when it is done.';
@@ -190,6 +190,7 @@ $('botrow').addEventListener('click', e => { const b = e.target.closest('[data-b
   if (!b) { if (e.target.closest('#botsvg')) { if (NUNREAD || BOTLIST) return botBell(); BOTPOKE = performance.now() / 1e3 + .9; BOTS.shake = BOTPOKE + .25; BOTSEEN = Date.now(); } return; }
   if (b[0] === 'e') { const e = botTrouble(); if (e) b === 'efix' ? fixGo(fixOf(e.text).url) : b === 'eshow' ? textView('What happened', e.text) : (e.seen = 1, BOTERR = 0, saveLog(cur)); return botTick(); }
   if (b === 'x') BOTLIST = false; else if (b === 'all') BOTALL = !BOTALL; else if (b === 'card') { BOTLIST = false; gCard($('botsvg'), 'notes'); }
+  else if (b === 'clr') { const n = NOTES.length; NOTES = []; BOTN.length = 0; notesSave(); drawGbar(); BOTLIST = false; BOTALL = false; toast(`Cleared ${n} notification${n === 1 ? '' : 's'}.`, 'ok'); }
   else if (b === 'qs') { hiddenQs[cur] = false; qsOpen[cur] = true; drawLog(); }
   else { const n = BOTSHOW[+b], i = BOTN.indexOf(n); if (i >= 0) BOTN.splice(i, 1); BOTLIST = false; n.act ? n.act[1]() : n.go ? n.go() : toProj(n.pid); }
   botTick(); });
