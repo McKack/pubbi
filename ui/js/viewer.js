@@ -152,7 +152,7 @@ function fileView(f) {
 const VCHAT = {}; // pid + file → [{q, at: where the chat log stood when it was sent}]
 const vKey = () => cur + '|' + (VF?.rel || VF?.name || '');
 function vChatAdd() { const V = $('dlg').querySelector('.viewer'); if (!cur || !V || VF?.text == null || V.querySelector('.vchat')) return;
-  V.insertAdjacentHTML('beforeend', `<div class="vchat"><div class="vch">${icon('sparkle')}<b>Ask Pubbi about this file</b></div><div class="vcl" id="vcl"></div>
+  V.insertAdjacentHTML('beforeend', `<div class="vchat"><div class="vch"><svg class="vchp" aria-hidden="true"><use href="#i-logo"/></svg><b>Ask Pubbi about this file</b></div><div class="vcl" id="vcl"></div>
     <div class="addf"><input id="vcq" placeholder="Change, explain or check something" onkeydown="if (event.key === 'Enter') vAsk()"><button class="ib" title="Send to Pubbi" onclick="vAsk()">${icon('up')}</button></div></div>`);
   vChatDraw(); clearInterval(vChatAdd.t); vChatAdd.t = setInterval(() => $('vcl') ? vChatDraw() : clearInterval(vChatAdd.t), 700); }
 function vAsk() { const i = $('vcq'), q = i?.value.trim(); if (!q) { i?.focus(); return toast('Type what you want to know or change about this file first.', 'info', null, false); }

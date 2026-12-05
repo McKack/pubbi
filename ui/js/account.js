@@ -59,7 +59,7 @@ function toast(text, kind = 'info', act, log = true, go, pid = EVPID || (typeof 
   if (kind === 'err') BOTERR = Date.now() + 8000;
   if (log && botSay({text, kind, act, go, pid}, act ? 20000 : 8000)) return; // Pubbi says it in the chat
   const [ic, c] = TOASTK[kind] || TOASTK.info, t = Object.assign(document.createElement('div'), {className: 'toast glass in', _t: text, _ms: act ? 20000 : 8000, title: go || pid && pid !== cur ? 'Open' : ''});
-  t.innerHTML = `<div class="row" style="gap:10px;align-items:flex-start"><span style="color:${c};flex:none;display:inline-flex;padding-top:1px">${icon(ic)}</span><span class="grow">${esc(text)}</span>${act ? `<button class="btn sm primary">${esc(act[0])}</button>` : ''}</div>`;
+  t.innerHTML = `<div class="row" style="gap:10px;align-items:flex-start"><span style="color:${c};flex:none;display:inline-flex">${icon(ic)}</span><span class="grow">${esc(text)}</span>${act ? `<button class="btn sm primary">${esc(act[0])}</button>` : ''}</div>`;
   let box = $('toasts'); if (!box) document.body.append(box = Object.assign(document.createElement('div'), {id: 'toasts', popover: 'manual'}));
   box.append(t); TQ.push(t); if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); /* re-show = above any popover opened since */
   requestAnimationFrame(() => requestAnimationFrame(() => t.classList.remove('in'))); toastDraw();

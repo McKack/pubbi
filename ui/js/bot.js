@@ -140,7 +140,7 @@ const botDots = '<span class="bdots" role="img" aria-label="Thinking"><i></i><i>
 // The one notification list: Pubbi's, opened by clicking him (or Notifications in the menu). The new ones first; the ones
 // already seen and not cleared wait under "Older ones…", 10 at a time. While a message comes in (BOTN) he says the
 // newest few, with a way into the list when there are more.
-let BOTNEW = [], BOTOLD = 0;
+let BOTNEW = [], BOTOLD = 0, BOTCLR = '';
 function botNotes() {
   const head = `<div class="row bnh"><b class="grow">Notifications</b><button class="ib${snoozed() ? ' on' : ''}" title="${snoozed() ? 'Snoozed: change or end it' : 'Snooze: no popups for a while'}" aria-label="Snooze" data-b="snz">${icon(snoozed() ? 'bell-off' : 'clock')}</button><button class="ib" title="Close" data-b="x">${icon('x')}</button></div>`
     + (snoozed() ? `<div class="row dim bsnz">${icon('bell-off')}<span class="grow">Snoozed${S.notify.snooze < 9e9 ? ' until ' + new Date(S.notify.snooze * 1000).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : ''}: they wait here, no popups.</span></div>` : '');
@@ -150,7 +150,7 @@ function botNotes() {
   const row = (n, i) => { const [ic, c] = TOASTK[n.kind] || TOASTK.info, go = n.act || n.go || n.pid && n.pid !== cur && P(n.pid);
     return `<div class="bn${fresh.includes(n) ? '' : ' seen'}"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}${n.pid && P(n.pid) && n.pid !== cur ? `<small class="dim">${esc(P(n.pid).name)}</small>` : ''}</span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}</div>`; };
   const left = old.length - BOTOLD;
-  return (BOTLIST ? head : '') + (BOTLIST && !fresh.length ? `<div class="bn dim">${icon('check')}<span class="grow">Nothing new.</span></div>` : '') + `<div class="bnl">${fresh.map(row).join('')}${BOTOLD && old.length ? '<div class="bnold">Seen before</div>' + old.slice(0, BOTOLD).map((n, k) => row(n, fresh.length + k)).join('') : ''}</div>`
+  return (BOTLIST ? head : '') + (BOTLIST && !fresh.length ? `<div class="bn dim"><span>${icon('check')}</span><span class="grow">${BOTCLR || 'Nothing new.'}</span></div>` : '') + `<div class="bnl">${fresh.map(row).join('')}${BOTOLD && old.length ? '<div class="bnold">Seen before</div>' + old.slice(0, BOTOLD).map((n, k) => row(n, fresh.length + k)).join('') : ''}</div>`
     + (left > 0 ? `<button class="btn ghost sm" data-b="old">Older ones… (${left})</button>` : '') + (more > 0 ? `<button class="btn ghost sm" data-b="list">${more} more…</button>` : '')
     + (BOTLIST && NOTES.length ? `<button class="btn ghost sm" data-b="clr">${icon('trash')}Clear all</button>` : ''); }
 function botText() { const sim = document.body.classList.contains('simple');
@@ -196,12 +196,12 @@ function botSay(n, ms) { botTick(); if (!botVisible()) return false;
   const o = BOTN.findIndex(x => x.text === n.text); if (o >= 0) BOTN.splice(o, 1);
   BOTN.unshift(Object.assign(n, {end: Date.now() + ms})); BOTN.length = Math.min(BOTN.length, 12); n.seen = 0; botTick(); return true; }
 // his bell, or he himself while it lists: false = he can't be seen
-function botBell() { if (!botVisible()) return false; BOTLIST = !BOTLIST; BOTOLD = 0; BOTNEW = BOTLIST ? NOTES.filter(n => !n.seen) : []; BOTN.length = 0; if (BOTLIST) { NUNREAD = 0; NOTES.forEach(n => n.seen = 1); notesSave(); drawGbar(); } botTick(); return true; }
+function botBell() { if (!botVisible()) return false; BOTLIST = !BOTLIST; BOTOLD = 0; BOTCLR = ''; BOTNEW = BOTLIST ? NOTES.filter(n => !n.seen) : []; BOTN.length = 0; if (BOTLIST) { NUNREAD = 0; NOTES.forEach(n => n.seen = 1); notesSave(); drawGbar(); } botTick(); return true; }
 $('botrow').addEventListener('click', e => { const b = e.target.closest('[data-b]')?.dataset.b;
   if (!b) { if (e.target.closest('#botsvg')) { if (NUNREAD || BOTLIST) return botBell(); BOTPOKE = performance.now() / 1e3 + .9; BOTS.shake = BOTPOKE + .25; BOTSEEN = Date.now(); } return; }
   if (b[0] === 'e') { const e = botTrouble(); if (e) b === 'efix' ? fixGo(fixOf(e.text).url) : b === 'eshow' ? textView('What happened', e.text) : (e.seen = 1, BOTERR = 0, saveLog(cur)); return botTick(); }
   if (b === 'x') BOTLIST = false; else if (b === 'old') BOTOLD += 10; else if (b === 'list') return botBell(); else if (b === 'snz') return snoozeMenu(e.target.closest('[data-b]'));
-  else if (b === 'clr') { const n = NOTES.length; NOTES = []; BOTN.length = 0; notesSave(); drawGbar(); BOTLIST = false; BOTNEW = []; toast(`Cleared ${n} notification${n === 1 ? '' : 's'}.`, 'ok'); }
+  else if (b === 'clr') { const n = NOTES.length; NOTES = []; BOTN.length = 0; notesSave(); drawGbar(); BOTNEW = []; BOTOLD = 0; BOTCLR = `Cleared ${n} notification${n === 1 ? '' : 's'}.`; } // said in the list itself: a toast would be one more notification
   else if (b === 'qs') { hiddenQs[cur] = false; qsOpen[cur] = true; drawLog(); }
   else { const n = BOTSHOW[+b], i = BOTN.indexOf(n); if (i >= 0) BOTN.splice(i, 1); BOTLIST = false; n.act ? n.act[1]() : n.go ? n.go() : toProj(n.pid); }
   botTick(); });

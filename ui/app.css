@@ -66,6 +66,9 @@ input[type=checkbox], input[type=radio] { accent-color:var(--accent); }
 input[type=range] { padding:0; border:0; background:none; accent-color:var(--accent); } /* F17: one reset, not per use */
 .dim { color:var(--dim); } .faint { color:var(--faint); } .err { color:var(--err); } .ok { color:var(--ok); } small { font-size:var(--fs-sm); }
 .row { display:flex; gap:8px; align-items:center; } .qw { display:block; width:100%; text-align:left; } /* #441 = the New task field width */ .wrap { flex-wrap:wrap; } .grow { flex:1; min-width:0; }
+/* core: an icon in front of text sits on the middle of the text's first line, in every row, whether the row centres or top-aligns (no 1-2px nudges) */
+:is(.row, .bn) > svg.i:first-child, :is(.row, .bn) > span:first-child:has(> svg.i:only-child) { flex:none; align-self:flex-start; display:inline-flex; align-items:center; height:1lh; }
+.row:not([style*="flex-start"]) > svg.i:first-child, .row:not([style*="flex-start"]) > span:first-child:has(> svg.i:only-child) { align-self:center; }
 .label { font-size:var(--fs-sm); font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--faint); }
 .pill { font-size:var(--fs-sm); padding:1px 8px; border-radius:99px; background:var(--soft); color:var(--accent); white-space:nowrap; } .pill.dim { background:none; padding-inline:2px; color:var(--dim); } /* plain info; a filled .pill = waits on you or active now */ .pill.err { background:color-mix(in srgb, var(--err) 12%, transparent); color:var(--err); }
 .hint { font-size:var(--fs); color:var(--dim); margin:0 0 8px; } .val { font-size:var(--fs-sm); font-variant-numeric:tabular-nums; color:var(--dim); min-width:4ch; text-align:right; } /* #404 one count look: accent = attention, dim = progress n/m */
@@ -929,7 +932,7 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 /* the file viewer's chat with Pubbi, on the right */
 .viewer:has(> .vchat) { grid-template-columns:auto minmax(0,1fr) minmax(280px,32%); } .viewer:has(> .vchat) > .vctx { grid-column:1/3; }
 .vchat { grid-row:2/4; grid-column:3; display:flex; flex-direction:column; gap:10px; padding:14px 16px; border-left:1px solid var(--line); min-height:0; }
-.vch { display:flex; gap:8px; align-items:center; font-size:var(--fs-md); } .vch .i { width:18px; height:18px; color:var(--pubbi); }
+.vch { display:flex; gap:8px; align-items:center; font-size:var(--fs-md); } .vch .i { width:18px; height:18px; color:var(--pubbi); } .vch .vchp { width:26px; height:26px; flex:none; } /* Pubbi himself, as in the window title */
 .vcl { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:10px; font-size:var(--fs-md); } .vcl .empty { text-align:left; padding:0; }
 .vcl .vq { align-self:flex-end; max-width:90%; background:var(--ysoft); border-radius:18px 18px 6px 18px; padding:8px 14px; font-weight:600; overflow-wrap:anywhere; } .vcl .va { overflow-wrap:anywhere; } .vcl .va > :first-child { margin-top:0; } .vcl .va .spin { display:inline-block; vertical-align:-3px; margin-right:6px; }
 /* Tasks: the New task field and the Tasks/Handover row share one look: a 44px pill, the row's buttons inside it at the end */

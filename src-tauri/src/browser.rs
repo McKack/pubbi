@@ -384,9 +384,9 @@ switch (a.do) {
   // did the user press what he points at? 'gone' = another page since
   case 'pressed': { const L = window.__cllit; return !L ? 'gone' : L.hit || L.url !== location.href ? 'yes' : ''; }
   // the controls of a page without any value or text of it: for finding the place to point at, also while a key shows
-  case 'outline': { const seen = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],[role=option]')].filter(shown).slice(0, 150);
+  case 'outline': { const seen = [...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=checkbox],[role=switch],[role=option],iframe')].filter(shown).slice(0, 150);
     Object.defineProperty(window, '__clref', {value: seen, configurable: true, enumerable: false});
-    return seen.map((e, i) => '[' + i + '] ' + (e.getAttribute('role') || (e.tagName === 'A' ? 'link' : e.tagName === 'INPUT' ? e.type : e.tagName.toLowerCase())) + ' "' + plain(e.getAttribute('aria-label') || e.labels?.[0]?.innerText || (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' ? e.placeholder || e.name : e.innerText) || e.title) + '"').join('\n'); }
+    return seen.map((e, i) => '[' + i + '] ' + (e.tagName !== 'IFRAME' && e.getAttribute('role') || (e.tagName === 'A' ? 'link' : e.tagName === 'INPUT' ? e.type : e.tagName === 'IFRAME' ? 'embedded box (another site inside the page, like a sign-in: point at it as a whole)' : e.tagName.toLowerCase())) + ' "' + plain(e.getAttribute('aria-label') || e.labels?.[0]?.innerText || (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA' ? e.placeholder || e.name : e.innerText) || e.title) + '"').join('\n'); }
   // the user comments on the page: press an element = a numbered pin there, its name goes to the app; never a value
   case 'pick': { const O = window.__clpick; if (!a.on) { O?.end(); return ''; } if (O) return '';
     const box = document.createElement('div'), root = box.attachShadow({mode: 'closed'}), f = document.createElement('div'), css = (x, o) => { for (const k in o) x.style.setProperty(k, o[k], 'important'); };
