@@ -585,3 +585,28 @@ mod tests {
         assert!(seen.iter().all(|r| r.contains("authorization: bearer k1")) && seen[2].contains("mcp-session-id: s1") && !seen[0].contains("mcp-session-id"));
     }
 }
+
+/// Counts what the Supabase project in PUBBI_SUPA_DIR's .env has: applied migrations and deployed server functions. Prints no keys.
+/// `PUBBI_SUPA_DIR=<folder> cargo test --manifest-path src-tauri/Cargo.toml supabase_state_live -- --ignored --nocapture`
+#[cfg(test)]
+#[test]
+#[ignore]
+fn supabase_state_live() {
+    let Some(dir) = std::env::var_os("PUBBI_SUPA_DIR").map(|d| d.to_string_lossy().into_owned()) else { return };
+    let cfg = store::load();
+    let norm = |s: &str| s.replace('\\', "/").trim_end_matches('/').to_lowercase();
+    let p = cfg.projects.iter().find(|p| norm(&p.path) == norm(&dir)).expect("no project");
+    let d = cfg.devs.iter().find(|d| d.kind == "supabase" && p.devs.contains(&d.id)).expect("no Supabase account");
+    let tok = agent_key(&d.id, svc("supabase").unwrap()).expect("no token");
+    let env = store::env_parse(&store::env_text(&std::path::Path::new(&dir).join(".env")).unwrap_or_default());
+    let r = env.iter().find(|(k, _)| k == "SUPABASE_URL").and_then(|(_, u)| u.split("//").nth(1)?.split('.').next().map(String::from)).expect("no SUPABASE_URL");
+    let get = |m: &str, path: &str, body: Option<Value>| -> String { let q = ureq::request(m, &format!("https://api.supabase.com/v1/{path}")).set("Authorization", &format!("Bearer {tok}"));
+        match body { Some(b) => q.set("Content-Type", "application/json").send_string(&b.to_string()), None => q.call() }.map(|r| r.into_string().unwrap_or_default()).unwrap_or_else(|e| match e { ureq::Error::Status(c, r) => format!("ERR {c} {}", r.into_string().unwrap_or_default()), e => format!("ERR {e}") }) };
+    if std::env::var("PUBBI_SUPA_SETUP").is_ok() { println!("SETUP {:?}", release::supabase_setup(p, &tok, &|t| println!("SAY {t}"))); }
+    if let Ok(q) = std::env::var("PUBBI_SUPA_SQL") { println!("SQL {}", get("POST", &format!("projects/{r}/database/query"), Some(json!({"query": q}))).chars().take(400).collect::<String>()); }
+    let proj: Value = serde_json::from_str(&get("GET", &format!("projects/{r}"), None)).unwrap_or_default();
+    println!("PROJECT {} | {} | {}", proj["name"].as_str().unwrap_or(""), proj["region"].as_str().unwrap_or(""), proj["status"].as_str().unwrap_or(""));
+    println!("MIGRATIONS {}", get("POST", &format!("projects/{r}/database/query"), Some(json!({"query": "select count(*) as n from supabase_migrations.schema_migrations"}))).chars().take(200).collect::<String>());
+    let f: Value = serde_json::from_str(&get("GET", &format!("projects/{r}/functions"), None)).unwrap_or_default();
+    println!("FUNCTIONS {} {}", f.as_array().map_or(0, |a| a.len()), f.as_array().into_iter().flatten().filter_map(|x| x["slug"].as_str()).collect::<Vec<_>>().join(","));
+}
