@@ -632,20 +632,26 @@ async function devUseIn(pid, id) {
     await refresh(); toast(`${d.name}: ${n} key${n === 1 ? '' : 's'} copied to ${p.name}'s .env`, 'ok'); if (pid === cur) { if ($('svcBox')) openSettings(); drawRight(); } }
   catch (e) { toast(String(e), 'err'); }
 }
+const DEVWEB = {}; // id → approved in the browser (OAuth), no agent key pasted
+// a browser-approved account: approve again from the open project (the connect card in its chat), or say where to start
+const devReweb = kind => P(cur) ? chatConnect(kind) : toast(`Open a project first: ${DEVK[kind].name} connects from its chat.`, 'warn');
 const DEVKEYS = {}; // id → Set of filled key names, read once per run (values never kept in the page)
 const devLong = k => /PRIVATE_KEY|JSON|CERTIFICATE$/.test(k);
 function devCard(d) {
   const k = DEVK[d.kind]; if (!k) return '';
-  if (!DEVKEYS[d.id]) DEVKEYS[d.id] = call('dev_keys', {id: d.id}).then(r => { DEVKEYS[d.id] = new Set(r.filter(([, v]) => v).map(([x]) => x));
+  if (!DEVKEYS[d.id]) DEVKEYS[d.id] = Promise.all([call('dev_keys', {id: d.id}), CONNECTS[d.kind] ? call('svc_agent', {id: d.id, kind: d.kind}).catch(() => false) : false]).then(([r, ag]) => {
+    DEVKEYS[d.id] = new Set(r.filter(([, v]) => v).map(([x]) => x)); DEVWEB[d.id] = !!ag && !DEVKEYS[d.id].has(CONNECTS[d.kind].agent);
     document.querySelectorAll(`.acct[data-dev="${d.id}"]`).forEach(x => x.outerHTML = devCard(d)); }, () => DEVKEYS[d.id] = new Set());
   const have = DEVKEYS[d.id] instanceof Set ? DEVKEYS[d.id] : null, e = esc(d.id), n = S.projects.filter(p => (p.devs || []).includes(d.id)).length;
-  const info = [have ? `${k.keys.filter(x => have.has(x)).length}/${k.keys.length} keys` : 'Loading…', `${n} project${n === 1 ? '' : 's'}`].map(t => `<small class="dim">${t}</small>`).join('');
+  const web = DEVWEB[d.id]; // approved in the browser: nothing pasted, nothing to show as missing
+  const info = [!have ? 'Loading…' : web ? 'Connected in your browser' : `${k.keys.filter(x => have.has(x)).length}/${k.keys.length} keys`, `${n} project${n === 1 ? '' : 's'}`].map(t => `<small class="dim">${t}</small>`).join('');
   return `<details class="acct" data-dev="${e}"><summary>${icon(k.ic)}<span class="who"><small>${k.name}</small><b>${esc(d.name)}</b></span><span class="um">${info}</span></summary>
-    <div><div class="grid2" style="grid-template-columns:auto 1fr">${k.keys.map(x => `<span class="mono">${x}</span><span>${have?.has(x) ? `<span class="pill dim">${icon('check')}Saved</span>` : '<span class="hint">Not set</span>'}</span>`).join('')}</div>
-      <div class="btns"><button class="btn" onclick="devDlg('${d.kind}', '${e}')">${icon('key')}Edit keys…</button>${k.url ? `<button class="btn" data-url="${k.url}">Open ${k.name}</button>` : ''}<span class="grow"></span><button class="btn ghost" onclick="devRm('${e}')">Remove</button></div></div></details>`;
+    <div>${web ? `<div class="row">${icon('check')}<span class="grow">Pubbi works in ${k.name} with the approval you gave in your browser. Nothing to paste.</span></div>` : `<div class="grid2" style="grid-template-columns:auto 1fr">${k.keys.map(x => `<span class="mono">${x}</span><span>${have?.has(x) ? `<span class="pill dim">${icon('check')}Saved</span>` : '<span class="hint">Not set</span>'}</span>`).join('')}</div>`}
+      <div class="btns">${web ? `<button class="btn" onclick="devReweb('${d.kind}')">${icon('refresh')}Connect again</button>` : `<button class="btn" onclick="devDlg('${d.kind}', '${e}')">${icon('key')}Edit keys…</button>`}${k.url ? `<button class="btn" data-url="${k.url}">Open ${k.name}</button>` : ''}<span class="grow"></span><button class="btn ghost" onclick="devRm('${e}')">Remove</button></div></div></details>`;
 }
 async function devDlg(kind, id = '', use = '') { // use = project id that takes the account right after Save
   if (!id && CONNECTS[kind] && P(use || cur)) return chatConnect(kind); // a new Stripe/Supabase/Resend login: guided in the Browser tab, no pasting
+  if (id && DEVWEB[id]) return devReweb(kind); // approved in the browser: no keys to edit
   const k = DEVK[kind], d = S.devs.find(x => x.id === id), vals = Object.fromEntries(id ? await call('dev_keys', {id}).catch(() => []) : []);
   const inp = x => devLong(x) ? `<textarea id="dk-${x}" class="mono" rows="2" style="width:100%">${esc(vals[x] || '')}</textarea>` : `<input id="dk-${x}" class="mono" type="${/_ORG$/.test(x) ? 'text' : 'password'}" value="${esc(vals[x] || '')}">`;
   const dl = $('dlg2'), g = DEVGUIDE[kind] || [], rest = k.keys.filter(x => !g.some(s => s.keys?.includes(x)));

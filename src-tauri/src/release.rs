@@ -260,6 +260,111 @@ pub(crate) fn supabase_fill(p: &store::Project, tok: &str, want: Option<&str>) -
     Ok(format!("SUPABASE_URL + keys ({})", pr["name"].as_str().unwrap_or(r)))
 }
 
+/// The whole database setup when Supabase is connected to a project: its Supabase project (made, named after the folder, when the
+/// account has none that fits and the code uses Supabase), the keys in .env, the repo's supabase/migrations applied (recorded like
+/// the Supabase CLI does, so `supabase db push` agrees later) and its supabase/functions deployed. `say` = progress for the card.
+pub(crate) fn supabase_setup(p: &store::Project, tok: &str, say: &dyn Fn(&str)) -> R<String> {
+    let root = std::path::Path::new(&p.path);
+    let sb = root.join("supabase");
+    let uses = sb.is_dir() || !supabase_public_names(&p.path).is_empty();
+    let bearer = format!("Bearer {tok}");
+    let api = |m: &str, path: &str| ureq::request(m, &format!("https://api.supabase.com/v1/{path}")).timeout(std::time::Duration::from_secs(120)).set("Authorization", &bearer);
+    let js = |r: Result<ureq::Response, ureq::Error>| -> R<Value> { match r {
+        Ok(r) => Ok(r.into_string().ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()),
+        Err(ureq::Error::Status(c, r)) => { let v: Value = r.into_string().ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+            Err(format!("Supabase answered {c}: {}", v["message"].as_str().or(v["error"].as_str()).unwrap_or("").chars().take(300).collect::<String>())) }
+        Err(_) => Err("Supabase couldn't be reached".into()) } };
+    say("Finding this project's database");
+    // none at all → made below; others but none named like the folder → the user picks (use_project), never a guess
+    let mut said = match supabase_fill(p, tok, None) {
+        Ok(s) => s,
+        Err(e) if uses && e.starts_with("make a Supabase project first") => e,
+        Err(e) => return Err(e),
+    };
+    let env = |k: &str| store::env_parse(&store::env_text(&root.join(".env")).unwrap_or_default()).into_iter().find(|(x, v)| x == k && !v.is_empty()).map(|x| x.1);
+    if env("SUPABASE_URL").is_none() {
+        let name = root.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+        let org = js(api("GET", "organizations").call())?[0]["id"].as_str().ok_or("this Supabase account has no organization")?.to_string();
+        say(&format!("Making the database \"{name}\" in Supabase (about two minutes)"));
+        let mut b = [0u8; 24];
+        getrandom::getrandom(&mut b).map_err(|e| e.to_string())?;
+        let pass: String = b.iter().map(|x| format!("{x:02x}")).collect();
+        // ponytail: Stockholm, the region nearest the users so far; a region choice can come with a second user
+        let v = js(api("POST", "projects").set("Content-Type", "application/json")
+            .send_string(&json!({"name": name, "organization_id": org, "region": "eu-north-1", "db_pass": pass}).to_string()))
+            .map_err(|e| if e.contains("limit") || e.contains("maximum") { format!("Supabase won't make another free project ({e}): pause one you don't use at supabase.com, then connect again") } else { e })?;
+        let id = v["id"].as_str().ok_or("Supabase made no project")?.to_string();
+        store::env_put(&root.join(".env"), &[("SUPABASE_DB_PASSWORD", Some(pass.as_str()))])?;
+        let mut up = false;
+        for _ in 0..60 {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            if js(api("GET", &format!("projects/{id}")).call()).is_ok_and(|s| s["status"] == "ACTIVE_HEALTHY") { up = true; break }
+        }
+        if !up { return Err(format!("the database \"{name}\" is still starting at Supabase: connect again in a few minutes")) }
+        said = supabase_fill(p, tok, Some(&id))?;
+    }
+    let r = env("SUPABASE_URL").and_then(|u| u.split("//").nth(1)?.split('.').next().map(String::from)).ok_or("no SUPABASE_URL in .env")?;
+    let sql = |q: &str| js(api("POST", &format!("projects/{r}/database/query")).set("Content-Type", "application/json").send_string(&json!({"query": q}).to_string()));
+    // migrations: files named <version>_<name>.sql, in order, each once
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(sb.join("migrations")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "sql")).collect();
+    files.sort();
+    if !files.is_empty() {
+        sql("create schema if not exists supabase_migrations; create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text)")?;
+        let done: Vec<String> = sql("select version from supabase_migrations.schema_migrations")?.as_array().into_iter().flatten().filter_map(|x| x["version"].as_str().map(String::from)).collect();
+        let mut n = 0;
+        for f in &files {
+            let stem = f.file_stem().unwrap_or_default().to_string_lossy().to_string();
+            let (ver, nm) = stem.split_once('_').unwrap_or((&stem, ""));
+            if done.iter().any(|d| d == ver) { continue }
+            say(&format!("Setting up the database: {stem}"));
+            let body = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
+            sql(&body).map_err(|e| format!("{stem}.sql didn't apply: {e}"))?;
+            sql(&format!("insert into supabase_migrations.schema_migrations (version, name) values ('{}', '{}')", ver.replace('\'', ""), nm.replace('\'', "")))?;
+            n += 1;
+        }
+        if n > 0 { said += &format!(", {n} migrations applied"); }
+    }
+    // server functions: each folder in supabase/functions (not _shared), with _shared beside it, as Supabase's deploy takes them
+    let fdir = sb.join("functions");
+    let conf = std::fs::read_to_string(sb.join("config.toml")).unwrap_or_default();
+    let mut slugs: Vec<String> = std::fs::read_dir(&fdir).into_iter().flatten().flatten().filter(|e| e.path().is_dir())
+        .map(|e| e.file_name().to_string_lossy().to_string()).filter(|n| !n.starts_with('_') && !n.starts_with('.')).collect();
+    slugs.sort();
+    let mut deployed = 0;
+    for slug in &slugs {
+        let entry = ["index.ts", "index.js", "index.tsx"].iter().find(|f| fdir.join(slug).join(f).is_file());
+        let Some(entry) = entry else { continue };
+        say(&format!("Sending the server function {slug}"));
+        let mut parts: Vec<(String, Vec<u8>)> = vec![];
+        fn walk(base: &std::path::Path, d: &std::path::Path, out: &mut Vec<(String, Vec<u8>)>) {
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() { walk(base, &p, out); }
+                else if let (Ok(rel), Ok(b)) = (p.strip_prefix(base), std::fs::read(&p)) { out.push((rel.to_string_lossy().replace('\\', "/"), b)); }
+            }
+        }
+        walk(&fdir, &fdir.join(slug), &mut parts);
+        if fdir.join("_shared").is_dir() { walk(&fdir, &fdir.join("_shared"), &mut parts); }
+        for extra in ["deno.json", "import_map.json"] { if let Ok(b) = std::fs::read(fdir.join(extra)) { parts.push((extra.into(), b)); } }
+        let head = format!("[functions.{slug}]");
+        let jwt = !conf.split(&head).nth(1).map(|s| s.split("\n[").next().unwrap_or("")).is_some_and(|s| s.replace(' ', "").contains("verify_jwt=false"));
+        let mut meta = json!({"entrypoint_path": format!("{slug}/{entry}"), "name": slug, "verify_jwt": jwt});
+        if parts.iter().any(|x| x.0 == "import_map.json") { meta["import_map_path"] = json!("import_map.json"); }
+        let bnd = format!("pubbi{}", store::now() as u64);
+        let mut body: Vec<u8> = format!("--{bnd}\r\nContent-Disposition: form-data; name=\"metadata\"\r\n\r\n{meta}\r\n").into_bytes();
+        for (n, b) in &parts {
+            body.extend(format!("--{bnd}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{n}\"\r\nContent-Type: application/octet-stream\r\n\r\n").as_bytes());
+            body.extend(b); body.extend(b"\r\n");
+        }
+        body.extend(format!("--{bnd}--\r\n").as_bytes());
+        js(api("POST", &format!("projects/{r}/functions/deploy?slug={slug}")).set("Content-Type", &format!("multipart/form-data; boundary={bnd}")).send_bytes(&body))
+            .map_err(|e| format!("the server function {slug} didn't deploy: {e}"))?;
+        deployed += 1;
+    }
+    if deployed > 0 { said += &format!(", {deployed} server functions deployed"); }
+    Ok(said)
+}
+
 /// Names like EXPO_PUBLIC_SUPABASE_URL or VITE_SUPABASE_ANON_KEY that the project's code or .env.example uses.
 fn supabase_public_names(dir: &str) -> Vec<String> {
     fn walk(p: &std::path::Path, depth: u8, left: &mut u32, out: &mut Vec<String>) {

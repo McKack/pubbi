@@ -192,10 +192,11 @@ fn save(app: &AppHandle, st: &Arc<State>, pid: &str, s: &'static Svc, got: Vec<(
     pick(st, pid, s, &d.id);
     let mut note = app_keys(app, &p, &kv);
     let agent = agent_key(&d.id, s);
-    if let Some(Err(e)) = agent.as_deref().map(|k| prepare(app, &p, s, k)) { if note.is_ok() { note = Err(e); } }
+    let mut ready = String::new();
+    match agent.as_deref().map(|k| prepare(app, &p, s, k)) { Some(Ok(r)) => ready = r, Some(Err(e)) if note.is_ok() => note = Err(e), _ => {} }
     let agent = agent.is_some();
     emit(app, "svccon", json!({"pid": pid, "kind": s.kind, "done": true}));
-    Ok(json!({"name": d.name, "agent": agent, "note": note.err()}))
+    Ok(json!({"name": d.name, "agent": agent, "note": note.err(), "ready": ready}))
 }
 /// The project uses this account (and no other of its kind) and has the service on.
 fn pick(st: &State, pid: &str, s: &Svc, id: &str) {
@@ -231,9 +232,11 @@ pub(crate) async fn svc_browser(app: AppHandle, st: St<'_>, pid: String, kind: S
     };
     oauth::save(&d.id, &t);
     pick(&st, &pid, s, &d.id);
-    if let (Some(p), Some(k)) = (st.project(&pid), agent_key(&d.id, s)) { let a3 = app.clone(); let _ = tauri::async_runtime::spawn_blocking(move || prepare(&a3, &p, s, &k)).await; }
+    let mut prep: R<String> = Ok(String::new());
+    if let (Some(p), Some(k)) = (st.project(&pid), agent_key(&d.id, s)) { let a3 = app.clone();
+        prep = tauri::async_runtime::spawn_blocking(move || prepare(&a3, &p, s, &k)).await.map_err(|e| e.to_string()).and_then(|r| r); }
     emit(&app, "svccon", json!({"pid": pid, "kind": s.kind, "done": true}));
-    Ok(json!({"name": d.name, "agent": true}))
+    Ok(json!({"name": d.name, "agent": true, "ready": prep.as_ref().ok(), "note": prep.as_ref().err()}))
 }
 fn ignored(app: &AppHandle, p: &store::Project) -> R<()> {
     if store::git_ignored(&p.path, ".env") != Some(false) { return Ok(()) }
@@ -254,7 +257,7 @@ fn app_keys(app: &AppHandle, p: &store::Project, kv: &[(String, String)]) -> R<(
 }
 /// What the app itself needs, made from the account's key: Resend → a key that can only send; Supabase → the address and keys of
 /// the project named like this folder (another one only when the user says so: `use_project`).
-fn prepare(app: &AppHandle, p: &store::Project, s: &Svc, key: &str) -> R<()> {
+fn prepare(app: &AppHandle, p: &store::Project, s: &Svc, key: &str) -> R<String> { // Ok = what was set up, for the card
     let has = |k: &str| store::env_parse(&store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default()).iter().any(|(x, v)| x == k && !v.is_empty());
     match s.kind {
         "resend" if !has("RESEND_API_KEY") => {
@@ -264,13 +267,14 @@ fn prepare(app: &AppHandle, p: &store::Project, s: &Svc, key: &str) -> R<()> {
             let v: Value = serde_json::from_str(&t).map_err(|_| "Resend sent no key")?;
             let k = v["token"].as_str().ok_or("Resend sent no key")?;
             browser::taken(k);
-            app_keys(app, p, &[("RESEND_API_KEY".into(), k.into())])
+            app_keys(app, p, &[("RESEND_API_KEY".into(), k.into())]).map(|_| String::new())
         }
-        "supabase" if !has("SUPABASE_SERVICE_ROLE_KEY") => {
+        "supabase" => { // the database too: made when none fits, migrations applied, server functions deployed
             ignored(app, p)?;
-            release::supabase_fill(p, key, None).map(|_| ()).or(Ok(())) // none fits yet: the AI makes one or the user names it
+            let say = |t: &str| emit(app, "svccon", json!({"pid": p.id, "kind": "supabase", "step": t, "have": []}));
+            release::supabase_setup(p, key, &say).map(|done| format!("The database is ready: {done}"))
         }
-        _ => Ok(()),
+        _ => Ok(String::new()),
     }
 }
 /// The account's own name at the service.

@@ -81,9 +81,9 @@ async function conPress(e, pid, what) { const c = CONNECTS[e.service]; if (!c ||
     if (w === 'use') { if (!(S.devs || []).some(x => x.id === id && x.kind === e.service)) throw 'that account is gone'; await devUseIn(pid, id); did = {ok: true, text: `Using ${S.devs.find(x => x.id === id).name}`}; }
     else if (w === 'live') { await call('update_project', {pid, changes: {live: [...new Set([...(P(pid).live || []), id])]}}); did = {ok: true, text: 'Live is allowed here. Each change still asks you'}; }
     else if (w === 'web') { CON[pid] = {kind: e.service, have: [], web: true}; partsDraw(); const r = await call('svc_browser', {pid, kind: e.service});
-      did = {ok: true, text: `${r.name} is connected: you approved Pubbi in your browser${Object.keys(c.keys).length > 1 ? `. Your app's own test keys come from ${c.name}'s key page when it needs them` : ''}`}; }
+      did = {text: `${r.name} is connected: you approved Pubbi in your browser${r.ready ? '. ' + r.ready : ''}${r.note ? '. ' + r.note : ''}${Object.keys(c.keys).length > 1 ? `. Your app's own test keys come from ${c.name}'s key page when it needs them` : ''}`, ok: !r.note}; }
     else if (w === 'in' || w === 'up') { CON[pid] = {kind: e.service, have: []}; partsDraw(); const r = await call('svc_connect', {pid, kind: e.service, signup: w === 'up'});
-      did = {ok: true, text: `${r.name} is connected${r.agent ? '' : ', without an agent key'}${r.note ? '. ' + r.note : ''}`}; }
+      did = {ok: !r.note, text: `${r.name} is connected${r.agent ? '' : ', without an agent key'}${r.ready ? '. ' + r.ready : ''}${r.note ? '. ' + r.note : ''}`}; }
     else return;
   } catch (x) { did = {ok: false, text: String(x?.message || x).slice(0, 300)}; }
   delete CON[pid]; CONI = {}; if (did.ok) delete YSTEP[pid]; await refresh(); e.did = {...did, at: Date.now()}; saveLog(pid); partsDraw();
