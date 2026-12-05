@@ -22,16 +22,16 @@ nav { display: flex; gap: 2px; }
 nav a:hover { background: var(--code); }
 header .brand { display: flex; align-items: center; gap: 10px; font: 600 1.15rem 'Rubik', system-ui, sans-serif; padding-left: 0; }
 /* Pubbi: the app icon in the other theme's colours, his eyes cut out of him */
-.mark { display: block; width: 30px; height: 30px; background: var(--fg); -webkit-mask: url(/mark.svg) center / contain no-repeat; mask: url(/mark.svg) center / contain no-repeat; }
+.mark { display: block; width: 30px; height: 30px; color: var(--fg); flex: none; }
 
 .hero { display: grid; grid-template-columns: 1fr 170px; gap: 32px; align-items: center; margin: 56px 0 24px; }
 .pubbi-fig { width: 170px; height: auto; color: var(--fg); overflow: visible; }
-.pubbi-fig .bob { animation: bob 3.2s ease-in-out infinite; }
-@keyframes bob { 50% { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .pubbi-fig .bob { animation: none; } }
+.pubbi-fig .bb, .pubbi-fig .bh { fill: var(--fg); }
+.pubbi-fig .be { fill: var(--bg); }
+.pubbi-fig .sh { fill: var(--fg); opacity: .13; }
 .hl { background: #c93f74; color: #fff; padding: 0 .22em; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 h1, h2, h3 { font-family: 'Rubik', system-ui, sans-serif; font-weight: 600; text-wrap: balance; }
-h1 { font-size: clamp(2.2rem, 7vw, 3.2rem); line-height: 1.06; letter-spacing: -.02em; margin: 0 0 20px; }
+h1 { font-size: clamp(2.2rem, 7vw, 3.2rem); line-height: 1.2; letter-spacing: -.02em; margin: 0 0 20px; }
 h2 { font-size: 1.6rem; line-height: 1.25; margin: 72px 0 18px; }
 h3 { font-size: 1.15rem; margin: 28px 0 4px; }
 p { margin: 0 0 16px; }
