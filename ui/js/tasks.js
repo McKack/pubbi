@@ -667,12 +667,14 @@ let webAt = ''; const webNav = {}; // pid → address its view has loaded
 // the docked preview's width and left margin: 16:10 at the preview's height, centred in the free part of the chat (open side panels float over it)
 function pvFit(full) { const lr = $('log').getBoundingClientRect(); let a = lr.left, b = lr.right;
   for (const x of [$('side'), $('right')]) { if (!x || x.classList.contains('rail') || x.classList.contains('dock')) continue; const q = x.getBoundingClientRect(); if (q.width < 5) continue; if (q.left + q.width / 2 < lr.left + lr.width / 2) a = Math.max(a, q.right); else b = Math.min(b, q.left); }
-  const w = Math.max(320, full ? b - a - 48 : Math.min(b - a - 48, Math.round(prevH() * 1.6)));
-  return [w, Math.round(a + (b - a - w) / 2 - PVBOX.parentElement.getBoundingClientRect().left) + 'px']; }
+  const col = PVBOX.parentElement.getBoundingClientRect();
+  if (full) { const l = Math.max(col.left, a + 24), w = Math.max(240, Math.min(col.right, b - 24) - l); return [Math.round(w), Math.round(l - col.left) + 'px']; } // idle: on the messages, clear of Pubbi beside them
+  const w = Math.max(320, Math.min(b - a - 48, Math.round(prevH() * 1.6)));
+  return [w, Math.round(a + (b - a - w) / 2 - col.left) + 'px']; }
 function syncWeb() {
   const el = $('web'), z = LOOK.scale / 100, r = el?.getBoundingClientRect();
   const chat = el && PVBOX.contains(el), lap = e => { const b = e.getBoundingClientRect(); return b.width > 4 && b.right > r.left + 2 && b.left < r.right - 2; };
-  if (!el && webSimple() && PVBOX.isConnected && !PVFLOAT) { const [w, ml] = pvFit(true); if (PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml) { PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; } } // idle: only the address row, as wide as the page would be
+  if (!el && webSimple() && PVBOX.isConnected && !PVFLOAT) { const [w, ml] = pvFit(true); if (PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml) { PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; } } // idle: only the address row, as wide as the messages, clear of Pubbi beside them
   if (chat && !PVFLOAT) { const [w0, ml] = pvFit(), w = el.closest('.phone') ? 0 : w0, h = Math.round(w / 1.6) + 'px';
     if (w && (el.style.height !== h || PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml)) { const end = atEnd(); PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; el.style.height = h; if (end) toEnd(true); return; } }
   if (chat && PVFLOAT) { const s = $('pvsize'); if (s && r) s.textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`; }
