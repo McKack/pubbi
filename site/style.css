@@ -25,7 +25,11 @@ header .brand { display: flex; align-items: center; gap: 10px; font: 600 1.15rem
 .mark { display: block; width: 30px; height: 30px; background: var(--fg); -webkit-mask: url(/mark.svg) center / contain no-repeat; mask: url(/mark.svg) center / contain no-repeat; }
 
 .hero { display: grid; grid-template-columns: 1fr 170px; gap: 32px; align-items: center; margin: 56px 0 24px; }
-.mark.pubbi { width: 170px; height: 170px; }
+.pubbi-fig { width: 170px; height: auto; color: var(--fg); overflow: visible; }
+.pubbi-fig .bob { animation: bob 3.2s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .pubbi-fig .bob { animation: none; } }
+.hl { background: #c93f74; color: #fff; padding: 0 .22em; border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 h1, h2, h3 { font-family: 'Rubik', system-ui, sans-serif; font-weight: 600; text-wrap: balance; }
 h1 { font-size: clamp(2.2rem, 7vw, 3.2rem); line-height: 1.06; letter-spacing: -.02em; margin: 0 0 20px; }
 h2 { font-size: 1.6rem; line-height: 1.25; margin: 72px 0 18px; }
@@ -70,7 +74,7 @@ footer a { color: var(--dim); margin-right: 20px; }
   header, main, footer { padding-left: 20px; padding-right: 20px; }
   header a { padding: 10px; }
   .hero { grid-template-columns: 1fr; margin-top: 24px; }
-  .mark.pubbi { width: 96px; height: 96px; grid-row: 1; }
+  .pubbi-fig { width: 96px; grid-row: 1; }
   dl { grid-template-columns: 1fr; gap: 2px; }
   dd { margin-bottom: 16px; }
   th:first-child, td:first-child { width: 110px; }
