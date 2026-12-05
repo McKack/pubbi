@@ -211,7 +211,7 @@ const SENSE_T = [ // [id, what it means in plain words, where: 'page|Label' or '
   ['install', 'find and install new connections or skills for the AI', 'cx|Find & install'], ['agents', "Pubbi's helper agents that work alongside the main AI", 'agents|Pubbi agents'],
   ['customagents', 'my own custom agents', 'agents|Custom agents'], ['aiacct', 'add or change an AI account, sign in to Claude, an API key or subscription', 'ai|AI providers'],
   ['limits', 'AI usage limits, how much I can use per day or week', 'ai|Limits'], ['models', 'the folder where downloaded local AI models are stored', 'ai|Models folder'],
-  ['nick', 'the name Pubbi calls me, my nickname', 'ai|Nickname'], ['notify', 'notifications, sounds and alerts, notifications on my phone', 'notify|'],
+  ['nick', 'the name Pubbi calls me, my nickname', 'details|Nickname'], ['notify', 'notifications, sounds and alerts, notifications on my phone', 'notify|'],
   ['p:tasks', 'show my task list, my to-do list, what is left to do', 'panel:gh'], ['p:build', "show the build progress and the build's output", 'panel:build'],
   ['p:github', 'show the GitHub repository, issues and pull requests', 'panel:github'], ['p:web', 'show the browser with a preview of my site', 'panel:web'],
   ['p:files', "show the project's files", 'side:files'], ['p:notes', 'show my notes and notepad', 'side:notes'], ['p:code', 'show the code editor', 'panel:code'],

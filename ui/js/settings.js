@@ -439,23 +439,23 @@ const saveAgents = () => call('set_agents', {agents: AGENTS}).then(() => openSet
 // You: nickname (name on your chat messages; never used to address you) and interests/prefs (→ ~/.clauracle/you.md, read by the AI only when needed)
 const YOU_TAGS = ['Web apps', 'Websites', 'Mobile apps', 'Desktop apps', 'Games', 'Game engines', 'Backend & APIs', 'DevOps & cloud', 'CLI tools',
   'Machine learning', 'Data & analytics', 'Embedded & hardware', 'Security', 'Open source', 'Art & design', '3D', 'Music & audio', 'Video', 'Writing', 'Automation'];
-const you = (ch) => call('set_you', {you: {...{nick: '', tags: [], prefs: ''}, ...S.you, ...ch}}).then(refresh).then(() => openSettings('ai'));
+const you = (ch) => call('set_you', {you: {...{nick: '', tags: [], prefs: ''}, ...S.you, ...ch}}).then(refresh).then(() => openSettings('details'));
 const youTag = t => you({tags: S.you?.tags?.includes(t) ? S.you.tags.filter(x => x !== t) : [...(S.you?.tags || []), t]});
 const youFind = el => { const q = el.value.trim().toLowerCase();
   el.closest('.you').querySelectorAll('.chips .pill:not(.on)').forEach(c => c.hidden = !!q && !c.textContent.toLowerCase().includes(q)); };
 function youHtml() {
   const y = S.you || {}, tags = y.tags || [], all = [...new Set([...tags, ...YOU_TAGS])];
-  return fold('a-you', 'You' + infoI('Optional. The nickname labels your own messages in the chat. Pubbi reads interests and preferences only when a choice depends on your taste.'), `<div class="you">    <div class="grid2"><span>Nickname</span><input value="${esc(y.nick || '')}" placeholder="${esc(P()?.gh || 'e.g. Kim')} (default: your GitHub name)" onchange="you({nick: this.value})">
+  return sec('About you' + infoI('Optional. The nickname labels your own messages in the chat. Pubbi reads interests and preferences only when a choice depends on your taste.'), `<div class="you">    <div class="grid2"><span>Nickname</span><input value="${esc(y.nick || '')}" placeholder="${esc(P()?.gh || 'e.g. Kim')} (default: your GitHub name)" onchange="you({nick: this.value})">
       <span>Interests</span><div><input placeholder="Search or add your own (Enter)" style="width:100%;margin-bottom:6px" oninput="youFind(this)" onkeydown="if (event.key === 'Enter' && this.value.trim()) youTag(this.value.trim())">
         <div class="chips">${all.map(t => `<span class="pill${tags.includes(t) ? ' on' : ''}" onclick="youTag(${esc(JSON.stringify(t))})">${esc(t)}</span>`).join('')}</div></div>
       <span>Preferences</span><textarea style="width:100%;min-height:60px;font-size:var(--fs)" placeholder="e.g. TypeScript over JS, short answers, explain like I'm new to Rust, dark UIs" onchange="you({prefs: this.value})">${esc(y.prefs || '')}</textarea>
-    </div></div>`, [y.nick, tags.length && tags.length + ' interests', y.prefs && 'preferences'].filter(Boolean).join(' | ') || 'optional', '', false);
+    </div></div>`);
 }
 /* #257 Accounts 1-2-3 while setup is missing (AI login + GitHub); step 3 (You) optional → never keeps it up */
 function acctSteps() {
   const st = [[S.accounts.length > 0, 'Sign in to Claude', `<div class="btnrow"><button class="btn sm" onclick="addAcctDlg()">${icon('plus')}Add account</button></div>`],
     [ghUsers.length > 0, 'Add a GitHub account', `<div class="btnrow">${S.gh ? `<button class="ib" title="Add a GitHub account" onclick="jumpTo('[data-f=a-gh]'); addGh()">${icon('plus')}</button>` : `<button class="btn primary" onclick="install('gh', this).then(() => reloadSettings())">Install the GitHub CLI</button>`}</div>`],
-    [!!(S.you?.nick || S.you?.tags?.length), 'Tell Pubbi about you (optional)', `<div class="btnrow"><button class="btn" onclick="jumpTo('[data-f=a-you]')">Open You</button></div>`]];
+    [!!(S.you?.nick || S.you?.tags?.length), 'Tell Pubbi about you (optional)', `<div class="btnrow"><button class="btn" onclick="openSettings('details')">Open Your details</button></div>`]];
   if (st[0][0] && st[1][0]) return '';
   return `<ol class="stepper" style="margin-bottom:14px">${st.map(([ok, t, body], i) => `<li class="${ok ? 'done' : ''}"><span class="sn">${ok ? icon('check') : i + 1}</span><b>${t}</b>${ok ? '' : body}</li>`).join('')}</ol>`;
 }
@@ -499,7 +499,7 @@ function aiPage() {
     return `<div class="relay"><div class="rh">${r ? `<input class="rname" value="${esc(r)}" title="Rename this group" onchange="relayRename(${i}, this.value)">` : '<b>Not in a group</b>'}
       <small class="dim">${as.length} account${as.length === 1 ? '' : 's'}${r && as.length > 1 ? ', first with room is used' : ''}</small><span class="grow"></span>${r && !as.length ? `<button class="ib" title="Remove this empty group" onclick="relayDrop(${i})">${icon('trash')}</button>` : ''}</div>
       <div class="accts rl" data-r="${r ? i : ''}">${as.map((a, k) => row(a, r && k + 1)).join('')}</div></div>`; }).join('');
-  return acctSteps() + youHtml() + sec('AI providers' + infoI('Accounts in one group take over from each other when one hits its limit, in their order, never an account of another group and none without a group. An OpenCode account goes through its own models first, models on this computer come last: the first one with room is used, and a backup hands back as soon as an account above it has room again. Add other providers or a model on this computer to a group to use them as backups.' + (RLS.length ? ' Drag an account by its title to reorder it or move it to another group.' : '')),
+  return acctSteps() + sec('AI providers' + infoI('Accounts in one group take over from each other when one hits its limit, in their order, never an account of another group and none without a group. An OpenCode account goes through its own models first, models on this computer come last: the first one with room is used, and a backup hands back as soon as an account above it has room again. Add other providers or a model on this computer to a group to use them as backups.' + (RLS.length ? ' Drag an account by its title to reorder it or move it to another group.' : '')),
     list + `<div class="grid2" style="grid-template-columns:120px 1fr">
       <span>Models folder</span><span class="row"><input id="lmDir" class="grow mono" value="${esc(S.local_dir || '')}" onchange="localDir(this.value.trim())"><button class="btn" onclick="localDir()">Choose…</button></span>
       <span></span><small class="dim" style="margin-top:-6px">Downloaded local models and their engine go here (several GB each). Empty = default.</small></div>`, `<button class="btn sm" title="Add group" onclick="relayAdd()">${icon('plus')}Group</button><button class="btn sm" title="Add account" onclick="addAcctDlg()">${icon('plus')}Account</button>`)
@@ -1036,7 +1036,7 @@ let DETS = null;
 function detailsPage() {
   if (!DETS) { call('details_list').then(l => { DETS = Object.fromEntries(l.map(([k, , v]) => [k, v])); inPart() ? partsDraw() : openSettings('details'); }).catch(() => DETS = {}); return skel(60, 'b100'); }
   const n = Object.keys(DETS).length;
-  return sec('Your details for forms' + infoI('When the AI wants to fill in a form (a sign-up, an app listing, a business profile), Pubbi shows each field with what is here and fills it in only after your yes. Kept on this PC only. Passwords, cards and codes are never kept or filled.'),
+  return youHtml() + sec('Your details for forms' + infoI('When the AI wants to fill in a form (a sign-up, an app listing, a business profile), Pubbi shows each field with what is here and fills it in only after your yes. Kept on this PC only. Passwords, cards and codes are never kept or filled.'),
     `<p class="hint">${n ? `${n} saved. ` : 'Nothing saved yet: tick Remember when you fill in a form, or type them here. '}Your git name and email are used when nothing else is saved.</p>
     <div class="box">${DKINDS.map(([k, t]) => optRow(t, '', `<span class="row" style="gap:6px"><input class="sel" style="min-width:16rem" value="${esc(DETS[k] || '')}" placeholder="Not saved" onchange="detSave('${k}', this)">${DETS[k] ? `<button class="ib" data-tip="Forget it" onclick="detSave('${k}', null)">${icon('x')}</button>` : ''}</span>`)).join('')}</div>`); }
 async function detSave(k, inp) { const v = inp ? inp.value.trim() : '';
