@@ -67,7 +67,7 @@ pub(crate) fn store_upload(app: AppHandle, st: St, pid: String, store: String, c
     let v = release::version_of(Path::new(&p.path)).map(|v| v.0).unwrap_or_default();
     let done = match store.as_str() {
         "play" => play_up(&p, &env, &say)?,
-        "appstore" => asc_up(&st, &p, &env, &say)?,
+        "appstore" => asc_up(&p, &env, &say)?,
         "steam" => steam_up(&p, &env, code.as_deref(), &v, &say)?,
         _ => return Err(format!("unknown store {store}")),
     };
@@ -181,7 +181,7 @@ fn bundle(p: &store::Project) -> Option<String> {
 }
 
 // ---- App Store Connect (API v1; the build through Build Uploads, texts and screenshots on the version being prepared) ----
-fn asc_up(_st: &St, p: &store::Project, env: &[(String, String)], say: &dyn Fn(&str)) -> R<String> {
+fn asc_up(p: &store::Project, env: &[(String, String)], say: &dyn Fn(&str)) -> R<String> {
     let (kid, iss, pem) = (get(env, "ASC_KEY_ID")?, get(env, "ASC_ISSUER_ID")?, get(env, "ASC_PRIVATE_KEY")?);
     let tok = || setup::asc_token(kid, iss, pem, store::now() as u64);
     let a = |method: &str, path: &str| -> R<ureq::Request> { Ok(req(method, &format!("https://api.appstoreconnect.apple.com/v1/{path}"), &tok()?)) };
@@ -473,4 +473,17 @@ mod tests {
         let v = app_build("480", "481", "Pubbi upload 1.0", Path::new("C:\\game"), Path::new("C:\\out"));
         assert!(v.contains("\"AppID\" \"480\"") && v.contains("\"481\"") && v.contains("C:\\\\game") && !v.contains("SetLive"), "{v}");
     }
+}
+
+/// Sends the newest .ipa (and store/appstore texts) of the Pubbi project in PUBBI_STORE_DIR to App Store Connect, as Send does.
+/// `PUBBI_STORE_DIR=<folder> cargo test --manifest-path src-tauri/Cargo.toml asc_upload_live -- --ignored --nocapture`
+#[cfg(test)]
+#[test]
+#[ignore]
+fn asc_upload_live() {
+    let Some(dir) = std::env::var_os("PUBBI_STORE_DIR").map(|d| d.to_string_lossy().into_owned()) else { return };
+    let norm = |s: &str| s.replace('\\', "/").trim_end_matches('/').to_lowercase();
+    let cfg = store::load();
+    let p = cfg.projects.iter().find(|p| norm(&p.path) == norm(&dir)).expect("no Pubbi project with that folder");
+    println!("RESULT {:?}", asc_up(p, &env_of(p), &|t| println!("SAY {t}")));
 }

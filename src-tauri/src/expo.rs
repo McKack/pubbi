@@ -144,7 +144,8 @@ p8=$(mktemp -d)/AuthKey.p8; printf '%s\n' "$ASC_PRIVATE_KEY" > "$p8"
 trap 'rm -rf "$(dirname "$p8")"; security default-keychain -d user -s "$was"' EXIT
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 rm -rf build/pubbi-ios && mkdir -p build/pubbi-ios
-xcodebuild -workspace "$ws" -scheme "$s" -configuration Release -destination generic/platform=iOS -archivePath build/pubbi-ios/app.xcarchive archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic OTHER_CODE_SIGN_FLAGS="--keychain $kc" "${auth[@]}" </dev/null | grep -E "error|warning: .*sign|ARCHIVE|BUILD" || true
+# archived unsigned: Xcode would sign it with a development profile, which needs a registered iPhone; the export signs for the App Store
+xcodebuild -workspace "$ws" -scheme "$s" -configuration Release -destination generic/platform=iOS -archivePath build/pubbi-ios/app.xcarchive archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO "${auth[@]}" </dev/null | grep -E "error|warning: .*sign|ARCHIVE|BUILD" || true
 [ -d build/pubbi-ios/app.xcarchive ] || { echo "The archive failed: see the errors above."; exit 1; }
 cat > build/pubbi-ios/export.plist <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
@@ -198,4 +199,32 @@ fn expo_android_live() {
     println!("BUILD {}", if ok { "ok" } else { "failed" });
     let aab = Path::new(&dir).join("android/app/build/outputs/bundle/release/app-release.aab");
     println!("AAB {} {}", aab.is_file(), aab.metadata().map(|m| m.len()).unwrap_or(0));
+}
+
+/// Builds the iPhone .ipa of the Pubbi project whose folder is PUBBI_EXPO_DIR on the Network Mac, with the same sync, script,
+/// keys and pull as a real build (steps.rs mac_ios), without the app.
+/// `PUBBI_EXPO_DIR=<folder> cargo test --manifest-path src-tauri/Cargo.toml expo_ios_live -- --ignored --nocapture`
+#[cfg(test)]
+#[test]
+#[ignore]
+fn expo_ios_live() {
+    let Some(dir) = std::env::var_os("PUBBI_EXPO_DIR").map(|d| d.to_string_lossy().into_owned()) else { return };
+    let cfg = store::load();
+    let norm = |s: &str| s.replace('\\', "/").trim_end_matches('/').to_lowercase();
+    let p = cfg.projects.iter().find(|p| norm(&p.path) == norm(&dir)).expect("no Pubbi project with that folder");
+    let mut keys: Vec<(String, String)> = store::env_parse(&store::env_text(&Path::new(&dir).join(".env")).unwrap_or_default()).into_iter()
+        .filter(|(k, _)| k.starts_with("ASC_") || k.starts_with("EXPO_PUBLIC_") || k == "APPLE_TEAM_ID").collect();
+    keys.push(("PUBBI_KC".into(), mac_keychain_pw()));
+    store::mac_sync(&cfg.mac, &p.id, &dir).unwrap();
+    let host = if cfg.mac.user.trim().is_empty() { cfg.mac.host.trim().to_string() } else { format!("{}@{}", cfg.mac.user.trim(), cfg.mac.host.trim()) };
+    let mut c = std::process::Command::new("ssh");
+    c.args(["-o", "BatchMode=yes", &host, "zsh -l -s"]).stdin(std::process::Stdio::piped());
+    let mut ch = c.spawn().unwrap();
+    use std::io::Write;
+    ch.stdin.take().unwrap().write_all(store::mac_script(&cfg.mac, &p.id, &IOS.replace('\r', ""), &keys).as_bytes()).unwrap();
+    let ok = ch.wait().unwrap().success();
+    println!("BUILD {}", if ok { "ok" } else { "failed" });
+    if ok { store::mac_pull(&cfg.mac, &p.id, &dir).unwrap(); }
+    let ipa = std::fs::read_dir(Path::new(&dir).join("build/pubbi-ios")).into_iter().flatten().flatten().find(|e| e.path().extension().is_some_and(|x| x == "ipa"));
+    println!("IPA {}", ipa.map(|e| format!("{} {}", e.file_name().to_string_lossy(), e.metadata().map(|m| m.len()).unwrap_or(0))).unwrap_or("none".into()));
 }
