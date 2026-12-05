@@ -35,7 +35,10 @@ pub fn fast_cmd(cmd: &str) -> String {
 pub(crate) fn shell(cmd: &str) -> tokio::process::Command {
     let mut c = if cfg!(windows) {
         let mut c = tokio::process::Command::new("cmd");
-        c.arg("/C").arg(cmd);
+        // raw: Rust's own quoting writes \" for a quote, which cmd.exe doesn't read (a quoted path in a command broke).
+        // /S keeps the command exactly as written between the outer quotes
+        #[cfg(windows)]
+        c.raw_arg(format!("/S /C \"{cmd}\""));
         c
     } else {
         let mut c = tokio::process::Command::new("sh");
@@ -68,9 +71,20 @@ pub async fn run_step(app: &AppHandle, st: &Arc<State>, pid: &str, step: &str) -
     let step = if local || only.is_some() { "build" } else { step };
     let mut cmd = step_cmd(&p, step);
     if fast { cmd = if p.build.local.trim().is_empty() { fast_cmd(&cmd) } else { p.build.local.clone() }; }
-    if let Some(t @ ("ios" | "android")) = only { cmd = match mobile_cmd(&cmd, t) { Some(c) => c, None => {
-        let e = format!("No {t} build command known for `{cmd}` (Tauri / Flutter only)"); emit(app, "build", json!({"pid": pid, "step": step, "line": e, "done": false})); return (false, e); } }; }
-    if only.is_some_and(|t| !["ios", "android", "linux", "macos"].contains(&t) || t == "ios" && !cfg!(target_os = "macos")) {
+    // Expo apps: Android here, signed with the app's upload key; iPhone on the Network Mac (crate::expo)
+    let expo = only.is_some_and(|t| t == "ios" || t == "android") && mobile_cmd(&cmd, only.unwrap()).is_none() && crate::expo::is_expo(&p.path);
+    let mut extra: Vec<(String, String)> = vec![];
+    if expo && only == Some("android") {
+        match crate::expo::android(&p.path) { Ok((c, e)) => { cmd = c; extra = e; }
+            Err(e) => { emit(app, "build", json!({"pid": pid, "step": step, "line": e, "done": false})); return (false, e); } }
+    } else if expo { cmd = "expo ios".into(); }
+    else if let Some(t @ ("ios" | "android")) = only { cmd = match mobile_cmd(&cmd, t) { Some(c) => c, None => {
+        let e = format!("No {t} build command known for `{cmd}` (Tauri, Flutter and Expo)"); emit(app, "build", json!({"pid": pid, "step": step, "line": e, "done": false})); return (false, e); } }; }
+    let mac_ios = expo && only == Some("ios") && !cfg!(target_os = "macos");
+    if mac_ios && st.cfg.lock().unwrap().mac.host.trim().is_empty() {
+        let e = "iPhone builds need a Mac: set up a Network Mac in Settings › Build & Release (a Mac in your network with Xcode)".to_string();
+        emit(app, "build", json!({"pid": pid, "step": step, "line": e, "done": false})); return (false, e); }
+    if only.is_some_and(|t| !["ios", "android", "linux", "macos"].contains(&t) || t == "ios" && !cfg!(target_os = "macos") && !mac_ios) {
         let e = format!("Can't build {} on this computer", only.unwrap()); emit(app, "build", json!({"pid": pid, "step": step, "line": e, "done": false})); return (false, e); }
     if cmd.trim().is_empty() {
         return (true, String::new());
@@ -90,7 +104,7 @@ pub async fn run_step(app: &AppHandle, st: &Arc<State>, pid: &str, step: &str) -
     if cfg!(windows) && step == "build" { free_locked_exes(&p.path); }
     let sign = store::sign_env(&p.path);
     let vault = store::vault_env(&p.path); // .env in the keychain: only what Pubbi runs gets the values
-    let mut cmds = if matches!(only, Some("linux" | "macos")) { vec![] } else { vec![(cmd.clone(), shell(&cmd), None::<String>)] }; // linux/macos alone = only their WSL / Mac pass
+    let mut cmds = if matches!(only, Some("linux" | "macos")) || mac_ios { vec![] } else { vec![(cmd.clone(), shell(&cmd), None::<String>)] }; // linux/macos alone = only their WSL / Mac pass
     // #131: Windows + Linux target + WSL → 2nd pass in WSL (args set by Rust, no cmd.exe quoting); WSLENV forwards signing keys
     if cfg!(windows) && step == "build" && (only == Some("linux") || only.is_none() && !local && p.targets.iter().any(|t| t == "linux")) && store::wsl_ok() {
         let mut w = tokio::process::Command::new("wsl");
@@ -103,6 +117,18 @@ pub async fn run_step(app: &AppHandle, st: &Arc<State>, pid: &str, step: &str) -
     // #149: non-Mac host + macos target + Network Mac → sync tree, build over ssh (script + #150 signing env on stdin), pull bundles
     let mac = st.cfg.lock().unwrap().mac.clone();
     let remote = !cfg!(target_os = "macos") && step == "build" && (only == Some("macos") || only.is_none() && !local && p.targets.iter().any(|t| t == "macos")) && !mac.host.trim().is_empty();
+    if mac_ios { // the Expo iPhone pass: App Store Connect key and the build keychain's password travel on stdin, like the signing keys
+        let mut keys = sign.clone();
+        for (k, v) in vault.iter().cloned().chain(crate::store::env_parse(&crate::store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default())) {
+            if (k.starts_with("ASC_") || k.starts_with("EXPO_PUBLIC_") || k == "APPLE_TEAM_ID") && !keys.iter().any(|(x, _)| *x == k) { keys.push((k, v)); } }
+        keys.push(("PUBBI_KC".into(), crate::expo::mac_keychain_pw()));
+        let mut c = tokio::process::Command::new("ssh");
+        c.args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "StrictHostKeyChecking=accept-new",
+            &if mac.user.trim().is_empty() { mac.host.trim().to_string() } else { format!("{}@{}", mac.user.trim(), mac.host.trim()) }, "zsh -l -s"]);
+        #[cfg(windows)]
+        c.creation_flags(0x0800_0000);
+        cmds.push((format!("ssh {}: Expo iPhone build", mac.host.trim()), c, Some(store::mac_script(&mac, pid, &crate::expo::IOS.replace('\r', ""), &keys)))); // a CRLF checkout must not reach zsh
+    }
     if remote {
         let mut c = tokio::process::Command::new("ssh");
         c.args(["-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "-o", "StrictHostKeyChecking=accept-new",
@@ -130,7 +156,7 @@ pub async fn run_step(app: &AppHandle, st: &Arc<State>, pid: &str, step: &str) -
             break;
         }
     }
-    c.current_dir(&p.path).envs(vault.iter().cloned()).envs(sign.iter().cloned()).envs(store::gh_env(&p.gh)).envs(store::gcloud_env(&p.gaccount, &p.gcp))
+    c.current_dir(&p.path).envs(vault.iter().cloned()).envs(sign.iter().cloned()).envs(extra.iter().cloned()).envs(store::gh_env(&p.gh)).envs(store::gcloud_env(&p.gaccount, &p.gcp))
         .stdin(if input.is_some() { std::process::Stdio::piped() } else { std::process::Stdio::null() })
         .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).kill_on_drop(true);
     if step == "run" { c.env("BROWSER", "none"); } // the Browser tab shows it, so the dev server opens no window of its own

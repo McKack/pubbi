@@ -253,8 +253,38 @@ pub(crate) fn supabase_fill(p: &store::Project, tok: &str, want: Option<&str>) -
     let key = |n: &str, t: &str| keys.as_array().and_then(|a| a.iter().find(|k| k["name"] == n).or_else(|| a.iter().find(|k| k["type"] == t))).and_then(|k| k["api_key"].as_str()).map(String::from).ok_or(format!("no {n} key yet: the project may still be starting"));
     let (anon, svc) = (key("anon", "publishable")?, key("service_role", "secret")?);
     let url = format!("https://{r}.supabase.co");
-    store::env_put(&envp, &[("SUPABASE_URL", Some(url.as_str())), ("SUPABASE_ANON_KEY", Some(anon.as_str())), ("SUPABASE_SERVICE_ROLE_KEY", Some(svc.as_str()))])?;
+    let mut put = vec![("SUPABASE_URL".to_string(), url.clone()), ("SUPABASE_ANON_KEY".into(), anon.clone()), ("SUPABASE_SERVICE_ROLE_KEY".into(), svc)];
+    // the app's own public names (EXPO_PUBLIC_, NEXT_PUBLIC_, VITE_…), which its build bakes in: the url and the public key only
+    for n in supabase_public_names(&p.path) { let v = if n.ends_with("_URL") { url.clone() } else { anon.clone() }; put.push((n, v)); }
+    store::env_put(&envp, &put.iter().map(|(k, v)| (k.as_str(), Some(v.as_str()))).collect::<Vec<_>>())?;
     Ok(format!("SUPABASE_URL + keys ({})", pr["name"].as_str().unwrap_or(r)))
+}
+
+/// Names like EXPO_PUBLIC_SUPABASE_URL or VITE_SUPABASE_ANON_KEY that the project's code or .env.example uses.
+fn supabase_public_names(dir: &str) -> Vec<String> {
+    fn walk(p: &std::path::Path, depth: u8, left: &mut u32, out: &mut Vec<String>) {
+        let Ok(rd) = std::fs::read_dir(p) else { return };
+        for e in rd.flatten() {
+            if *left == 0 { return }
+            let (path, name) = (e.path(), e.file_name().to_string_lossy().to_string());
+            if path.is_dir() { if depth > 0 && !name.starts_with('.') && name != "node_modules" { walk(&path, depth - 1, left, out); } continue; }
+            if !["ts", "tsx", "js", "jsx", "mjs", "vue", "svelte", "astro"].iter().any(|x| name.ends_with(&format!(".{x}"))) && !name.starts_with(".env.") { continue; }
+            *left -= 1;
+            let Ok(t) = std::fs::read_to_string(&path) else { continue };
+            for (i, _) in t.match_indices("_SUPABASE_") {
+                let s = t[..i].rfind(|c: char| !(c.is_ascii_uppercase() || c == '_')).map_or(0, |j| j + 1);
+                let e = i + t[i..].find(|c: char| !(c.is_ascii_uppercase() || c == '_')).unwrap_or(t.len() - i);
+                let n = &t[s..e];
+                if ["EXPO_PUBLIC_", "NEXT_PUBLIC_", "VITE_", "PUBLIC_", "NUXT_PUBLIC_", "REACT_APP_"].iter().any(|x| n.starts_with(x))
+                    && ["_URL", "_ANON_KEY", "_PUBLISHABLE_KEY"].iter().any(|x| n.ends_with(x)) && !out.iter().any(|o| o == n) { out.push(n.to_string()); }
+            }
+        }
+    }
+    let (mut out, mut left) = (vec![], 3000);
+    let d = std::path::Path::new(dir);
+    walk(d, 0, &mut left, &mut out); // .env.example and config files at the top
+    for s in ["src", "app", "lib", "pages", "components", "utils"] { walk(&d.join(s), 6, &mut left, &mut out); }
+    out
 }
 
 /// #161 website host setup done by code instead of the user: ghpages = Pages on w/ Actions source (gh api);
@@ -891,7 +921,7 @@ pub(crate) async fn release_check(st: St<'_>, pid: String) -> R<Value> {
             && git(&["status", "--porcelain", "--", "README*", "docs/README*", ".github/README*"]).stdout.trim().is_empty();
         let deps = lic_deps(&root, &p.license); // #412
         let cmiss = credits_miss(&root, &deps);
-        json!({"deps": deps, "credits_miss": cmiss, "readme": readme, "readme_old": readme_old, "credits": has(&["CREDITS"]), "ci_os": ci_os, "license": has(&["LICENSE", "LICENCE", "COPYING"]), "lic_id": lic_id, "lic_file": lic_file,"changelog": store::change_file(&p.path).is_file() || has(&["CHANGELOG", "HISTORY", "RELEASES"]),
+        json!({"expo": crate::expo::is_expo(&p.path), "deps": deps, "credits_miss": cmiss, "readme": readme, "readme_old": readme_old, "credits": has(&["CREDITS"]), "ci_os": ci_os, "license": has(&["LICENSE", "LICENCE", "COPYING"]), "lic_id": lic_id, "lic_file": lic_file,"changelog": store::change_file(&p.path).is_file() || has(&["CHANGELOG", "HISTORY", "RELEASES"]),
                "version": ver.as_ref().map(|v| &v.0), "vfile": ver.as_ref().map(|v| v.1), "tag": if tag.ok { tag.stdout.trim() } else { "" },
                "clean": git(&["status", "--porcelain"]).stdout.trim().is_empty(), "icon": icon.map(|i| i.0), "icon_px": icon.and_then(|i| i.1), "remote": remote, "code_t": code_t,
                "ci": ci, "sign": store::sign_env(&p.path).into_iter().map(|(k, _)| k).collect::<Vec<_>>()})
@@ -1117,4 +1147,19 @@ fn upload_own_site() {
     if std::env::var_os("PUBBI_UPLOAD_SITE").is_none() { return }
     let p = crate::store::Project { path: concat!(env!("CARGO_MANIFEST_DIR"), "/..").into(), ..Default::default() };
     println!("UPLOAD {}", site_upload(&p).unwrap_or_else(|e| format!("failed: {e}")));
+}
+
+#[cfg(test)]
+mod supabase_names_tests {
+    #[test]
+    fn finds_public_names() {
+        let d = std::env::temp_dir().join("pubbi-supa-names");
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("src/lib")).unwrap();
+        std::fs::write(d.join("src/lib/db.ts"), "const u = process.env.EXPO_PUBLIC_SUPABASE_URL!, k = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY; const s = process.env.SUPABASE_SERVICE_ROLE_KEY;").unwrap();
+        std::fs::write(d.join(".env.example"), "VITE_SUPABASE_ANON_KEY=\nEXPO_PUBLIC_SUPABASE_URL=\n").unwrap();
+        let n = super::supabase_public_names(&d.to_string_lossy());
+        assert_eq!(n, ["VITE_SUPABASE_ANON_KEY", "EXPO_PUBLIC_SUPABASE_URL", "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY"]);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

@@ -184,7 +184,7 @@ function buildPage() {
     ${fold('g-deps', 'Dependencies (this computer, WSL for Linux)' + infoI('Tools this computer needs to build the platforms your projects pick.'),`<div id="depsBox">${skel(90, 60, 'b100', 'b100', 'b100')}</div>`, 0, `<button class="ib" title="Check again" onclick="DEPSC=null; depsFill()">${icon('loop')}</button>`)}
     ${sec('Mac signing (Apple Developer ID)', `<div class="box">${p ? optRow(esc(p.name), !mac ? 'Not set up: Mac builds stay unsigned' : keys.includes('APPLE_SIGNING_IDENTITY') ? 'Keys in .env: ' + keys.join(', ') : 'Set up | signing keys not in .env yet',
       `<button class="btn sm" onclick="closeDlg(); ${go}">${icon('apple')}${mac ? 'Open' : 'Set up'}</button>`) : empty('Open a project to set up its Mac signing', startProj)}</div>`)}
-    ${sec('Network Mac' + infoI('Build, sign and notarize macOS apps on a Mac on your network over SSH.'), macHtml())}`;
+    ${sec('Network Mac' + infoI('Build, sign and notarize macOS apps, and build iPhone apps made with Expo, on a Mac in your network over SSH.'), macHtml())}`;
 }
 /* Cloud building: providers that run GitHub Actions jobs (DEVK with `cloud`), shown once an account that supports it is added.
    Which one a project uses is read from and written to its workflow files (Rust ci_runner). */

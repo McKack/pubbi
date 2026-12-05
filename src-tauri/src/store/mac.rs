@@ -168,7 +168,7 @@ pub fn mac_sync(m: &NetMac, pid: &str, dir: &str) -> Result<(), String> {
 /// #149 Mac bundles (dmg, updater .app.tar.gz + .sig) → same paths in the local project ∴ builds()/Release see them.
 pub fn mac_pull(m: &NetMac, pid: &str, dir: &str) -> Result<(), String> {
     let d = mac_dir(m, pid);
-    let find = format!("cd {d} && find . -path '*/release/bundle/*' -type f \\( -name '*.dmg' -not -name 'rw.*' -o -name '*.app.tar.gz' -o -name '*.app.tar.gz.sig' \\) -not -path './node_modules/*' | COPYFILE_DISABLE=1 tar -cf - -T -"); // no ._ AppleDouble files
+    let find = format!("cd {d} && find . -path '*/release/bundle/*' -type f \\( -name '*.dmg' -not -name 'rw.*' -o -name '*.app.tar.gz' -o -name '*.app.tar.gz.sig' \\) -not -path './node_modules/*' -o -path './build/pubbi-ios/*.ipa' | COPYFILE_DISABLE=1 tar -cf - -T -"); // no ._ AppleDouble files
     let mut t = Command::new("tar");
     t.current_dir(dir).args(["-xf", "-"]);
     #[cfg(windows)]
@@ -181,7 +181,7 @@ pub fn mac_pull(m: &NetMac, pid: &str, dir: &str) -> Result<(), String> {
 /// travel (Windows/Azure keys are useless there). tauri imports APPLE_CERTIFICATE into its own temp keychain + notarizes.
 pub fn mac_script(m: &NetMac, pid: &str, cmd: &str, sign: &[(String, String)]) -> String {
     let q = |v: &str| format!("'{}'", v.replace('\'', "'\\''"));
-    let env: String = sign.iter().filter(|(k, _)| k.starts_with("APPLE_") || k.starts_with("TAURI_SIGNING_"))
+    let env: String = sign.iter().filter(|(k, _)| k.starts_with("APPLE_") || k.starts_with("TAURI_SIGNING_") || k.starts_with("ASC_") || k.starts_with("EXPO_PUBLIC_") || k == "PUBBI_KC")
         .filter(|(k, _)| k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
         .map(|(k, v)| format!("export {k}={}\n", q(v))).collect();
     // CI=true: tauri's bundle_dmg.sh skips the Finder AppleScript layout (times out over ssh: no GUI session, -1712)

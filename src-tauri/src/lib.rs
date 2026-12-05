@@ -33,6 +33,7 @@ use browser::*;
 mod servers;
 use servers::*;
 mod stores;
+mod expo;
 use stores::*;
 use local::*;
 use claude::opencode::opencode_models;

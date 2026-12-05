@@ -77,7 +77,7 @@ pub fn auto_push(dir: &str, user: &str) -> Result<u32, String> {
 /// Recent build outputs worth releasing (installers, packages, archives) in the usual output folders, newest first.
 /// ponytail: fixed folder list + depth 5; add a per-project artifact glob in Build if a project hides them elsewhere
 pub fn builds(dir: &str) -> Vec<serde_json::Value> {
-    const DIRS: [&str; 9] = ["dist", "build", "out", "release", "publish", "bin", "target/release/bundle", "src-tauri/target/release/bundle", "app/build/outputs"];
+    const DIRS: [&str; 10] = ["dist", "build", "out", "release", "publish", "bin", "target/release/bundle", "src-tauri/target/release/bundle", "app/build/outputs", "android/app/build/outputs"]; // the last: Expo
     const EXT: [&str; 13] = ["exe", "msi", "msix", "dmg", "pkg", "appimage", "deb", "rpm", "apk", "aab", "ipa", "zip", "tar.gz"];
     fn walk(p: &Path, depth: u8, out: &mut Vec<(std::time::SystemTime, std::path::PathBuf, u64)>) {
         let Ok(rd) = std::fs::read_dir(p) else { return };
