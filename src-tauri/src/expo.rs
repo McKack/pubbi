@@ -131,8 +131,9 @@ pub const IOS: &str = r#"export DEVELOPER_DIR=/Applications/Xcode.app/Contents/D
 free=$(df -k . | awk 'NR==2 {print $4}')
 if [ "$free" -lt 12000000 ]; then echo "Only $((free / 1048576)) GB free on the Mac: an iPhone build needs about 12 GB. Free some space there and build again."; exit 1; fi
 for k in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${(P)k}" ] || { echo "$k isn't in the project's .env yet: add the Apple account in Settings › Accounts."; exit 1; }; done
-command -v pod >/dev/null || { echo "Installing CocoaPods (once)"; brew install cocoapods; }
-npx expo prebuild --platform ios
+command -v pod >/dev/null || { echo "Installing CocoaPods (once)"; brew install cocoapods </dev/null; }
+# </dev/null on each: this script arrives on stdin (ssh), and a command that reads stdin would eat the rest of it
+npx expo prebuild --platform ios </dev/null
 ws=$(ls -d ios/*.xcworkspace | head -1); s=$(basename "$ws" .xcworkspace)
 n=$(( ($(date +%s) - 1577836800) / 60 ))
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $n" "ios/$s/Info.plist" && echo "build number $n"
@@ -143,14 +144,14 @@ p8=$(mktemp -d)/AuthKey.p8; printf '%s\n' "$ASC_PRIVATE_KEY" > "$p8"
 trap 'rm -rf "$(dirname "$p8")"; security default-keychain -d user -s "$was"' EXIT
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$p8" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
 rm -rf build/pubbi-ios && mkdir -p build/pubbi-ios
-xcodebuild -workspace "$ws" -scheme "$s" -configuration Release -destination generic/platform=iOS -archivePath build/pubbi-ios/app.xcarchive archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic OTHER_CODE_SIGN_FLAGS="--keychain $kc" "${auth[@]}" | grep -E "error|warning: .*sign|ARCHIVE|BUILD" || true
+xcodebuild -workspace "$ws" -scheme "$s" -configuration Release -destination generic/platform=iOS -archivePath build/pubbi-ios/app.xcarchive archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic OTHER_CODE_SIGN_FLAGS="--keychain $kc" "${auth[@]}" </dev/null | grep -E "error|warning: .*sign|ARCHIVE|BUILD" || true
 [ -d build/pubbi-ios/app.xcarchive ] || { echo "The archive failed: see the errors above."; exit 1; }
 cat > build/pubbi-ios/export.plist <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>$APPLE_TEAM_ID</string><key>destination</key><string>export</string></dict></plist>
 EOF
-xcodebuild -exportArchive -archivePath build/pubbi-ios/app.xcarchive -exportOptionsPlist build/pubbi-ios/export.plist -exportPath build/pubbi-ios "${auth[@]}"
+xcodebuild -exportArchive -archivePath build/pubbi-ios/app.xcarchive -exportOptionsPlist build/pubbi-ios/export.plist -exportPath build/pubbi-ios "${auth[@]}" </dev/null
 ls build/pubbi-ios/*.ipa"#;
 
 /// The password of the Mac's build keychain, made once and kept in this computer's keychain.
