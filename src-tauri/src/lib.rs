@@ -413,6 +413,7 @@ pub fn run() {
             let win = st.cfg.lock().unwrap().win;
             if check { check_win(app); }
             if let Some(r) = win.filter(|_| !check) { restore_win(app, r); }
+            #[cfg(windows)] taskbar_icon(app.handle());
             #[cfg(windows)] if let Some(w) = app.get_webview("main") { ctxm::hook(&w, app.handle().clone()); }
             if !debug { // a check must not start a second AI or build on work the installed app is doing
                 claude::resume_interrupted(app.handle(), &st);
@@ -474,10 +475,26 @@ pub fn run() {
         if let tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { .. }, .. } | tauri::RunEvent::ExitRequested { .. } = e {
             save_win(app);
         }
+        #[cfg(windows)] if let tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::ThemeChanged(_) | tauri::WindowEvent::Focused(true), .. } = e { taskbar_icon(app); }
         if let tauri::RunEvent::Exit = e {
             // claude processes and run steps don't die with us on Windows: take their whole trees down
             kill_children();
         }
+    });
+}
+
+/// The window's icon fits the taskbar: Windows' own mode (taskbar and Start), which can differ from the apps' mode. Light taskbar → the dark
+/// Pubbi, dark → the light one (the exe holds both, icons.rc). Looked up again when the theme changes or the window gets focus.
+#[cfg(windows)]
+fn taskbar_icon(app: &AppHandle) {
+    static LAST: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0); // 0 unknown, 1 dark taskbar, 2 light
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let o = store::run("reg", &["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "/v", "SystemUsesLightTheme"], None, &[]);
+        let light = o.stdout.split_whitespace().last() == Some("0x1");
+        if LAST.swap(if light { 2 } else { 1 }, SeqCst) == if light { 2 } else { 1 } { return }
+        let img = if light { tauri::include_image!("icons/64x64-dark.png") } else { tauri::include_image!("icons/64x64.png") };
+        if let Some(w) = app.get_window("main") { let _ = w.set_icon(img); }
     });
 }
 
