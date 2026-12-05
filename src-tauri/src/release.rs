@@ -1107,3 +1107,14 @@ fn runner_labels_move_and_come_back() {
     assert_eq!(runner_swap(wf, &of("github")), (wf.to_string(), 0), "a pinned version stays");
     for r in &RUNNERS[1..] { let (t, _) = runner_swap(&runner_swap(wf, &r.1).0, &of("github")); for l in r.1 { assert!(l.is_empty() || !t.contains(l), "{}: {t}", r.0); } }
 }
+
+/// Publishes Pubbi's own website (this repo's site/) with the keys in its .env, the same upload as Settings › Upload.
+/// `PUBBI_UPLOAD_SITE=1 cargo test --manifest-path src-tauri/Cargo.toml upload_own_site -- --ignored`
+#[cfg(test)]
+#[test]
+#[ignore]
+fn upload_own_site() {
+    if std::env::var_os("PUBBI_UPLOAD_SITE").is_none() { return }
+    let p = crate::store::Project { path: concat!(env!("CARGO_MANIFEST_DIR"), "/..").into(), ..Default::default() };
+    println!("UPLOAD {}", site_upload(&p).unwrap_or_else(|e| format!("failed: {e}")));
+}
