@@ -824,7 +824,11 @@ dialog::backdrop { background:#0000004d; backdrop-filter:blur(2px); }
 .relay { border:1px solid var(--line); border-radius:var(--r-lg); padding:8px 10px 2px; margin:10px 0; background:var(--side); } .relay .rh { display:flex; gap:8px; align-items:center; padding:2px 4px; }
 .relay .rname { font-weight:600; border-color:transparent; background:none; padding:2px 6px; width:16ch; } .relay .rname:hover, .relay .rname:focus { border-color:var(--line2); }
 .relay .acct { position:relative; } .relay .acct > summary { padding-right:36px; } .relay .ord { position:absolute; top:6px; right:10px; font-size:var(--fs-xs); color:var(--dim); } .relay .rl { min-height:60px; } .relay .rl:empty { border:1px dashed var(--line2); border-radius:var(--r); } .relay .acct > summary { cursor:grab; } /* #383 */
-.acct[data-gh] .um small { flex:none; white-space:nowrap; } /* GitHub card: short facts, not bars */
+.acct[data-gh] .um small { flex:none; white-space:nowrap; }
+.acct > summary { min-height:5.3rem; align-content:center; } /* every closed card the same height, whatever it shows */
+.acct[data-dev] > summary { grid-template-columns:auto minmax(0, 1fr) auto; } /* developer accounts: state and project count in a right column */
+.acct[data-dev] .um { grid-column:auto; flex-direction:column; align-items:flex-end; gap:2px; } .acct[data-dev] .um small { flex:none; white-space:nowrap; gap:4px; }
+.acct[data-dev] .um svg.i { width:14px; height:14px; } /* GitHub card: short facts, not bars */
 .acct > div { padding:0 14px 14px; } .acct > summary:hover { background:var(--hover); border-radius:var(--r); } .tchip:hover { filter:brightness(1.15); }
 .ordiv { display:flex; align-items:center; gap:10px; margin:14px 0; color:var(--faint); font-size:var(--fs-sm); font-weight:600; text-transform:uppercase; letter-spacing:.06em; } /* #404 = .label metrics */
 .ordiv::before, .ordiv::after { content:""; flex:1; border-top:1px solid var(--line2); } .acct[open] > summary { border-bottom:1px solid var(--line); margin-bottom:10px; }

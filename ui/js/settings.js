@@ -644,7 +644,9 @@ function devCard(d) {
     document.querySelectorAll(`.acct[data-dev="${d.id}"]`).forEach(x => x.outerHTML = devCard(d)); }, () => DEVKEYS[d.id] = new Set());
   const have = DEVKEYS[d.id] instanceof Set ? DEVKEYS[d.id] : null, e = esc(d.id), n = S.projects.filter(p => (p.devs || []).includes(d.id)).length;
   const web = DEVWEB[d.id]; // approved in the browser: nothing pasted, nothing to show as missing
-  const info = [!have ? 'Loading…' : web ? 'Connected in your browser' : `${k.keys.filter(x => have.has(x)).length}/${k.keys.length} keys`, `${n} project${n === 1 ? '' : 's'}`].map(t => `<small class="dim">${t}</small>`).join('');
+  // right column, short: the state (check + "Connected" when approved in the browser) and how many projects use it
+  const info = `<small class="dim">${!have ? 'Loading…' : web ? `${icon('check')}Connected` : `${k.keys.filter(x => have.has(x)).length}/${k.keys.length} keys`}</small>`
+    + `<small class="dim" data-tip="Used by ${n} project${n === 1 ? '' : 's'}">${icon('folder')}${n}</small>`;
   return `<details class="acct" data-dev="${e}"><summary>${icon(k.ic)}<span class="who"><small>${k.name}</small><b>${esc(d.name)}</b></span><span class="um">${info}</span></summary>
     <div>${web ? `<div class="row">${icon('check')}<span class="grow">Pubbi works in ${k.name} with the approval you gave in your browser. Nothing to paste.</span></div>` : `<div class="grid2" style="grid-template-columns:auto 1fr">${k.keys.map(x => `<span class="mono">${x}</span><span>${have?.has(x) ? `<span class="pill dim">${icon('check')}Saved</span>` : '<span class="hint">Not set</span>'}</span>`).join('')}</div>`}
       <div class="btns">${web ? `<button class="btn" onclick="devReweb('${d.kind}')">${icon('refresh')}Connect again</button>` : `<button class="btn" onclick="devDlg('${d.kind}', '${e}')">${icon('key')}Edit keys…</button>`}${k.url ? `<button class="btn" data-url="${k.url}">Open ${k.name}</button>` : ''}<span class="grow"></span><button class="btn ghost" onclick="devRm('${e}')">Remove</button></div></div></details>`;
