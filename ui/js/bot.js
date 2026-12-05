@@ -1,7 +1,7 @@
 // Pubbi: stands at the end of the chat, shows what is going on (mood) and gives the notifications in his bubble.
 // Editor and Terminal view, an open dialog or a scrolled-up chat: the normal toasts and the bell card do it instead.
 const botSin = Math.sin, PAUSED = {}, BOTN = []; // pid → limit ends (unix s); notifications in the bubble now
-let BOTM = 'Idle', BOTP = null, BOTLOOK = [0, 0], BOTBLINK = 0, BOTPOKE = 0, BOTLIST = false, BOTALL = false, BOTEND = true, BOTERR = 0, BOTDONE = 0, BOTYOURS = 0, BOTTALK = [0, 0], BOTKEY = 0, BOTSEEN = Date.now(), BOTHTML = null, BOTWAS = '', BOTTOLD = 0, BOTHOV = false;
+let BOTM = 'Idle', BOTP = null, BOTLOOK = [0, 0], BOTBLINK = 0, BOTPOKE = 0, BOTLIST = false, BOTEND = true, BOTERR = 0, BOTDONE = 0, BOTYOURS = 0, BOTTALK = [0, 0], BOTKEY = 0, BOTSEEN = Date.now(), BOTHTML = null, BOTWAS = '', BOTTOLD = 0, BOTHOV = false;
 const botOn = () => LOOK.bot !== false && typeof cur !== 'undefined' && !!cur;
 const botEl = () => $('onbbot') || $('botsvg'); // onboarding: he stands there
 const botVisible = () => { if (!botOn() || $('onb') || $('botrow').hidden || document.querySelector('dialog[open]')) return false;
@@ -137,11 +137,22 @@ function cloudPath(w, h) { const p = document.createElementNS('http://www.w3.org
   return 'M' + at(0) + Array.from({length: n}, (_, i) => `A${r} ${r} 0 0 1 ${at(i + 1)}`).join('') + 'Z' + dot(-12, h - 12, 5.5) + dot(-25, h - 5, 3.5); }
 const botDots = '<span class="bdots" role="img" aria-label="Thinking"><i></i><i></i><i></i></span>';
 // entries hold text only (esc); buttons are wired by index
-function botNotes() { const all = BOTLIST ? NOTES : BOTN, show = BOTALL ? all.slice(0, 12) : all.slice(0, 3); window.BOTSHOW = show;
-  if (!all.length) return '<b>All caught up.</b> I tell you when something comes in.';
-  return (BOTLIST ? `<div class="row bnh"><b class="grow">Notifications</b><button class="ib" title="Close" data-b="x">${icon('x')}</button></div>` : '') + show.map((n, i) => { const [ic, c] = TOASTK[n.kind] || TOASTK.info, go = n.act || n.go || n.pid && n.pid !== cur && P(n.pid);
-    return `<div class="bn"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}${n.pid && P(n.pid) && n.pid !== cur ? `<small class="dim">${esc(P(n.pid).name)}</small>` : ''}</span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}</div>`; }).join('')
-    + (all.length > 3 ? `<button class="btn ghost sm" data-b="all">${BOTALL ? 'Show fewer' : `Show ${Math.min(all.length, 12) - 3} more`}</button>` : '') + (BOTLIST ? `<button class="btn ghost sm" data-b="card">All notifications</button><button class="btn ghost sm" data-b="clr">${icon('trash')}Clear all</button>` : ''); }
+// The one notification list: Pubbi's, opened by clicking him (or Notifications in the menu). The new ones first; the ones
+// already seen and not cleared wait under "Older ones…", 10 at a time. While a message comes in (BOTN) he says the
+// newest few, with a way into the list when there are more.
+let BOTNEW = [], BOTOLD = 0;
+function botNotes() {
+  const head = `<div class="row bnh"><b class="grow">Notifications</b><button class="ib${snoozed() ? ' on' : ''}" title="${snoozed() ? 'Snoozed: change or end it' : 'Snooze: no popups for a while'}" aria-label="Snooze" data-b="snz">${icon(snoozed() ? 'bell-off' : 'clock')}</button><button class="ib" title="Close" data-b="x">${icon('x')}</button></div>`
+    + (snoozed() ? `<div class="row dim bsnz">${icon('bell-off')}<span class="grow">Snoozed${S.notify.snooze < 9e9 ? ' until ' + new Date(S.notify.snooze * 1000).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : ''}: they wait here, no popups.</span></div>` : '');
+  const fresh = BOTLIST ? BOTNEW.filter(n => NOTES.includes(n)) : BOTN.slice(0, 3), old = BOTLIST ? NOTES.filter(n => !fresh.includes(n)) : [], more = BOTLIST ? 0 : BOTN.length - fresh.length;
+  const show = [...fresh, ...old.slice(0, BOTOLD)]; window.BOTSHOW = show;
+  if (!BOTLIST && !fresh.length) return '<b>All caught up.</b> I tell you when something comes in.';
+  const row = (n, i) => { const [ic, c] = TOASTK[n.kind] || TOASTK.info, go = n.act || n.go || n.pid && n.pid !== cur && P(n.pid);
+    return `<div class="bn${fresh.includes(n) ? '' : ' seen'}"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}${n.pid && P(n.pid) && n.pid !== cur ? `<small class="dim">${esc(P(n.pid).name)}</small>` : ''}</span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}</div>`; };
+  const left = old.length - BOTOLD;
+  return (BOTLIST ? head : '') + (BOTLIST && !fresh.length ? `<div class="bn dim">${icon('check')}<span class="grow">Nothing new.</span></div>` : '') + `<div class="bnl">${fresh.map(row).join('')}${BOTOLD && old.length ? '<div class="bnold">Seen before</div>' + old.slice(0, BOTOLD).map((n, k) => row(n, fresh.length + k)).join('') : ''}</div>`
+    + (left > 0 ? `<button class="btn ghost sm" data-b="old">Older ones… (${left})</button>` : '') + (more > 0 ? `<button class="btn ghost sm" data-b="list">${more} more…</button>` : '')
+    + (BOTLIST && NOTES.length ? `<button class="btn ghost sm" data-b="clr">${icon('trash')}Clear all</button>` : ''); }
 function botText() { const sim = document.body.classList.contains('simple');
   if (BOTM === 'News') return botNotes();
   if (BOTM === 'Yours') return '<b>This step is yours.</b> I point at it in the page and see when it is done.';
@@ -183,14 +194,14 @@ function botTick() {
 // toast() hands its message over; false = he can't be seen, the toast shows as before
 function botSay(n, ms) { botTick(); if (!botVisible()) return false;
   const o = BOTN.findIndex(x => x.text === n.text); if (o >= 0) BOTN.splice(o, 1);
-  BOTN.unshift(Object.assign(n, {end: Date.now() + ms})); BOTN.length = Math.min(BOTN.length, 12); n.seen = 0; BOTALL = false; botTick(); return true; }
+  BOTN.unshift(Object.assign(n, {end: Date.now() + ms})); BOTN.length = Math.min(BOTN.length, 12); n.seen = 0; botTick(); return true; }
 // his bell, or he himself while it lists: false = he can't be seen
-function botBell() { if (!botVisible()) return false; BOTLIST = !BOTLIST; BOTALL = false; BOTN.length = 0; if (BOTLIST) { NUNREAD = 0; NOTES.forEach(n => n.seen = 1); notesSave(); drawGbar(); } botTick(); return true; }
+function botBell() { if (!botVisible()) return false; BOTLIST = !BOTLIST; BOTOLD = 0; BOTNEW = BOTLIST ? NOTES.filter(n => !n.seen) : []; BOTN.length = 0; if (BOTLIST) { NUNREAD = 0; NOTES.forEach(n => n.seen = 1); notesSave(); drawGbar(); } botTick(); return true; }
 $('botrow').addEventListener('click', e => { const b = e.target.closest('[data-b]')?.dataset.b;
   if (!b) { if (e.target.closest('#botsvg')) { if (NUNREAD || BOTLIST) return botBell(); BOTPOKE = performance.now() / 1e3 + .9; BOTS.shake = BOTPOKE + .25; BOTSEEN = Date.now(); } return; }
   if (b[0] === 'e') { const e = botTrouble(); if (e) b === 'efix' ? fixGo(fixOf(e.text).url) : b === 'eshow' ? textView('What happened', e.text) : (e.seen = 1, BOTERR = 0, saveLog(cur)); return botTick(); }
-  if (b === 'x') BOTLIST = false; else if (b === 'all') BOTALL = !BOTALL; else if (b === 'card') { BOTLIST = false; gCard($('botsvg'), 'notes'); }
-  else if (b === 'clr') { const n = NOTES.length; NOTES = []; BOTN.length = 0; notesSave(); drawGbar(); BOTLIST = false; BOTALL = false; toast(`Cleared ${n} notification${n === 1 ? '' : 's'}.`, 'ok'); }
+  if (b === 'x') BOTLIST = false; else if (b === 'old') BOTOLD += 10; else if (b === 'list') return botBell(); else if (b === 'snz') return snoozeMenu(e.target.closest('[data-b]'));
+  else if (b === 'clr') { const n = NOTES.length; NOTES = []; BOTN.length = 0; notesSave(); drawGbar(); BOTLIST = false; BOTNEW = []; toast(`Cleared ${n} notification${n === 1 ? '' : 's'}.`, 'ok'); }
   else if (b === 'qs') { hiddenQs[cur] = false; qsOpen[cur] = true; drawLog(); }
   else { const n = BOTSHOW[+b], i = BOTN.indexOf(n); if (i >= 0) BOTN.splice(i, 1); BOTLIST = false; n.act ? n.act[1]() : n.go ? n.go() : toProj(n.pid); }
   botTick(); });
