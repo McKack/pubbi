@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 /// What is kept in the keychain for an account connected this way.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Default)]
-pub(crate) struct Tok { access: String, #[serde(default)] refresh: String, #[serde(default)] exp: u64, client: String, token_url: String, resource: String }
+pub(crate) struct Tok { access: String, #[serde(default)] refresh: String, #[serde(default)] exp: u64, client: String, #[serde(default)] secret: String, token_url: String, resource: String }
 
 fn slot(id: &str) -> String { format!("dev:{id}:oauth") }
 fn load(id: &str) -> Option<Tok> { serde_json::from_str(&store::get_token(&slot(id))?).ok().filter(|t: &Tok| !t.access.is_empty()) }
@@ -22,7 +22,7 @@ pub(crate) fn drop(id: &str) { store::drop_token(&slot(id)); }
 pub(crate) fn token(id: &str) -> Option<String> {
     let mut t = load(id)?;
     if t.exp == 0 || t.exp > store::now() as u64 + 60 || t.refresh.is_empty() { return Some(t.access) }
-    let v = form(&t.token_url, &[("grant_type", "refresh_token"), ("refresh_token", &t.refresh), ("client_id", &t.client), ("resource", &t.resource)]).ok()?;
+    let v = form(&t.token_url, &[("grant_type", "refresh_token"), ("refresh_token", &t.refresh), ("client_id", &t.client), ("client_secret", &t.secret), ("resource", &t.resource)]).ok()?;
     fill(&mut t, &v)?;
     keep(id, &t);
     Some(t.access)
@@ -38,7 +38,7 @@ fn agent() -> ureq::Agent { ureq::AgentBuilder::new().redirects(0).timeout(Durat
 fn read(r: Result<ureq::Response, ureq::Error>) -> R<Value> {
     let t = match r { Ok(r) => r.into_string().map_err(|e| e.to_string())?, Err(ureq::Error::Status(c, r)) => {
         let b: Value = serde_json::from_str(&r.into_string().unwrap_or_default()).unwrap_or_default();
-        return Err(format!("the service answered {c}{}", b["error_description"].as_str().or(b["error"].as_str()).map(|e| format!(": {}", e.chars().take(200).collect::<String>())).unwrap_or_default())) }
+        return Err(format!("the service answered {c}{}", b["error_description"].as_str().or(b["error"].as_str()).or(b["message"].as_str()).map(|e| format!(": {}", e.chars().take(200).collect::<String>())).unwrap_or_default())) }
         Err(_) => return Err("the service couldn't be reached".into()) };
     serde_json::from_str(&t).map_err(|_| "the service sent something else than expected".into())
 }
@@ -96,6 +96,7 @@ pub(crate) fn connect(app: &AppHandle, pid: &str, kind: &str, name: &str, mcp: &
     let back = format!("http://127.0.0.1:{}/callback", l.local_addr().map_err(|e| e.to_string())?.port());
     let reg = post(&m.reg, &json!({"client_name": "Pubbi", "redirect_uris": [back], "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"], "token_endpoint_auth_method": "none"}))?;
     let client = reg["client_id"].as_str().ok_or("the service didn't register Pubbi")?.to_string();
+    let secret = reg["client_secret"].as_str().unwrap_or("").to_string(); // Supabase gives one and wants it back
     let (verifier, state) = (rand(48)?, rand(18)?);
     let mut u: tauri::Url = m.auth.parse().map_err(|_| "bad address")?;
     u.query_pairs_mut().append_pair("response_type", "code").append_pair("client_id", &client).append_pair("redirect_uri", &back)
@@ -120,14 +121,18 @@ pub(crate) fn connect(app: &AppHandle, pid: &str, kind: &str, name: &str, mcp: &
         }
         let code = arg("code");
         if code.is_empty() { reply(&mut c, false, "No answer came with it. Go back to Pubbi and start again."); continue }
-        reply(&mut c, true, &format!("{name} is connected. You can close this tab and go back to Pubbi."));
-        break code;
+        // the browser hears "connected" only once the token is in hand
+        step(format!("Saving the connection to {name}"));
+        let got = form(&m.token, &[("grant_type", "authorization_code"), ("code", &code), ("redirect_uri", &back), ("client_id", &client), ("client_secret", &secret), ("code_verifier", &verifier), ("resource", &m.resource)])
+            .and_then(|v| { let mut t = Tok { client: client.clone(), secret: secret.clone(), token_url: m.token.clone(), resource: m.resource.clone(), ..Default::default() };
+                fill(&mut t, &v).ok_or("the service sent no token".to_string())?; Ok(t) });
+        match &got {
+            Ok(_) => reply(&mut c, true, &format!("{name} is connected. You can close this tab and go back to Pubbi.")),
+            Err(e) => reply(&mut c, false, &format!("{name} approved Pubbi, but Pubbi couldn't save it ({e}). Go back to Pubbi and press Try again.")),
+        }
+        break got;
     };
-    step(format!("Saving the connection to {name}"));
-    let v = form(&m.token, &[("grant_type", "authorization_code"), ("code", &code), ("redirect_uri", &back), ("client_id", &client), ("code_verifier", &verifier), ("resource", &m.resource)])?;
-    let mut t = Tok { client, token_url: m.token, resource: m.resource, ..Default::default() };
-    fill(&mut t, &v).ok_or("the service sent no token")?;
-    Ok(t)
+    code
 }
 /// Kept for this account (after `connect`).
 pub(crate) fn save(id: &str, t: &Tok) { keep(id, t); }
