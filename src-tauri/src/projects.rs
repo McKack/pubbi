@@ -395,9 +395,14 @@ pub(crate) fn answer_questions(app: AppHandle, st: St, pid: String, answers: Vec
 /// Checks (scripts/live.js): would the run hold for the user's waiting message right now? Runs the real auto continue only when
 /// something of the user's waits, so it never starts a task or sends anything to the AI. Some(true) = held (the note went to the chat).
 #[tauri::command(async)]
-pub(crate) fn hold_check(app: AppHandle, st: St, pid: String) -> Option<bool> {
-    st.project(&pid)?;
+/// `resume`: the turn end after the user's ask; refused (None) when resuming would start a real task, so it stays send-free.
+pub(crate) fn hold_check(app: AppHandle, st: St, pid: String, resume: Option<bool>) -> Option<bool> {
+    let p = st.project(&pid)?;
     let live = session(&app, &st, &pid);
+    if resume == Some(true) {
+        if claude::cont_text(&p, false).is_some() { return None }
+        return Some(claude::resume_held(&app, &st, &pid, &live));
+    }
     if !claude::user_waiting(&pid, &live) { return Some(false) }
     claude::auto_continue(&app, &st, &pid, &live, true);
     Some(claude::held(&pid))

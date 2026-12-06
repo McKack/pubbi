@@ -629,10 +629,17 @@ pub(crate) async fn after_turn(app: &AppHandle, st: &Arc<State>, pid: &str, live
     }
     live.first_turn.store(false, SeqCst);
     // the user's ask held the run (auto_continue below): it is answered or filed now, so the run goes on, unless more of theirs waits
-    if HELD.lock().unwrap().remove(pid) && !live.handing_over.load(SeqCst) && !live.inbox.has_msg()
-        && st.project(pid).is_some_and(|p| p.ready && p.cont.starts_with("auto")) {
-        auto_continue(app, st, pid, live, false);
-    }
+    resume_held(app, st, pid, live);
+}
+
+/// A turn ended while the run was held for the user: once nothing of theirs waits any more, an auto run takes the next task.
+/// More of theirs still waiting keeps the hold (the chat sends it next). True = the run went on.
+pub(crate) fn resume_held(app: &AppHandle, st: &Arc<State>, pid: &str, live: &Arc<Live>) -> bool {
+    if !held(pid) || live.handing_over.load(SeqCst) || user_waiting(pid, live) { return false }
+    HELD.lock().unwrap().remove(pid);
+    if !st.project(pid).is_some_and(|p| p.ready && p.cont.starts_with("auto")) { return false } // manual: the Continue button
+    auto_continue(app, st, pid, live, false);
+    true
 }
 
 /// Projects whose run waits for the user's own message: it goes first, the next task only after it.
