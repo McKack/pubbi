@@ -986,3 +986,4 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 #jump.up:not(.on) > svg { animation-name:jbounceup; }
 @keyframes jbounce { 0%, 100% { translate:0 -2px; } 50% { translate:0 3px; } } @keyframes jbounceup { 0%, 100% { translate:0 2px; } 50% { translate:0 -3px; } }
 @media (prefers-reduced-motion: reduce) { #jump > svg { animation:none !important; } }
+.simple #log .crow.claude:has(#pvbox) > .av { visibility:hidden; } /* the preview spans the avatar column: its Pubbi avatar peeked out under the address row */
