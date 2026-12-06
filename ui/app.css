@@ -674,12 +674,12 @@ body.dragging { cursor:col-resize; user-select:none; } body.dragging iframe { po
 .atrow .bub .say { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-style:italic; } .atrow .bub small { color:inherit; font-size:inherit; }
 .atrow .dot { flex:none; translate:0 -1px; } .atrow .face { position:relative; flex:none; align-self:center; line-height:0; } .atrow .face .dot { position:absolute; right:-2px; bottom:-2px; width:10px; height:10px; border:2px solid var(--bg); translate:none; }
 /* pixel faces: enabled agents blink and glance now and then (scale and translate are separate properties, so both run) */
-.pxf { border-radius:50%; background:color-mix(in oklab, var(--accent) 30%, var(--bg)); } .pxf .eyes rect { transform-box:fill-box; transform-origin:center; animation:pxblink 5.3s var(--d) infinite; } .pxf .eyes { animation:pxlook 11s var(--d) infinite steps(1); }
+.pxf { border-radius:50%; background:color-mix(in oklab, var(--accent) 30%, var(--bg)); } .pxf .eyes > * { transform-box:fill-box; transform-origin:center; animation:pxblink 5.3s var(--d) infinite; } .pxf .eyes { animation:pxlook 11s var(--d) infinite steps(1); }
 @keyframes pxblink { 0%, 95%, 100% { scale:1 1; } 97.5% { scale:1 .2; } } @keyframes pxlook { 0%, 30% { translate:0; } 40% { translate:-1px; } 52% { translate:0; } 70% { translate:1px; } 80% { translate:0; } }
 /* working agents hop one face pixel and wave their arms a pixel, offset so the arms lag the hop */
 :is(.face:has(.dot.busy), .ti > .aface) .pxf .bod { animation:pxhop .5s infinite steps(1); } :is(.face:has(.dot.busy), .ti > .aface) .pxf .arms { animation:pxwave .25s infinite steps(1); }
 @keyframes pxhop { 50% { translate:0 -1px; } } @keyframes pxwave { 50% { translate:0 -1px; } }
-.agoff .pxf .eyes, .agoff .pxf .eyes rect { animation:none; } @media (prefers-reduced-motion: reduce) { .pxf .eyes, .pxf .eyes rect, .pxf .bod, .pxf .arms { animation:none; } }
+.agoff .pxf .eyes, .agoff .pxf .eyes > * { animation:none; } @media (prefers-reduced-motion: reduce) { .pxf .eyes, .pxf .eyes > *, .pxf .bod, .pxf .arms { animation:none; } }
 [data-ag] { cursor:pointer; } .aglog { display:flex; flex-direction:column; gap:6px; font-size:var(--fs-sm); max-height:60vh; overflow:auto; } .aglog .row { gap:10px; align-items:baseline; } .aglog .row > span:first-child { flex:none; font-variant-numeric:tabular-nums; }
 .agl { display:flex; flex-direction:column; gap:10px; } .agl .atrow { align-items:center; } .atrow .tk { width:14px; flex:none; color:var(--faint); } .atrow.in_progress { color:var(--accent); } .atrow.completed { color:var(--faint); text-decoration:line-through; opacity:.7; }
 .atrow.completed .grow { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } /* done = one line; full text in the tooltip */

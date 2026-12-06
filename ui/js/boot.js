@@ -134,33 +134,22 @@ const ROLEKW = [[/secur|vuln|audit/i, 'The Security Expert'], [/fix|debug|bug/i,
   [/build|deploy|\bci\b|pipeline|install/i, 'The Plumber'], [/research|search|explor/i, 'The Researcher'], [/plan|architect/i, 'The Architect'],
   [/design|\bui\b|css|style/i, 'The Designer'], [/\bdocs?\b|writ/i, 'The Writer'], [/data|sql/i, 'The Librarian'], [/fetch|web|url/i, 'The Courier']];
 const roleOf = a => ROLES[a.name] || ROLEKW.find(([r]) => r.test(a.name + ' ' + (a.description || '')))?.[1] || 'The ' + a.name.replace(/[-_]+/g, ' ').replace(/^\w/, c => c.toUpperCase());
-// face from the name's hash: mirrored 16x16 pixel creature (body, arms, feet, maybe antennas), eyes only; same name → same face
+// face from the name's hash: Pubbi's round body in the agent's own colour, with its own kind of eyes; same name → same face
 function face(name, px = 32) { name = ROLES[name] || name; // one face per surface name
   let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   const r = n => { h = Math.imul(h ^ h >>> 15, 2246822519) + 0x6D2B79F5 | 0; return ((h ^ h >>> 13) >>> 0) % n; };
-  const hue = r(360), g = 1 + r(2), top = 3 + r(3), bot = 10 + r(3), base = 4 + r(3), shape = r(4), on = new Set();
-  const put = (x, y) => { on.add(x + ',' + y); on.add(15 - x + ',' + y); }; // draw the left half, mirrored onto the right
-  for (let y = top; y <= bot; y++) {
-    const k = (y - top) / (bot - top); // 0 at the top row, 1 at the bottom row
-    let w = base - [0, k < .2 ? 2 : k < .4 ? 1 : 0, Math.round((1 - k) * 2), y === bot ? -1 : 0][shape];
-    if (y >= 5 && y <= 8) w = Math.max(w, g + 4); // eye rows and the rows above and below keep a pixel of body around the eyes while they glance
-    for (let x = 8 - Math.min(w, 7); x < 8; x++) put(x, y);
-  }
-  const edge = y => { for (let x = 0; x < 8; x++) if (on.has(x + ',' + y)) return x; return 8; };
-  const ay = bot - 2 - r(2), ax = edge(ay), arm = r(3); // arms leave the side 2-3 rows above the bottom: straight, down or up
-  const torso = new Set(on); // arms go in their own path so working faces can wave them
-  if (ax > 1) { put(ax - 1, ay); if (ax > 2) put(ax - 2, ay + [0, 1, -1][arm]); } // column 0 stays empty: a 1-pixel margin all round
-  const arms = [...on].filter(p => !torso.has(p)); arms.forEach(p => on.delete(p));
-  const lx = 8 - Math.max(1, Math.round((8 - edge(bot)) * (.4 + r(3) * .2))), lh = 1 + r(2); // feet hang under the bottom row
-  for (let i = 1; i <= lh; i++) put(lx, bot + i);
-  if (r(2)) put(lx - 1, bot + lh);
-  if (r(2)) { const tx = 7 - r(Math.max(1, 7 - edge(top))); put(tx, top - 1); if (r(2)) put(tx - 1 + r(3), top - 2); } // antennas
-  const path = ps => ps.map(p => { const [x, y] = p.split(','); return `M${x} ${y}h1v1h-1z`; }).join(''), body = path([...on]);
-  const ex = 8 - g - 2, d = r(40) / 10; // eye gap 2 or 4 pixels; a random delay so faces don't blink in step
-  const sz = Math.max(1, Math.round(px * devicePixelRatio / 16)) * 20 / devicePixelRatio; // whole screen pixels per face pixel, nearest to the asked creature size; 2 pixels of padding all round (round background in CSS: .pxf)
-  return `<svg class="pxf" width="${sz}" height="${sz}" viewBox="-2 -2 20 20" shape-rendering="crispEdges" aria-hidden="true" style="--d:-${d}s">
-    <g class="bod" fill="hsl(${hue} 65% 66%)"><path d="${body}"/><path class="arms" d="${path(arms)}"/>
-    <g class="eyes" fill="hsl(${hue} 30% 26%)"><rect x="${ex}" y="6" width="2" height="2"/><rect x="${16 - ex - 2}" y="6" width="2" height="2"/></g></g></svg>`;
+  const hue = r(360), kind = r(5), gap = 1.9 + r(3) * .4, d = r(40) / 10; // eye gap varies a little; a random delay so faces don't blink in step
+  const cx = 10, cy = 10.6; // eyes sit a little above the middle, like Pubbi's
+  const eye = x => [ // Pubbi's rounded pills, round, square, wide, tall
+    `<rect x="${x - 1.3}" y="${cy - 3.8}" width="2.6" height="4" rx=".8"/>`,
+    `<circle cx="${x}" cy="${cy - 1.8}" r="1.7"/>`,
+    `<rect x="${x - 1.5}" y="${cy - 3.3}" width="3" height="3" rx=".45"/>`,
+    `<ellipse cx="${x}" cy="${cy - 1.8}" rx="2" ry="1.25"/>`,
+    `<ellipse cx="${x}" cy="${cy - 1.8}" rx="1.1" ry="2.2"/>`][kind];
+  const sz = px * 20 / 16; // same outer size as before: the round background shows as a ring (CSS: .pxf)
+  return `<svg class="pxf" width="${sz}" height="${sz}" viewBox="0 0 20 20" aria-hidden="true" style="--d:-${d}s">
+    <g class="bod" fill="hsl(${hue} 65% 66%)"><circle cx="10" cy="10.4" r="7.4"/>
+    <g class="eyes" fill="hsl(${hue} 30% 22%)">${eye(cx - gap - .2)}${eye(cx + gap + .2)}</g></g></svg>`;
 }
 // Agents tab: every enabled agent (own helpers + Claude Code's) with its state this session; ran-but-disabled ones too
 // an agent's description cut to its first clause: provider texts can run to a whole paragraph
