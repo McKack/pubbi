@@ -637,6 +637,7 @@ pub(crate) async fn after_turn(app: &AppHandle, st: &Arc<State>, pid: &str, live
 
 /// Projects whose run waits for the user's own message: it goes first, the next task only after it.
 static HELD: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
+pub(crate) fn held(pid: &str) -> bool { HELD.lock().unwrap().contains(pid) }
 /// The user's message waits in Pubbi (the chat's queue, being filed, or already handed over and not yet read).
 pub(crate) fn user_waiting(pid: &str, live: &Live) -> bool {
     if live.inbox.has_msg() { return true }

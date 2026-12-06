@@ -263,7 +263,7 @@ function drawAtp() {
         + (iq ? issuesRest(tab === 'gh' ? thenRow(P()) : '') : '')
         + (iq ? pl : []).slice(1).map(o => stHead(`${esc(o.file)}${iq ? ' | not issues yet' : ''}`) + L(o.items.map(x => tli(esc(x), {tip: x})))).join('') : '')
     + (iq && dn.length ? stHead('Done lately') + L(dn.map(x => tli(esc(x), {done: 1, cls: 'completed', tip: x}))) : ''))
-    || empty(`What you ask Pubbi for shows up here`, `<button class="btn" onclick="putPrompt('${iq ? 'Plan this as GitHub task issues: ' : 'Plan this in TASKS.md: '}')">${icon('list')}Plan with Pubbi</button>`)
+    || (qRows.includes('<b>Your ask:</b>') ? qRows : empty(`What you ask Pubbi for shows up here`, `<button class="btn" onclick="putPrompt('${iq ? 'Plan this as GitHub task issues: ' : 'Plan this in TASKS.md: '}')">${icon('list')}Plan with Pubbi</button>`)) // no tasks yet: the ask being worked on still shows
     + (iq || pl.some(o => o.items.length) ? '' : addIn);
   const agents = tab === 'agents' ? agentIdle(ag) : '';
   const h = (tab === 'agents' ? agents : iq && tab === 'gh' ? ghSteps(iq, qRows, t, open, fin, dn) : tasks);
