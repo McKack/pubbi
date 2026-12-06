@@ -571,8 +571,8 @@ function prevSide(on, quiet) {
   if (on === PVSIDE) return;
   PVSIDE = PVFLOAT = on;
   document.body.classList.toggle('pvside', on);
-  // the side panels fold away meanwhile (the page and the chat need the room) and come back as they were
-  if (on) { PVPANELS = [UI.lc, UI.rc]; UI.lc = UI.rc = true; } else if (PVPANELS) { [UI.lc, UI.rc] = PVPANELS; PVPANELS = null; }
+  // the sidebar folds away meanwhile, the Tasks list stays on the right when there is room; both come back as they were
+  if (on) { PVPANELS = [UI.lc, UI.rc]; UI.lc = true; UI.rc = $('main').clientWidth < 1200; } else if (PVPANELS) { [UI.lc, UI.rc] = PVPANELS; PVPANELS = null; }
   layout(); drawRight();
   PVBOX.classList.toggle('float', on); PVBOX.classList.toggle('side', on); PVBOX.style.cssText = '';
   if (on) $('main').insertBefore(PVBOX, $('log'));
