@@ -20,7 +20,9 @@ const BOTMOOD = {
   Done: {h: [1, 1], eye: 'happy', stars: 1, f: t => [-Math.abs(botSin(t * 5)) * 11, botSin(t * 5) * 3.6, [32, 40 + botSin(t * 10) * 9], [220, 36 - botSin(t * 10) * 9]]},
   Nervous: {h: [.8, .8], eye: 'worry', sweat: 1, f: t => [2 + botSin(t * 31) * 1.1, botSin(t * 27) * 1.3, [104 + botSin(t * 24) * 3, 146 + botSin(t * 19) * 3], [150 - botSin(t * 22) * 3, 146 - botSin(t * 17) * 3]]},
   Asleep: {eye: 'closed', zz: 1, f: t => [6 + botSin(t * 1.2) * 2.4, -7, [54, 174], [196, 172]]},
-  News: {h: [0, 1], eye: 'happy', f: t => [botSin(t * 2.4) * 2.4, 2, [40, 152], [230, 78 + botSin(t * 8) * 12]]}};
+  News: {h: [0, 1], eye: 'happy', f: t => [botSin(t * 2.4) * 2.4, 2, [40, 152], [230, 78 + botSin(t * 8) * 12]]},
+  // in the page, working the browser: his right hand on a mouse that glides about and clicks now and then
+  Browsing: {h: [.8, .8], eye: 'focus', mouse: 1, f: t => [botSin(t * 2) * 1.5, 2, [44, 158], [214 + botSin(t * 1.7) * 9, 168 + botSin(t * 2.3) * 4 + (t * .45 % 1 > .9 ? 3 : 0)]]}};
 // round, about 164 units wide; w = how much the outline wobbles: almost not at rest, an uneven blob while he works
 const botBlob = (t, w) => { const N = 14, a = .012 * w, p = Array.from({length: N}, (_, i) => { const q = i / N * 2 * Math.PI, r = 84 * (1 + a * (.55 * botSin(2 * q + t * 1.3) + .3 * botSin(3 * q - t * 1.7 + 1) + .25 * botSin(5 * q + t * 2.3 + 2)));
     return [126 + Math.cos(q) * r, 98 + Math.sin(q) * r]; }), g = i => p[(i + N) % N], f = n => n.toFixed(1);
@@ -62,6 +64,9 @@ const BOTSAID = ['', [22, 20], [30, 9], [13, 13], '', [20, 12], [22, 20], '', [1
 const botMouth = (t, yaw, pitch) => { const m = BOTSAID[Math.floor(t * 9) % BOTSAID.length], [x, y, fx, fy, front] = botAt(0, 24, yaw, pitch);
   return m && front && fx > .04 ? `<rect x="${-m[0] / 2}" y="${-m[1] / 2}" width="${m[0]}" height="${m[1]}" rx="${Math.min(...m) / 2}" class="be" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${fx.toFixed(3)} ${fy.toFixed(3)})"/>` : ''; };
 const botPencil = (x, y) => `<g transform="translate(${x} ${y}) rotate(52) translate(0 10)"><rect x="-6" y="-50" width="12" height="46" fill="#ffb84d"/><rect x="1" y="-50" width="5" height="46" fill="#f09a2e"/><path d="M-6 -50v-5a6 6 0 0 1 12 0v5Z" fill="#ff8f9c"/><path d="M1 -50v-10.500a6 6 0 0 1 5 5.500v5Z" fill="#ec7585"/></g>`;
+// the mouse under his hand in the page: body, the line between its buttons; the left one lights while he clicks
+const botMouse = (x, y, t) => { const click = t * .45 % 1 > .9;
+  return `<g transform="translate(${x.toFixed(1)} ${(y + 16).toFixed(1)})"><rect x="-18" y="-24" width="36" height="50" rx="18" fill="#cfd3e6"/><path d="M-18 -4h36M0 -24v20" stroke="#8d93b0" stroke-width="2.5"/>${click ? '<path d="M-16 -6v-4a16 16 0 0 1 14 -12v16Z" fill="#f66994"/>' : ''}</g>`; };
 const BOTPAD = '<g transform="rotate(-3 126 176)"><rect x="90" y="139" width="72" height="20" rx="4" fill="#fff"/><rect x="82" y="144" width="88" height="68" rx="10" fill="#d98e4a"/><path d="M82 188q50 14 88 -14v28a10 10 0 0 1 -10 10h-68a10 10 0 0 1 -10 -10Z" fill="#c67d3c"/><rect x="109" y="134" width="34" height="15" rx="6" fill="#5c6390"/><path d="M109 143h34a6 6 0 0 1 -6 6h-22a6 6 0 0 1 -6 -6Z" fill="#494f78"/></g>';
 // the keyboard faces the bot: a few chunky keys, the big space bar on his side. [x, y, width], space first
 const BOTKB = [[78, 176, 96], [49, 176, 24], [179, 176, 24], ...[0, 1, 2, 3, 4, 5].map(i => [49 + i * 26, 197, 24])], BOTSIDE = [[1, 3, 4, 5], [2, 6, 7, 8]]; // the keys each hand reaches, besides space
@@ -72,9 +77,11 @@ const botType = (t, hand) => { const q = t * 3.6 + hand * .5, n = Math.floor(q),
 const botKeys = held => '<rect x="38" y="168" width="176" height="54" rx="15" fill="#23263c"/><rect x="38" y="168" width="176" height="48" rx="15" fill="#363b5a"/>'
   + BOTKB.map(([x, y, w], i) => { const d = held.includes(i); return `<rect x="${x}" y="${y + 3}" width="${w}" height="14" rx="6" fill="#565d8c"/><rect x="${x}" y="${y + (d ? 3 : -1)}" width="${w}" height="14" rx="6" fill="${d ? '#c4caff' : '#8c94c4'}"/>`; }).join('');
 function botDraw(t) {
-  const m = BOTMOOD[BOTM], [gy, gt, gl, gr] = m.f(t * .7), bell = NUNREAD > 0 && !BOTLIST, held = bell && !m.keys && !m.pad && !m.sweat, goal = [gy, gt, ...(held ? [36, 40 - Math.abs(botSin(t * 5)) * 7 * Math.max(0, botSin(t * 1.1))] : gl), ...gr, held ? 1 : m.h?.[0] || 0, m.h?.[1] || 0], still = !LOOK.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // in the page (pvPub) he works the browser or points, never shows news; the chat keeps a dashed outline of him meanwhile
+  const pg = $('botrow').classList.contains('inpage'), mood = pg ? (BOTYOURS > Date.now() ? 'Yours' : 'Browsing') : BOTM; // pointing outranks news there
+  const m = BOTMOOD[mood], [gy, gt, gl, gr] = m.f(t * .7), bell = !pg && NUNREAD > 0 && !BOTLIST, held = bell && !m.keys && !m.pad && !m.sweat, goal = [gy, gt, ...(held ? [36, 40 - Math.abs(botSin(t * 5)) * 7 * Math.max(0, botSin(t * 1.1))] : gl), ...gr, held ? 1 : m.h?.[0] || 0, m.h?.[1] || 0], still = !LOOK.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   BOTP = BOTP && !still ? BOTP.map((v, i) => v + (goal[i] - v) * (m.keys ? .5 : .25)) : goal;
-  const [y, tilt, lx, ly, rx, ry, hl, hr] = BOTP, poke = BOTPOKE > t, prop = m.keys || m.pad, dy = prop ? 0 : y, look = m.zz ? [0, 2] : m.sweat ? [botSin(t * 2.3) > 0 ? 6 : -6, 1] : prop ? [BOTLOOK[0] * .25, 2] : BOTLOOK, sq = poke ? 1 - .22 * Math.cos((.9 - BOTPOKE + t) * 14) * Math.exp(-(.9 - BOTPOKE + t) * 4) : 1 /* clicked: flat at once, then wobbles back */;
+  const [y, tilt, lx, ly, rx, ry, hl, hr] = BOTP, poke = BOTPOKE > t, prop = m.keys || m.pad, dy = prop ? 0 : y, look = pg ? [6, m.mouse ? 2 : 0] /* toward the page he works on: it's on his right */ : m.zz ? [0, 2] : m.sweat ? [botSin(t * 2.3) > 0 ? 6 : -6, 1] : prop ? [BOTLOOK[0] * .25, 2] : BOTLOOK, sq = poke ? 1 - .22 * Math.cos((.9 - BOTPOKE + t) * 14) * Math.exp(-(.9 - BOTPOKE + t) * 4) : 1 /* clicked: flat at once, then wobbles back */;
   const hand = (x, yy, n, p) => n < .05 ? '' : `<g transform="translate(${x.toFixed(1)} ${yy.toFixed(1)}) scale(${n.toFixed(2)})" class="bh">${p === 'up' ? '<path d="M-1 -10V-27a8.5 8.5 0 0 1 17 0V-10Z" transform="rotate(14)"/>' : p ? '<path d="M0 -20h24a7 7 0 0 1 0 14H0Z"/>' : ''}<circle r="20"/></g>`;
   const eye = t < BOTBLINK && m.eye !== 'happy' ? 'closed' : m.eye, STAR = 'M0 -13Q2 -2 13 0Q2 2 0 13Q-2 2 -13 0Q-2 -2 0 -13Z';
   // news: his left hand up, finger raised for attention; red dots (the count) rise from the fingertip like bubbles and fade
@@ -82,28 +89,40 @@ function botDraw(t) {
   const bub = (x, yy) => { const q = still ? .3 : (t % 4.5) / 2.8; if (q > 1) return ''; const a = q < .12 ? q / .12 : 1 - ((q - .12) / .88) ** 1.6, r = 25 + q * 5, bx = x + botSin(q * 7) * 9 * q, by2 = yy - 24 - q * 56; // one dot at a time, every 4.5 s
     return `<g opacity="${a.toFixed(2)}"><circle cx="${bx.toFixed(1)}" cy="${by2.toFixed(1)}" r="${r.toFixed(1)}" fill="#e5484d"/><text x="${bx.toFixed(1)}" y="${(by2 + r * .38).toFixed(1)}" text-anchor="middle" font-size="${(r * 1.1).toFixed(1)}" font-weight="800" fill="#fff">${NUNREAD > 9 ? '9+' : NUNREAD}</text></g>`; };
   // he turns toward what he looks at (cursor: up to ±63°), nods with it; dips and leans into a fast turn, then springs back
-  const lk = /^(Thinking|Working|Noting|Speaking|Listening)$/.test(BOTM) ? .3 : 1 /* busy: a glance at you, not a chase */, S = botMove(t, BOTYAW0 + look[0] * lk * (look[0] > 0 ? 4.5 : 9) /* he rests turned right: half as far that way */, -look[1] * lk * 3.5, still), by = y + S.dip, sy = sq * (1 - S.dip * .007), lean = tilt + Math.max(-7, Math.min(7, S.vy * .012));
-  const el = botEl(), body = botBlob(poke ? t * 5 : t, poke ? 6 : m.keys || m.pad || m.sweat || BOTM === 'Thinking' ? 5 : 1), clip = 'bc-' + el.id;
-  el.innerHTML = `<ellipse cx="126" cy="206" rx="${(72 + by * .8 - S.dip).toFixed(1)}" ry="7" fill="currentColor" opacity=".13"/>
+  const lk = !pg && /^(Thinking|Working|Noting|Speaking|Listening)$/.test(mood) ? .3 : 1 /* busy: a glance at you, not a chase */, S = botMove(t, BOTYAW0 + look[0] * lk * (look[0] > 0 ? 4.5 : 9) /* he rests turned right: half as far that way */, -look[1] * lk * 3.5, still), by = y + S.dip, sy = sq * (1 - S.dip * .007), lean = tilt + Math.max(-7, Math.min(7, S.vy * .012));
+  const el = botEl(), body = botBlob(poke ? t * 5 : t, poke ? 6 : m.keys || m.pad || m.sweat || mood === 'Thinking' ? 5 : 1), clip = 'bc-' + el.id;
+  const art = `<ellipse cx="126" cy="206" rx="${(72 + by * .8 - S.dip).toFixed(1)}" ry="7" fill="currentColor" opacity=".13"/>
     <g transform="translate(0 ${by.toFixed(1)}) rotate(${lean.toFixed(1)} 126 100) translate(126 182) scale(${(2 - sy).toFixed(3)} ${sy.toFixed(3)}) translate(-126 -182)"><clipPath id="${clip}"><path d="${body}"/></clipPath><path d="${body}" class="bb"/><g clip-path="url(#${clip})">${botEyes(eye, S.yaw + botShake(t), S.pitch)}${m.talk && !still ? botMouth(t, S.yaw + botShake(t), S.pitch) : ''}</g></g>
-    ${m.pad ? botPencil(rx, ry) + hand(rx, ry, hr) + BOTPAD + hand(lx, ly, hl) + (bell ? num(186, 26) : '') : (m.keys ? botKeys([0, 1].map(h => botType(t * .7, h)[2])) : '') + hand(lx, ly + dy, hl, held && 'up') + (held ? bub(lx + 16, ly + dy - 34) : bell ? num(186, 26) : '') + hand(rx, ry + dy, hr, m.point)}
+    ${m.pad ? botPencil(rx, ry) + hand(rx, ry, hr) + BOTPAD + hand(lx, ly, hl) + (bell ? num(186, 26) : '') : (m.keys ? botKeys([0, 1].map(h => botType(t * .7, h)[2])) : '') + hand(lx, ly + dy, hl, held && 'up') + (held ? bub(lx + 16, ly + dy - 34) : bell ? num(186, 26) : '') + (m.mouse ? botMouse(rx, ry + dy, t) : '') + hand(rx, ry + dy, hr, m.point)}
     ${m.sweat && !still ? [[62, 28, 0], [196, 36, .5]].map(([x, yy, o]) => { const q = (t * .8 + o) % 1; return `<path d="M0 -11C6 -2 8 2 8 6a8 8 0 0 1 -16 0C-8 2 -6 -2 0 -11Z" fill="#7cc4ff" transform="translate(${x + (x < 126 ? -10 : 10) * q} ${yy + q * 46})" opacity="${1 - q * q}"/>`; }).join('') : ''}${m.stars ? [[40, -18, 1.1], [214, -24, .8], [126, -30, .7]].map(([x, yy, s], i) => `<path d="${STAR}" class="bs" transform="translate(${x} ${yy + botSin(t * 4 + i) * 6}) scale(${s + botSin(t * 6 + i) * .15})"/>`).join('') : ''}${m.zz && !still ? [0, 1].map(i => { const q = (t * .25 + i / 2) % 1; return `<text x="${196 + q * 30}" y="${52 - q * 50}" font-size="${40 + q * 22}" font-weight="800" class="bb" opacity="${1 - q}">z</text>`; }).join('') : ''}`;
+  // in the page the drawing goes there (pvPub); the chat shows where he stood, dashed, until he is back
+  PUBDRAW = art;
+  const html = pg ? botGhost() : art;
+  if (el._h !== html) el.innerHTML = el._h = html;
   pvPub();
 }
 // Over the preview he is drawn inside the page itself (like the browser cursor, browser.rs PUBO): a native view covers any HTML,
 // and cut-outs can't be smoothed. The page gets his drawing, the colours and his bubble as plain text (never HTML), about 12 times a second.
+// his outline, dashed, at rest: what the chat shows while he is in the page
+let BOTGHOST = '', PUBDRAW = '';
+const botGhost = () => BOTGHOST ||= `<path d="${botBlob(0, 1)}" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="14 11" stroke-linecap="round" opacity=".4"/>`;
 let PUBAT = 0, PUBSVG = '', PUBTXT = null, PUBCSS = '', PUBPID = '', PUBWORK = 0; // PUBWORK: the AI's last step in the browser (events.js webwork)
+// a puff of smoke where he just vanished
+function botPuff(el) { const r = el.getBoundingClientRect(); if (!r.width) return;
+  const p = document.createElement('div'); p.className = 'puff'; p.style.left = r.left + r.width / 2 + 'px'; p.style.top = r.top + r.height * .55 + 'px';
+  p.innerHTML = '<i></i>'.repeat(7); document.body.append(p); setTimeout(() => p.remove(), 900); }
 function pvPub(force) {
   // one Pubbi: while a page shows in the preview he lives in it, and the chat one hides. Beside the chat (preview mode) he stays in the
   // chat, where he is smooth and can be pressed, and goes into the page only to point at something or while the AI works there
-  const inPage = !PVSIDE || BOTM === 'Yours' || Date.now() - PUBWORK < 8000;
+  const inPage = !PVSIDE || BOTYOURS > Date.now() || Date.now() - PUBWORK < 8000;
   const on = botOn() && inPage && !!$('web') && !$('web').classList.contains('away') && (PVFLOAT || webSeen()), now = performance.now();
+  if (on && !$('botrow').classList.contains('inpage')) botPuff($('botsvg')); // off into the page: a puff where he stood
   $('botrow').classList.toggle('inpage', on);
   if (!on) { if (PUBPID) { call('web_pub', {pid: PUBPID, s: null}).catch(() => {}); PUBPID = ''; PUBSVG = PUBCSS = ''; PUBTXT = null; } return; }
   if (!force && now - PUBAT < 33) return; PUBAT = now;
   const cs = getComputedStyle($('botsvg')), v = n => cs.getPropertyValue(n).trim(), bb = $('botbub'); // his colours live on the chat, not the root
   const css = `.bb,.bh{fill:${v('--pbody')}}.bs{fill:${v('--pubbi')}}.be{fill:${v('--peye')}}.bl{fill:none;stroke:${v('--peye')};stroke-width:11;stroke-linecap:round}svg{color:${v('--text')}}text{font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif}.bub{background:${v('--card')};color:${v('--text')};border-color:${v('--line')}}`;
-  const svg = $('botsvg').innerHTML, txt = bb.classList.contains('off') ? '' : $('bottext').innerText.trim().slice(0, 400), s = {};
+  const svg = PUBDRAW, txt = bb.classList.contains('off') || BOTLIST || BOTN.length ? '' : /* news stays in the chat */ $('bottext').innerText.trim().slice(0, 400), s = {};
   if (svg !== PUBSVG || PUBPID !== cur) s.svg = PUBSVG = svg;
   if (txt !== PUBTXT || PUBPID !== cur) { s.text = PUBTXT = txt; s.cloud = bb.classList.contains('cloud'); }
   if (css !== PUBCSS || PUBPID !== cur) s.css = PUBCSS = css;

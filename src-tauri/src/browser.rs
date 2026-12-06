@@ -193,6 +193,7 @@ pub(crate) fn tool() -> Value {
       `console` = errors and warnings (local pages); `eval` js (local pages only). \
       `fill` = a form that asks for the user's or their company's details (name, email, company, organisation number, address, phone, website…): \
       Pubbi shows the user each empty field with what he knows for it and fills it in only after their yes; new answers they type can be remembered. \
+      You need none of these details yourself: Pubbi has them (the user's 'Your details') and matches them to the fields, so call `fill` straight away; never look for them in files or ask the user for them first. \
       `values` = {ref: text} for fields you can answer yourself (the app's name, a description). Use `fill` for such forms, never `type` the user's details. Payments, terms, deleting, creating keys and other final steps are the \
       user's: such a click is refused and highlighted for them; tell them, then `wait`. \
       `take` (`key` = the name, like STRIPE_SECRET_KEY) on the service's key page saves the key shown or copied there into the project's .env and tests it, waiting up to 60 s for the user to reveal or copy it: \
@@ -299,22 +300,34 @@ fn frame(v: &Webview) { let c = lock(&BG).clone(); if !c.is_empty() { let _ = v.
 
 /// Pubbi inside the page, bottom left: the app sends his drawing, its colours and his bubble's text (bot.js pvPub). Closed shadow root,
 /// no pointer events, never HTML from the app in the bubble (text only). ponytail: the page could read what it is handed (Pubbi's mood text).
-const PUBO: &str = r#"if (window.top === window && !window.__clpub) { let box = null, root = null, me = null, bub = null, say = '', text = '', goal = null, at = null, raf = 0, svg = '', css = '';
+const PUBO: &str = r#"if (window.top === window && !window.__clpub) { let box = null, root = null, me = null, bub = null, say = '', text = '', goal = null, at = null, raf = 0, svg = '', css = '', gone = 0;
   const make = () => { box = document.createElement('div'); root = box.attachShadow({mode: 'closed'});
     box.style.cssText = 'all:initial;position:fixed;left:0;top:0;pointer-events:none;z-index:2147483647';
-    root.innerHTML = '<style>.w{position:fixed;left:0;top:0;display:flex;align-items:flex-end;font:600 15px/1.35 "Segoe UI",system-ui,sans-serif;will-change:transform}img{width:174px;height:157px;margin:-25px;flex:none;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6)) drop-shadow(0 3px 8px rgba(0,0,0,.25))}.w.at .bub{position:absolute;left:24px;bottom:100%;width:max-content;margin:0 0 4px;border-radius:18px 18px 18px 5px}.bub{margin:0 0 34px -10px;max-width:min(300px,50vw);padding:10px 15px;border:2px solid transparent;border-radius:18px 18px 18px 5px;box-shadow:0 4px 18px rgba(0,0,0,.3);white-space:pre-wrap}.bub.cloud{font-style:italic;font-weight:400}.bub:empty{display:none}</style><style class="c"></style><div class="w"><img alt=""><div class="bub"></div></div>';
+    root.innerHTML = '<style>.w{position:fixed;left:0;top:0;display:flex;align-items:flex-end;font:600 15px/1.35 "Segoe UI",system-ui,sans-serif;will-change:transform}img{width:96px;height:86px;margin:-14px;flex:none;transform:scaleX(-1);filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6)) drop-shadow(0 3px 8px rgba(0,0,0,.25))}.puff{position:fixed;left:0;top:0;width:0;height:0}.puff i{position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%;background:rgba(228,228,236,.96);box-shadow:0 0 8px rgba(0,0,0,.22);opacity:0;animation:pf .8s ease-out forwards}.puff i:nth-child(1){--dx:-48px;--dy:-8px}.puff i:nth-child(2){--dx:46px;--dy:-14px}.puff i:nth-child(3){--dx:-24px;--dy:-46px}.puff i:nth-child(4){--dx:26px;--dy:-48px}.puff i:nth-child(5){--dx:0px;--dy:-60px}.puff i:nth-child(6){--dx:-38px;--dy:26px}.puff i:nth-child(7){--dx:40px;--dy:24px}@keyframes pf{0%{opacity:.95;transform:translate(0,0) scale(.5)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.7)}}.w.r .bub{left:auto;right:0}.w.at .bub{position:absolute;left:0;bottom:100%;width:max-content;margin:0 0 4px;border-radius:18px 18px 18px 5px}.bub{margin:0 0 20px -6px;max-width:min(300px,50vw);padding:10px 15px;border:2px solid transparent;border-radius:18px 18px 18px 5px;box-shadow:0 4px 18px rgba(0,0,0,.3);white-space:pre-wrap}.bub.cloud{font-style:italic;font-weight:400}.bub:empty{display:none}</style><style class="c"></style><div class="w"><img alt=""><div class="bub"></div></div>';
     me = root.querySelector('.w'); bub = root.querySelector('.bub'); document.documentElement.append(box); };
   // where he stands: bottom left at rest; beside what he points at (left of it, his finger to the right), gliding there
-  const spot = () => { const r = typeof goal === 'function' ? goal() : goal; if (!r) return {x: 6, y: innerHeight - 110};
-    return {x: Math.max(4, Math.min(r.x - 118, innerWidth - 132)), y: Math.max(8 + (bub.offsetHeight || 0), Math.min(r.y + r.height / 2 - 70, innerHeight - 112))}; }; // his words above him then: room for them
+  // small (W x H) and on the right of what he points at, like a rider on the cursor, mirrored so his finger and eyes face it;
+  // no room on its right: under it. His words go above him, so there is room kept for them.
+  const W = 68, H = 60;
+  const spot = () => { const r = typeof goal === 'function' ? goal() : goal; if (!r) return {x: 6, y: innerHeight - H - 8};
+    let x = r.x + r.width + 6, y = r.y + r.height / 2 - H * .35;
+    if (x + W > innerWidth - 4) { x = Math.min(r.x + r.width / 2, innerWidth - W - 4); y = r.y + r.height + 4; }
+    return {x: Math.max(4, x), y: Math.max(8 + (bub.offsetHeight || 0), Math.min(y, innerHeight - H - 4))}; };
   const step = () => { raf = 0; if (!box) return; const g = spot(); at ||= g; const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : .14;
-    at = {x: at.x + (g.x - at.x) * k, y: at.y + (g.y - at.y) * k}; me.style.transform = `translate(${at.x}px,${at.y}px)`;
+    at = {x: at.x + (g.x - at.x) * k, y: at.y + (g.y - at.y) * k}; me.style.transform = `translate(${at.x}px,${at.y}px)`; me.classList.toggle('r', at.x > innerWidth / 2); /* words lean back into the page */
     if (goal || Math.abs(g.x - at.x) + Math.abs(g.y - at.y) > .5) raf = requestAnimationFrame(step); };
   const go = () => { if (!raf) raf = requestAnimationFrame(step); };
   const words = () => { bub.textContent = say || text; };
   Object.defineProperty(window, '__clpub', {configurable: true, enumerable: false, value: s => {   // from the app (bot.js pvPub): his drawing, colours, bubble
-    if (!s) { box?.remove(); box = null; at = null; return; }
+    if (!s) { // back to the chat: he goes up in a puff of smoke
+      if (!box || gone) return;
+      me.style.visibility = 'hidden';
+      const p = document.createElement('div'), c = at || spot(); p.className = 'puff'; p.style.transform = `translate(${c.x + W / 2}px,${c.y + H / 2}px)`; p.innerHTML = '<i></i>'.repeat(7); root.append(p);
+      gone = setTimeout(() => { box?.remove(); box = null; at = null; gone = 0; }, 850);
+      return; }
+    clearTimeout(gone); gone = 0;
     if (!box || !box.isConnected) make();
+    me.style.visibility = ''; root.querySelector('.puff')?.remove();
     if (s.css != null) { root.querySelector('.c').textContent = s.css; css = s.css; }
     if (s.svg != null) svg = s.svg;
     // one whole picture: his clip paths and colours resolve inside it, not against the page (a page's tree can't reach them)
@@ -382,7 +395,7 @@ const pcur = e => { e.scrollIntoView({block: 'center', inline: 'nearest'}); let 
   const press = () => { C.svg.style.transform = at(tx, ty); C.svg.animate?.([{transform: at(tx, ty)}, {transform: at(tx, ty, .8)}, {transform: at(tx, ty)}], {duration: 220}); C.ring.animate?.([{r: '2px', opacity: 1}, {r: '24px', opacity: 0}], {duration: 450}); };
   const step = now => { const k = ms ? Math.min(1, (now - t0) / ms) : 1, q = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2, arc = Math.sin(k * Math.PI) * Math.min(60, d * .15);
     C.svg.style.transform = at(x0 + (tx - x0) * q, y0 + (ty - y0) * q - arc); if (k < 1) requestAnimationFrame(step); else press(); };
-  if (!window.__cllit) window.__clpubGo?.({x: tx, y: ty - 14, width: 1, height: 28}, ''); // he walks along beside the cursor
+  if (!window.__cllit) window.__clpubGo?.({x: tx, y: ty, width: 22, height: 40}, ''); // he rides along just right of the arrow
   requestAnimationFrame(step); C.x = tx; C.y = ty; C.fade = setTimeout(() => { C.svg.style.opacity = '0'; if (!window.__cllit) window.__clpubGo?.(null); }, 6000);
   return ms + 260; };
 const light = (e, say) => { const L = window.__cllit; if (L && L.e === e && L.box.isConnected && L.say === say) return; L?.end(); e.scrollIntoView({block: 'center', inline: 'nearest'});
