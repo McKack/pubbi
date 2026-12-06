@@ -982,10 +982,10 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 #pvbox .mled { position:absolute; right:14px; top:50%; width:6px; height:6px; margin-top:-3px; border-radius:50%; background:#3a3a40; }
 #pvbox .mon.on .mled { background:#4ade80; box-shadow:0 0 6px #4ade80; }
 #pvbox.float .mon { flex:1; min-height:0; display:flex; flex-direction:column; } #pvbox.float .mon > #web, #pvbox.float #webidle { flex:1; height:auto !important; }
-#jump:not(.on) > svg { animation:jbounce 1.4s ease-in-out infinite; } #jump.up > svg { transform:none !important; }
-#jump.up:not(.on) > svg { animation-name:jbounceup; }
-@keyframes jbounce { 0%, 100% { translate:0 -2px; } 50% { translate:0 3px; } } @keyframes jbounceup { 0%, 100% { translate:0 2px; } 50% { translate:0 -3px; } }
-@media (prefers-reduced-motion: reduce) { #jump > svg { animation:none !important; } }
+#jump.up > svg { transform:none !important; }
+#jump.hop:not(.on) { animation:jhop 1.1s both; } /* the whole pill hops, then rests (log.js hops it again every 7.5 s) */
+@keyframes jhop { 0% { translate:0 0; animation-timing-function:cubic-bezier(.2,.6,.4,1); } 28% { translate:0 -12px; animation-timing-function:cubic-bezier(.6,0,.8,.4); } 52% { translate:0 0; animation-timing-function:cubic-bezier(.2,.6,.4,1); } 66% { translate:0 -5px; animation-timing-function:cubic-bezier(.6,0,.8,.4); } 80% { translate:0 0; animation-timing-function:cubic-bezier(.2,.6,.4,1); } 88% { translate:0 -1.5px; animation-timing-function:cubic-bezier(.6,0,.8,.4); } 100% { translate:0 0; } }
+@media (prefers-reduced-motion: reduce) { #jump.hop { animation:none !important; } }
 .simple #log .crow.claude:has(#pvbox) > .av { visibility:hidden; } /* the preview spans the avatar column: its Pubbi avatar peeked out under the address row */
 #worktext .wtm, #jump .wtm { margin-left:10px; opacity:.65; font-variant-numeric:tabular-nums; } /* the time beside the state, set apart by space and tone, no divider */
 .bnfoot { display:flex; justify-content:flex-end; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }

@@ -120,7 +120,7 @@ fn remember_logins(v: &Webview) {
 /// The Browser tab's placeholder of project `pid`: rect None → hide. nav → load url (else only move/resize).
 /// No IPC for these views: capabilities need `remote.urls` for external pages. Navigations → event `weburl` (address bar).
 #[tauri::command(async)]
-pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f64; 4]>, clip: Option<[f64; 2]>, zoom: f64, nav: bool, bg: Option<String>) -> R<()> {
+pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f64; 4]>, clip: Option<[f64; 2]>, hole: Option<[f64; 4]>, zoom: f64, nav: bool, bg: Option<String>) -> R<()> {
     let e = |e: tauri::Error| e.to_string();
     let _one = lock(&ONE);
     let l = label(&pid);
@@ -137,7 +137,8 @@ pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f
         if nav { v.navigate(u).map_err(e)?; }
     }
     v.set_zoom(zoom).map_err(e)?;
-    #[cfg(windows)] cut(&app, &v, w, h, clip);
+    #[cfg(windows)] cut(&app, &v, w, h, clip, hole);
+    #[cfg(not(windows))] let _ = hole;
     if let Some(c) = bg.filter(|c| c.len() < 40 && c.chars().all(|c| c.is_ascii_alphanumeric() || "#(),. ".contains(c))) {
         let new_bg = *lock(&BG) != c; if new_bg { *lock(&BG) = c; } if new_bg || new { frame(&v); }
     }
@@ -148,16 +149,24 @@ pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f
 
 /// Only the part of the view inside the chat shows (`clip` = its top and bottom, from the view's top): the view keeps its full
 /// size, so the page doesn't lay itself out again for a smaller window while the chat scrolls. Each view sits in its own small
-/// window (wry's container), and a window region cuts that; None = all of it.
+/// window (wry's container), and a window region cuts that; None = all of it. `hole` = [x, y, w, h] of a pill floating over the view
+/// (the jump pill): cut out round, so only that spot shows the chat's HTML instead of the whole strip under it.
 #[cfg(windows)]
-fn cut(app: &AppHandle, v: &Webview, w: f64, h: f64, clip: Option<[f64; 2]>) {
-    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+fn cut(app: &AppHandle, v: &Webview, w: f64, h: f64, clip: Option<[f64; 2]>, hole: Option<[f64; 4]>) {
+    use windows_sys::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF};
     let k = app.get_window("main").and_then(|m| m.scale_factor().ok()).unwrap_or(1.0);
     let _ = v.with_webview(move |pw| unsafe {
         let mut hw = Default::default();
         if pw.controller().ParentWindow(&mut hw).is_err() { return }
         let hw = hw.0 as windows_sys::Win32::Foundation::HWND;
-        let rg = match clip { Some([t, b]) if t > 0.5 || b < h - 0.5 => CreateRectRgn(0, (t * k).round() as i32, (w * k).ceil() as i32, (b * k).round() as i32), _ => std::ptr::null_mut() };
+        let mut rg = match clip { Some([t, b]) if t > 0.5 || b < h - 0.5 => CreateRectRgn(0, (t * k).round() as i32, (w * k).ceil() as i32, (b * k).round() as i32), _ => std::ptr::null_mut() };
+        if let Some([x, y, hw2, hh]) = hole {
+            if rg.is_null() { rg = CreateRectRgn(0, 0, (w * k).ceil() as i32, (h * k).ceil() as i32); }
+            let (x0, y0, x1, y1) = ((x * k).round() as i32, (y * k).round() as i32, ((x + hw2) * k).round() as i32, ((y + hh) * k).round() as i32);
+            let d = (hh.min(hw2) * k).round() as i32; // round ends like the pill
+            let hr = CreateRoundRectRgn(x0, y0, x1 + 1, y1 + 1, d, d);
+            CombineRgn(rg, rg, hr, RGN_DIFF); DeleteObject(hr);
+        }
         SetWindowRgn(hw, rg, 1); // the window owns the region from here on
     });
 }

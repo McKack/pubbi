@@ -699,14 +699,16 @@ function syncWeb() {
   if (chat && PVFLOAT) { const s = $('pvsize'); if (s && r) s.textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`; }
   const cover = [...document.querySelectorAll('dialog[open], :popover-open')].some(e => e.id !== 'tip') || chat && !PVFLOAT && (!webSeen() || [$('side'), $('right')].some(x => !x.classList.contains('rail') && !x.classList.contains('dock') && lap(x)));
   el?.classList.toggle('away', !!chat && cover);
-  const lg = chat && !PVFLOAT && $('log').getBoundingClientRect(), top = lg ? Math.max(r.top, lg.top) : r?.top, jp = lg && $('jump'), jr = jp && !jp.hidden && jp.getBoundingClientRect(), bot = lg ? Math.min(r.bottom, lg.bottom, jr && jr.width && lap(jp) ? jr.top - 4 : 1e9) : r?.bottom; // in the chat: only the part inside the log, above the floating Thinking/jump pill (a native view covers any HTML)
-  const rect = r?.width && r.height && !cover && bot - top > 4 ? [r.x, r.y, r.width, r.height].map(v => v * z) : null, clip = rect && [top - r.y, bot - r.y].map(v => v * z); // full size, cut to the part in view (Rust: browser.rs cut)
+  const lg = chat && !PVFLOAT && $('log').getBoundingClientRect(), top = lg ? Math.max(r.top, lg.top) : r?.top, jp = lg && $('jump'), jr = jp && !jp.hidden && jp.getBoundingClientRect(), bot = lg ? Math.min(r.bottom, lg.bottom) : r?.bottom; // in the chat: only the part inside the log (a native view covers any HTML)
+  const rect = r?.width && r.height && !cover && bot - top > 4 ? [r.x, r.y, r.width, r.height].map(v => v * z) : null, clip = rect && [top - r.y, bot - r.y].map(v => v * z), hole = rect && jr && jr.width && lap(jp) && jr.top < bot ? jpHole(jp, jr, r).map(v => v * z) : null; // full size, cut to the part in view (Rust: browser.rs cut)
   const ph = el?.closest('.phone'), wz = ph ? z * (+ph.style.zoom || 1) : 1; // phone: keep its 390px viewport
-  const url = webUrl[cur] || '', nav = !!rect && url !== webNav[cur], bg = el && webBg(el), key = JSON.stringify([cur, rect, clip, wz, url, bg]);
+  const url = webUrl[cur] || '', nav = !!rect && url !== webNav[cur], bg = el && webBg(el), key = JSON.stringify([cur, rect, clip, hole, wz, url, bg]);
   if (key === webAt && !nav) return; webAt = key; if (nav) webNav[cur] = url;
   if (!cur) return;
-  call('web_view', {pid: cur, url, rect, clip, zoom: wz, nav, bg}).catch(e => { if (nav) toast(String(e), 'err'); });
+  call('web_view', {pid: cur, url, rect, clip, hole, zoom: wz, nav, bg}).catch(e => { if (nav) toast(String(e), 'err'); });
 }
+// the floating pill over the preview: a pill-shaped hole in the native view around it (at rest; while it hops, tall enough for the hop), from the view's top left
+const jpHole = (jp, jr, r) => { const ty = parseFloat(getComputedStyle(jp).translate.split(' ')[1]) || 0, up = jp.classList.contains('hop') ? 14 : 3; return [jr.left - r.x - 3, jr.top - ty - r.y - up, jr.width + 6, jr.height + up + 3]; };
 // the colour around the view, for the page's round corners: the first solid background behind #web
 const webBg = el => { for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(.*, 0\)$|transparent/.test(c)) return c; } return getComputedStyle(document.body).backgroundColor; };
 let webScroll = 0; $('log').addEventListener('scroll', () => { if (webSimple() && PVBOX.isConnected) { webScroll = Date.now(); syncWeb(); } }); // the native view follows every scroll step, cut to the part of it inside the chat; under 10% in view it steps aside

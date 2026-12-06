@@ -135,7 +135,13 @@ function toEnd(stick, n = 0) {
   unseen += n; j.hidden = false; jumpTxt(); /* no count: Working pill updates inflate it */
 }
 // #251 jump pill = the live middle status while busy (Working pill's text), else New!
-function jumpTxt() { const j = $('jump'), at = JUMPAT?.isConnected && JUMPAT, w = !at && busy[cur] && !$('workpill').hidden, up = at && at.getBoundingClientRect().bottom < $('log').getBoundingClientRect().top + 20;
+// the pill sits centred over the composer (the dock's paddings aren't even), and hops now and then: a jump with two after-bounces, then rest
+function jumpPlace() { const j = $('jump'), c = $('composer').getBoundingClientRect(), d = $('dock').getBoundingClientRect(); if (c.width) j.style.left = Math.round(c.left + c.width / 2 - d.left) + 'px'; }
+new ResizeObserver(() => { if (!$('jump').hidden) jumpPlace(); }).observe($('composer'));
+setInterval(() => { const j = $('jump'); if (j.hidden || j.classList.contains('on') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  j.classList.remove('hop'); void j.offsetWidth; j.classList.add('hop'); syncWeb(); }, 7500); // syncWeb: the preview's hole grows to the hop's height while it hops
+$('jump').addEventListener('animationend', e => { if (e.animationName === 'jhop') { e.target.classList.remove('hop'); syncWeb(); } });
+function jumpTxt() { jumpPlace(); const j = $('jump'), at = JUMPAT?.isConnected && JUMPAT, w = !at && busy[cur] && !$('workpill').hidden, up = at && at.getBoundingClientRect().bottom < $('log').getBoundingClientRect().top + 20;
   j.classList.toggle('on', w); j.classList.toggle('up', !!up); const jt = w ? $('worktext').innerHTML : at || unseen ? 'New' : ''; if (j.lastChild.innerHTML !== jt) j.lastChild.innerHTML = jt; j.title = up ? 'Jump up to it' : 'Jump to the newest'; }
 $('log').addEventListener('scroll', () => { const j = $('jump'), e = atEnd(); if (JUMPAT) { const lr = $('log').getBoundingClientRect(), r = JUMPAT.isConnected && JUMPAT.getBoundingClientRect(); if (!r || r.bottom > lr.top + 20 && r.top < lr.bottom - 20) { JUMPAT = null; if (!e) jumpTxt(); } else return; } if (e && !j.hidden) { unseen = 0; j.hidden = true; } else if (!e && j.hidden && busy[cur]) { j.hidden = false; jumpTxt(); } }, {passive: true}); // #251 scrolled up mid-turn → status pill floats at the bottom
 // #424 log shrinks (composer grew: thumbs, more lines) → scrollTop stays ∴ last msg slid under the dock fade; was at end → stay at end
