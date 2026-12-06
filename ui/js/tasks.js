@@ -805,6 +805,9 @@ const pvHoles = (jp, jr, r, bot) => { const out = [], over = b => b.width > 4 &&
   const tp = $('tip'); if (tp?.matches(':popover-open')) { const b = tp.getBoundingClientRect(); if (over(b)) out.push([b.left - r.x, b.top - r.y, b.width, b.height, parseFloat(getComputedStyle(tp).borderTopLeftRadius) * 2 || 0]); }
   // Pubbi over the preview is drawn inside the page (bot.js pvPub), so he needs no hole
   return out; };
+// the native view follows the box on every size change (window resize, panels, the chat's edge), once per frame
+{ let f = 0; const follow = () => { if (f || !PVBOX.isConnected) return; f = requestAnimationFrame(() => { f = 0; syncWeb(); }); };
+  new ResizeObserver(follow).observe(PVBOX); addEventListener('resize', follow); }
 $('tip')?.addEventListener('toggle', () => { if (PVBOX.isConnected) syncWeb(); }); // the hole opens and closes with the tooltip
 // the colour around the view, for the page's round corners: the first solid background behind #web
 const webBg = el => { for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(.*, 0\)$|transparent/.test(c)) return c; } return getComputedStyle(document.body).backgroundColor; };
