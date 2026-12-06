@@ -480,7 +480,7 @@ function aiPage() {
   const row = (a, n) => { const u = S.usage[a.id] || {}, sub = [a.id === 'Main' ? 'Claude Code login' : a.base_url ? esc(prov(a) === PROVS.claude ? a.base_url : prov(a).l + (a.model ? ' | ' + a.model : '')) : 'setup-token', !n && a.id === S.default_account && 'default'].filter(Boolean).join(' | ');
     return `<details class="acct" data-id="${esc(a.id)}"><summary>${n ? `<span class="ord" title="Order in this group">#${n}</span>` : ''}
       ${icon(prov(a).i)}<span class="who"><small>${sub}</small><b>${esc(a.nick)}</b></span>
-      <span class="um">${localUse(u) ? `<small class="dim">${icon('clock')} ${localUse(u)}</small>` : meter(u.five_hour, '5h') + meter(u.seven_day, 'week') || '<small class="dim">No usage yet</small>'}</span></summary>
+      <span class="um">${localUse(u) ? `<small class="dim tk" title="Tokens used in the last 24 hours and the last 7 days">${icon('clock')} 24h <b>${kt(u.day_k * 1e3)}</b></small><small class="dim tk">7d <b>${kt(u.week_k * 1e3)}</b></small>` : meter(u.five_hour, '5h') + meter(u.seven_day, 'week') || '<small class="dim">No usage yet</small>'}</span></summary>
       <div><div class="grid2">
         <span>Name</span><input value="${esc(a.nick)}" onchange="this.value.trim() && acct('${esc(a.id)}', {nick:this.value.trim()})">
         <span>Limits</span><span class="row wrap">5-hour <input type="number" min="1" max="100" value="${a.limits.five_hour}" style="width:70px" onchange="acct('${esc(a.id)}', {limits:{...limitsOf('${esc(a.id)}'), five_hour:+this.value}})">%
@@ -1045,9 +1045,27 @@ let DETS = null;
 function detailsPage() {
   if (!DETS) { call('details_list').then(l => { DETS = Object.fromEntries(l.map(([k, , v]) => [k, v])); inPart() ? partsDraw() : openSettings('details'); }).catch(() => DETS = {}); return skel(60, 'b100'); }
   const n = Object.keys(DETS).length;
-  return youHtml() + sec('Your details for forms' + infoI('When the AI wants to fill in a form (a sign-up, an app listing, a business profile), Pubbi shows each field with what is here and fills it in only after your yes. Kept on this PC only. Passwords, cards and codes are never kept or filled.'),
+  return youHtml() + kaSec() + sec('Your details for forms' + infoI('When the AI wants to fill in a form (a sign-up, an app listing, a business profile), Pubbi shows each field with what is here and fills it in only after your yes. Kept on this PC only. Passwords, cards and codes are never kept or filled.'),
     `<p class="hint">${n ? `${n} saved. ` : 'Nothing saved yet: tick Remember when you fill in a form, or type them here. '}Your git name and email are used when nothing else is saved.</p>
     <div class="box">${DKINDS.map(([k, t]) => optRow(t, '', `<span class="row" style="gap:6px"><input class="sel" style="min-width:16rem" value="${esc(DETS[k] || '')}" placeholder="Not saved" onchange="detSave('${k}', this)">${DETS[k] ? `<button class="ib" data-tip="Forget it" onclick="detSave('${k}', null)">${icon('x')}</button>` : ''}</span>`)).join('')}</div>`); }
+// keep-alive (browser/keepalive.rs): sites signed in to in Pubbi's browser, revisited before their sign-in runs out
+let KA = null;
+function kaSec() {
+  if (!KA) { call('keepalive_list').then(l => { KA = l; if (page === 'details' && $('dlg').open) openSettings('details'); }).catch(() => KA = []); return ''; }
+  const info = infoI("Pubbi's browser is shared by every project. A site you sign in to there is opened again in the background when you haven't used it for 12 hours, so you stay signed in.");
+  if (!KA.length) return sec('Stay signed in' + info, `<p class="hint">No sign-ins yet. Sign in to a site in the Browser tab and it shows up here, kept signed in.</p>`);
+  return sec('Stay signed in' + info, `<div class="box">${KA.map(k => optRow(`${icon(k.ok ? 'check' : 'warn')} <b>${esc(k.site)}</b>`,
+      k.ok ? `Signed in | ${k.on ? 'kept signed in' : 'not kept'}${k.seen ? ', last checked ' + kaAgo(k.seen) : ''}` : 'Signed out: sign in again to keep it',
+      `<span class="row" style="gap:6px">${k.ok ? '' : `<button class="btn sm" onclick="kaSign('${esc(k.url)}')">Sign in again</button>`}
+        <span data-tip="Keep me signed in here">${sw(k.on, `kaSet('${esc(k.site)}', {on: this.checked})`)}</span>
+        <button class="ib" data-tip="Forget this site" onclick="kaSet('${esc(k.site)}', {forget: true})">${icon('x')}</button></span>`)).join('')}</div>`,
+    `<button class="btn sm" onclick="kaNow(this)">${icon('loop')}Check now</button>`); }
+const kaAgo = t => { const d = (Date.now() / 1e3 - t) / 86400; return d < 1 ? gago(t * 1e3) : Math.round(d) + (Math.round(d) === 1 ? ' day ago' : ' days ago'); };
+async function kaSet(site, c) { await call('keepalive_set', {site, ...c}); KA = null; toast(c.forget ? `${site} is forgotten. Pubbi no longer keeps you signed in there.` : c.on ? `Pubbi keeps you signed in to ${site}.` : `Pubbi no longer keeps you signed in to ${site}.`, 'ok'); openSettings('details'); }
+async function kaNow(b) { b.disabled = true; b.textContent = 'Checking…';
+  try { const n = await call('keepalive_now'); toast(`Checked: signed in to ${n} site${n === 1 ? '' : 's'}.`, 'ok'); } catch (e) { toast(String(e), 'warn'); }
+  KA = null; if (page === 'details' && $('dlg').open) openSettings('details'); }
+function kaSign(u) { if (!cur) return toast('Open a project first: its Browser tab is where you sign in.', 'warn'); closeDlg(); webOpen(u); }
 async function detSave(k, inp) { const v = inp ? inp.value.trim() : '';
   try { await call('details_set', {key: k, value: v}); if (v) DETS[k] = v; else delete DETS[k]; toast(v ? 'Saved for the next forms.' : 'Forgotten.', 'ok'); } catch (e) { toast('Not saved: ' + e, 'err'); }
   if (!inp) inPart() ? partsDraw() : openSettings('details'); }

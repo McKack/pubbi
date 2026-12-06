@@ -415,7 +415,7 @@ async function ptrTo(el, brief) { // → true when it arrived; brief = a run of 
   if (brief) ptrEnd();
   const run = PTR, r = el?.getBoundingClientRect(); if (!r?.width) return false;
   let p = $('ptr');
-  if (!p) { p = Object.assign(document.createElement('div'), {id: 'ptr', popover: 'manual', innerHTML: '<svg viewBox="0 0 20 24"><path d="M2 1v18l4.6-4.3 3 7 3.1-1.3-3-6.9H16z"/></svg>'}); p.style.transform = `translate(${innerWidth / 2}px, ${innerHeight / 2}px)`; }
+  if (!p) { p = Object.assign(document.createElement('div'), {id: 'ptr', popover: 'manual', innerHTML: '<svg viewBox="-2 -1 50 54"><path d="M0 0V25L6.5 19L11 29L15.5 27L11 17.5H19.5Z"/><use href="#i-logo" x="14" y="21" width="28" height="28"/></svg>'}); p.style.transform = `translate(${innerWidth / 2}px, ${innerHeight / 2}px)`; }
   // in the open dialog, shown again so it is above a menu opened since
   const home = [...document.querySelectorAll('dialog:modal')].pop() || document.body; if (p.parentNode !== home) home.append(p);
   if (p.matches(':popover-open')) p.hidePopover(); p.showPopover(); void p.offsetWidth;

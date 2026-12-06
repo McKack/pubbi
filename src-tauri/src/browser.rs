@@ -8,6 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, LogicalPosition as P, LogicalSize as Z, Manager, Webview};
+mod keepalive;
+pub(crate) use keepalive::{keepalive_list, keepalive_set, keepalive_now, start as keepalive_start};
 
 /// Labels of the views the Browser tab shows now (a hidden view doesn't render: the AI's is parked outside the window).
 static SHOWN: Mutex<Option<String>> = Mutex::new(None);
@@ -85,7 +87,7 @@ fn ensure(app: &AppHandle, pid: &str, url: &tauri::Url, at: Option<[f64; 4]>) ->
     let sid = *b"pubbi-browser-01"; // the same for every project: one shared browser
     let b = tauri::webview::WebviewBuilder::new(&l, tauri::WebviewUrl::External(url.clone()))
         .data_directory(profile(pid)).data_store_identifier(sid).focused(false).initialization_script(LOGS).initialization_script(FRAME).initialization_script_for_all_frames(format!("const MARK = {}; {STRIPE_TEST}", mark()))
-        .on_page_load(|v, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { frame(&v) })
+        .on_page_load(|v, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { frame(&v); keepalive::loaded(&v) })
         .on_navigation(move |u| { let ok = web_ok(u); if ok { emit(&a, "weburl", json!({"pid": id, "url": u.as_str()})); } ok })
         // one page per project: a link for a new tab opens here; a sized popup (sign-in) stays a window, it talks back to its opener
         .on_new_window(move |u, f| {
@@ -309,7 +311,7 @@ const pcur = e => { e.scrollIntoView({block: 'center', inline: 'nearest'}); let 
   if (!C || !C.box.isConnected) { const box = document.createElement('div'), root = box.attachShadow({mode: 'closed'});
     box.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
     const arrow = PUB.el('path', {d: 'M0 0V25L6.5 19L11 29L15.5 27L11 17.5H19.5Z', 'stroke-width': 2, 'stroke-linejoin': 'round'}), ring = PUB.el('circle', {r: 0, fill: 'none', stroke: '#f66994', 'stroke-width': 3}),
-      me = PUB.el('g', {transform: 'translate(24 30) scale(.08) translate(-250 -258)'}, PUB.el('path', {d: MARK[0]}), PUB.el('path', {d: MARK[1]}), PUB.el('path', {d: MARK[2]})),
+      me = PUB.el('g', {transform: 'translate(28 35) scale(.055) translate(-250 -258)'}, PUB.el('path', {d: MARK[0]}), PUB.el('path', {d: MARK[1]}), PUB.el('path', {d: MARK[2]})),
       svg = PUB.el('svg', {width: 64, height: 64, viewBox: '-3 -3 64 64'}, ring, arrow, me);
     svg.style.cssText = 'position:fixed;left:0;top:0;overflow:visible;transform-origin:3px 3px;transition:opacity .3s;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))';
     root.append(svg); document.documentElement.append(box);

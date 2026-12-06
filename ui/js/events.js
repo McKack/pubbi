@@ -22,6 +22,7 @@ T.event.listen('clauracle', ({payload: {event, data: d}}) => { EVPID = d?.pid ||
     if (!e) { addEntry(d.pid, {kind: 'note', text: d.text, loadNote: !d.done}); return; }
     e.text = d.text; if (d.done) delete e.loadNote; saveLog(d.pid); if (d.pid === cur) drawLog(); },
   weburl: () => { if (d.url === 'about:blank' || webUrl[d.pid] === '') return; /* '' = taken away meanwhile */ if (webAuto[d.pid] && localPort(webAuto[d.pid]) === localPort(d.url)) webAuto[d.pid] = d.url; webUrl[d.pid] = webNav[d.pid] = d.url; const u = $('wurl'); if (d.pid === cur && u && document.activeElement !== u) u.value = d.url; }, // in-app browser navigated
+  keepalive: () => { KA = null; if (d.site) toast(`You were signed out of ${d.site} in Pubbi's browser. Sign in again to stay signed in.`, 'warn', ['Sign in again', () => openSettings('details')], true); else if ($('dlg').open && page === 'details') openSettings('details'); }, // browser/keepalive.rs
   webwork: () => { if (d.pid === cur) webLock(); },
   webai: () => { if (!P(d.pid)) return; webUrl[d.pid] = webNav[d.pid] = d.url; if (d.pid !== cur) WEBSHOW[d.pid] = 1; else webShow(); }, // the AI opened a page: show it
   webdone: () => { if (!P(d.pid)) return; delete YSTEP[d.pid]; BOTYOURS = 0; addEntry(d.pid, {kind: 'note', text: d.text}); },
