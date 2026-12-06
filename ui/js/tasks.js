@@ -681,7 +681,7 @@ function syncWeb() {
   if (chat && PVFLOAT) { const s = $('pvsize'); if (s && r) s.textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`; }
   const cover = [...document.querySelectorAll('dialog[open], :popover-open')].some(e => e.id !== 'tip') || chat && !PVFLOAT && (!webSeen() || [$('side'), $('right')].some(x => !x.classList.contains('rail') && !x.classList.contains('dock') && lap(x)));
   el?.classList.toggle('away', !!chat && cover);
-  const lg = chat && !PVFLOAT && $('log').getBoundingClientRect(), top = lg ? Math.max(r.top, lg.top) : r?.top, bot = lg ? Math.min(r.bottom, lg.bottom) : r?.bottom; // in the chat: only the part inside the log
+  const lg = chat && !PVFLOAT && $('log').getBoundingClientRect(), top = lg ? Math.max(r.top, lg.top) : r?.top, jp = lg && $('jump'), jr = jp && !jp.hidden && jp.getBoundingClientRect(), bot = lg ? Math.min(r.bottom, lg.bottom, jr && jr.width && lap(jp) ? jr.top - 4 : 1e9) : r?.bottom; // in the chat: only the part inside the log, above the floating Thinking/jump pill (a native view covers any HTML)
   const rect = r?.width && r.height && !cover && bot - top > 4 ? [r.x, r.y, r.width, r.height].map(v => v * z) : null, clip = rect && [top - r.y, bot - r.y].map(v => v * z); // full size, cut to the part in view (Rust: browser.rs cut)
   const ph = el?.closest('.phone'), wz = ph ? z * (+ph.style.zoom || 1) : 1; // phone: keep its 390px viewport
   const url = webUrl[cur] || '', nav = !!rect && url !== webNav[cur], bg = el && webBg(el), key = JSON.stringify([cur, rect, clip, wz, url, bg]);
