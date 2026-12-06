@@ -519,6 +519,16 @@ fn reactions_are_one_emoji() {
 }
 
 #[test]
+fn release_guides_the_user() {
+    let p = store::Project { path: ".".into(), ..Default::default() };
+    let say = |e: &str| release_say(&p, Err(e.into()));
+    assert!(say("App Store Connect has no app with the Bundle ID x yet: make it there first").contains("appstoreconnect.apple.com/apps"));
+    assert!(say("PLAY_SERVICE_ACCOUNT_JSON isn't in the project's .env yet").contains("play.google.com/console"));
+    assert!(say("nothing to send: no .ipa built").contains("build the app"));
+    assert!(release_say(&p, Ok("build 1.0 (3)".into())).starts_with("Sent: build 1.0 (3)"));
+}
+
+#[test]
 fn every_part_exists_in_the_page() {
     let js = include_str!("../../../ui/js/parts.js");
     let map = &js[js.find("const PARTS").unwrap()..js.find("// page function").unwrap()];
