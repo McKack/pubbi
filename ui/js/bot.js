@@ -189,18 +189,19 @@ function botTick() {
   if ($('botrow').classList.contains('spk') !== spk) { const end = atEnd(); $('botrow').classList.toggle('spk', spk); if (end) toEnd(true); }
   // the preview is the newest thing: he hovers over its bottom left (with his bubble) instead of taking a row of his own under it; the native view gets holes for him (syncWeb)
   const opv = sim && !PVFLOAT && !!$('log').firstElementChild.lastElementChild?.matches('.crow.claude:has(#pvbox)'), br = $('botrow');
-  if (opv) { const m = PVBOX.querySelector('.mon')?.getBoundingClientRect(), g = br.getBoundingClientRect(), x = m ? Math.round(m.left - g.left + 18) + 'px' : '0px', y = m ? Math.round(g.top - m.bottom + 14) + 'px' : '40px';
-    if (br.style.getPropertyValue('--pvx') !== x || br.style.getPropertyValue('--pvy') !== y) { br.style.setProperty('--pvx', x); br.style.setProperty('--pvy', y); requestAnimationFrame(syncWeb); } }
-  if (br.classList.contains('onpv') !== opv) { const end = atEnd(); br.classList.toggle('onpv', opv); if (end) toEnd(true); requestAnimationFrame(syncWeb); }
+  if (opv) { const m = PVBOX.querySelector('.mon')?.getBoundingClientRect(), g = br.getBoundingClientRect(), sw = $('botsvg').getBoundingClientRect().width || 124; // half out of the screen to the left, the bubble clear of him
+    const x = m ? Math.round(Math.max(-g.left + 4, m.left - g.left - sw * .45)) + 'px' : '0px', y = m ? Math.round(g.top - m.bottom + 14) + 'px' : '40px', bx = m ? Math.round(parseFloat(x) + sw * .92) + 'px' : '96px';
+    if (br.style.getPropertyValue('--pvx') !== x || br.style.getPropertyValue('--pvy') !== y || br.style.getPropertyValue('--pvbx') !== bx) { br.style.setProperty('--pvx', x); br.style.setProperty('--pvy', y); br.style.setProperty('--pvbx', bx); requestAnimationFrame(syncWeb); } }
+  if (br.classList.contains('onpv') !== opv) { const end = atEnd(); br.classList.toggle('onpv', opv); BOTHTML = null; /* the bubble's shape follows (plain over the preview) */ if (end) toEnd(true); requestAnimationFrame(syncWeb); }
   botReplies(sim);
   if (h === BOTHTML) return;
   const th = h && sim && busy[cur] && /^(Working|Thinking|Nervous)$/.test(BOTM); $('bottext').setAttribute('aria-live', th ? 'off' : 'polite');
-  BOTHTML = h; $('bottext').innerHTML = h; $('botbub').classList.toggle('off', !h); $('botbub').classList.toggle('cloud', !!th);
+  BOTHTML = h; $('bottext').innerHTML = h; $('botbub').classList.toggle('off', !h); $('botbub').classList.toggle('cloud', !!th && !$('botrow').classList.contains('onpv')); // over the preview a plain bubble: its hole can match it exactly
   if ($('botrow').classList.contains('onpv')) requestAnimationFrame(syncWeb); // his bubble changed size over the preview: its hole follows
   // the clicked-open notifications list floats above Pubbi, detached from the chat flow, so opening it never pushes the chat
   const float = BOTLIST, bb = $('botbub'); bb.classList.toggle('float', float);
   // position just past Pubbi (an SVG, so no offsetLeft/Width: measure with rects) and low, tail by his head, but out of the chat flow
-  if (float) { const sr = $('botsvg').getBoundingClientRect(), rr = $('botrow').getBoundingClientRect(); bb.style.left = Math.round(sr.right - rr.left + 10) + 'px'; bb.style.bottom = '24px'; }
+  if (float) { const sr = $('botsvg').getBoundingClientRect(), rr = $('botrow').getBoundingClientRect(); bb.style.left = Math.round(sr.right - rr.left + 10) + 'px'; bb.style.bottom = $('botrow').classList.contains('onpv') ? 'calc(var(--pvy, 40px) + 16px)' : '24px'; }
   else { bb.style.left = bb.style.bottom = ''; }
   botOutline();
 }

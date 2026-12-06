@@ -573,7 +573,8 @@ setInterval(async () => { const pid = cur, v = pid && PREV[pid]; if (!v?.on || !
 // your side: Comment and Send sit on the right, like your messages (Pubbi left, you right)
 function prevDraw() { const b = PVBOX.querySelector('#pvnotes'); if (!b) return; const v = prevOf(cur), n = v.list.filter(x => x.text.trim()).length, end = atEnd();
   b.innerHTML = v.list.map(x => `<div class="row pvn" data-n="${x.n}"><b>${x.n}</b><input class="grow" placeholder="What about “${esc(x.label)}”?" value="${esc(x.text)}"><button class="ib" title="Remove" data-x>${icon('x')}</button></div>`).join('')
-    + `<div class="row"><span class="grow"></span><button class="btn sm${v.on ? ' on' : ''}" data-p>${icon('chat')}${v.on ? 'Press what you mean' : 'Comment'}</button>${v.list.length ? `<button class="btn primary sm" data-s ${n ? '' : 'disabled'}>Send ${n > 1 ? n + ' comments' : 'the comment'}</button>` : ''}</div>`;
+    + (v.list.length || v.on ? `<div class="row"><span class="grow">${v.on ? '<small class="dim">Press what you mean on the page.</small>' : ''}</span>${v.list.length ? `<button class="btn primary sm" data-s ${n ? '' : 'disabled'}>Send ${n > 1 ? n + ' comments' : 'the comment'}</button>` : ''}</div>` : ''); // Comment sits in the top row: nothing under the monitor until there is a comment
+  PVBOX.querySelector('.pvcom')?.classList.toggle('on', !!v.on);
   if (end) toEnd(true); }
 PVBOX.addEventListener('input', e => { const r = e.target.closest('.pvn'); if (!r) return; const v = prevOf(cur); v.list.find(x => x.n === +r.dataset.n).text = e.target.value;
   const n = v.list.filter(x => x.text.trim()).length, s = PVBOX.querySelector('[data-s]'); s.disabled = !n; s.textContent = `Send ${n > 1 ? n + ' comments' : 'the comment'}`; });
@@ -598,8 +599,10 @@ async function drawWeb() {
   // only this project's own server: from its build log, else one that runs out of its folder (found below); else an empty page
   let url = webUrl[cur] || '';
   if (webUrl[cur] === undefined) { const at = await call('web_at', {pid: cur}).catch(() => null); if (at && !localPort(at)) url = webUrl[cur] = webNav[cur] = at; } /* undefined = never known (''= it stopped) */ // the AI's browser still shows a page (the chat reloaded or never knew): that, not 'nothing running'
+  if (!url && webUrl[cur] === undefined && !WEBAI[cur]) webAiAt(cur, webAiLog(cur)); // not learned yet: the AI's last page from the chat (its browser steps print '<url>')
   if (!url && webUrl[cur] === undefined && WEBAI[cur]) url = webUrl[cur] = WEBAI[cur]; // Pubbi restarted, so its browser closed: the site the AI was on opens again (sign-ins are kept), not 'Previous session stopped'
   if (!url) { url = (builds[cur]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || ''; if (url) webUrl[cur] = webAuto[cur] = url; }
+  if (chat && url) { const l = logs[cur] || [], i = l.findLastIndex(x => x.part === 'preview'); if (i >= 0 && i < l.length - 1) { l.push(l.splice(i, 1)[0]); saveLog(cur); } pvPin(); } // running: it is the newest thing in the chat
   if (url && cur && PVRAN[cur] !== url) { PVRAN[cur] = url; localStorage.pvran = JSON.stringify(PVRAN); } // so a restart later says "Previous session stopped"
   const opts = BROWSERS.flatMap(b => (b.profiles.length ? b.profiles : [{dir: '', name: 'default'}]).map(p =>
     `<option value='${esc(JSON.stringify([b.exe, p.dir]))}'>${esc(b.name)} | ${esc(p.name)}${p.user ? ' (' + esc(p.user) + ')' : ''}</option>`)).join('');
@@ -621,7 +624,7 @@ async function drawWeb() {
   host.innerHTML = `<div class="row pvhead" style="margin-bottom:8px" onpointerdown="prevMove(event)"><button class="ib" id="wgo" title="Reload" onclick="webGo()">${icon('refresh')}</button>
     <span class="wbar grow${url ? '' : ' idle'}"><input id="wurl" class="sel${url ? ' mono' : ''}" value="${esc(url)}" placeholder="${url ? '' : esc(idle.text)}" onkeydown="if(event.key==='Enter')webGo()"
       oninput="const g = this.value !== webUrl[cur]; $('wgo').innerHTML = icon(g ? 'go' : 'refresh'); $('wgo').title = g ? 'Go' : 'Reload'; this.parentElement.classList.toggle('typed', !!this.value)">${url || chat ? '' : idle.btn}</span>
-    <span class="seg"><button class="${webPhone ? '' : 'on'}" title="Desktop" onclick="webPhone=false; drawWeb()">${icon('monitor')}</button><button class="${webPhone ? 'on' : ''}" title="Phone" onclick="webPhone=true; drawWeb()">${icon('phone')}</button></span>${chat ? `<button class="ib${PVFLOAT ? ' on' : ''}" title="${PVFLOAT ? 'Put the preview back in the chat' : 'Float the preview over the app: move it and try any size'}" onclick="prevFloat()">${icon(PVFLOAT ? 'wrest' : 'expand')}</button><button class="ib" title="Open this page in my own browser (where I am already signed in)" onclick="webElse(this)">${icon('go')}</button><button class="ib" title="Close the preview" onclick="prevClose()">${icon('x')}</button>` : ''}</div>
+    <span class="seg"><button class="${webPhone ? '' : 'on'}" title="Desktop" onclick="webPhone=false; drawWeb()">${icon('monitor')}</button><button class="${webPhone ? 'on' : ''}" title="Phone" onclick="webPhone=true; drawWeb()">${icon('phone')}</button></span>${chat ? `<button class="ib${PVFLOAT ? ' on' : ''}" title="${PVFLOAT ? 'Put the preview back in the chat' : 'Float the preview over the app: move it and try any size'}" onclick="prevFloat()">${icon(PVFLOAT ? 'wrest' : 'expand')}</button><button class="ib pvcom${prevOf(cur).on ? ' on' : ''}" data-p title="Comment: press what you mean on the page">${icon('chat')}</button><button class="ib" title="Open this page in my own browser (where I am already signed in)" onclick="webElse(this)">${icon('go')}</button><button class="ib" title="Close the preview" onclick="prevClose()">${icon('x')}</button>` : ''}</div>
     ${phone}${webPhone ? `<div class="phone"><div class="screen"><div class="sbar"><b id="ptime">${new Date().toTimeString().slice(0, 5)}</b><i class="cam"></i><span class="bat"></span></div>
       <div id="web"></div></div></div>` : chat ? `<div class="mon${url ? ' on' : ''}">${url ? '<div id="web"></div>' : `<div id="webidle"><p>${esc(idle.text)}</p>${idle.btn}</div>`}<span class="mchin"><b>Pubbi</b><i class="mled" title="${url ? 'Running' : 'Not running'}"></i></span></div>` : url ? `<div id="web"></div>` : `<div id="webnone">${webNone()}</div>`}`
     + (chat && PVFLOAT ? `<small class="dim pvsize" id="pvsize"></small><div class="pvgrip" title="Drag to resize" onpointerdown="prevSize(event)"></div>` : '')
@@ -648,6 +651,9 @@ const prevH = () => { const l = $('log'), w = PVBOX.querySelector('#web, .phone'
 let PVRAN = {}; try { PVRAN = JSON.parse(localStorage.pvran || '{}'); } catch {}
 // the last site the AI worked on per project (not its own local app): kept across restarts so the preview can open it again
 let WEBAI = {}; try { WEBAI = JSON.parse(localStorage.webai || '{}'); } catch {}
+// the site of the AI's newest browser step in the chat (its steps print 'Title <url>'), within the last 400 entries
+const webAiLog = pid => { const l = logs[pid] || []; for (let i = l.length - 1, n = 0; i >= 0 && n < 400; i--, n++) { const e = l[i], u = e.kind === 'out' && /^[^\n]{0,160} <(https?:\/\/[^>\s]+)>/.exec(e.text || '')?.[1];
+  if (u && !localPort(u) && !/^chrome-error/.test(u)) return u; } return ''; };
 const webAiAt = (pid, u) => { if (!u || u === 'about:blank' || localPort(u) || WEBAI[pid] === u) return; WEBAI[pid] = u; try { localStorage.webai = JSON.stringify(WEBAI); } catch {} };
 const PVBOOT = Date.now();
 // a preview from an earlier app run or session counts as "ran" (seen before the preview is replaced, see webShow)
@@ -716,12 +722,13 @@ function syncWeb() {
   call('web_view', {pid: cur, url, rect, clip, holes, zoom: wz, nav, bg}).catch(e => { if (nav) toast(String(e), 'err'); });
 }
 // the floating pill over the preview: a pill-shaped hole in the native view around it (at rest; while it hops, tall enough for the hop), from the view's top left
-const jpHole = (jp, jr, r) => { const ty = parseFloat(getComputedStyle(jp).translate.split(' ')[1]) || 0, up = jp.classList.contains('hop') ? 14 : 3; return [jr.left - r.x - 3, jr.top - ty - r.y - up, jr.width + 6, jr.height + up + 3, jr.height + up + 3]; };
+// exactly its outline, no margin: Windows can't smooth a region's edge, so any gap showed as a dark blob around it (it doesn't hop over the preview)
+const jpHole = (jp, jr, r) => [jr.left - r.x, jr.top - r.y, jr.width, jr.height, jr.height];
 // what floats over the preview gets a hole of its own shape ([x, y, w, h, corner] from the view's top left): the pill, and Pubbi with his bubble at its bottom left
 const pvHoles = (jp, jr, r, bot) => { const out = [], over = b => b.width > 4 && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < bot;
   if (jr && jr.width && over(jr)) out.push(jpHole(jp, jr, r));
-  if ($('botrow').classList.contains('onpv') && !$('botrow').hidden) { const s = $('botsvg').getBoundingClientRect(), m = 8; if (over(s)) out.push([s.left - r.x - m, s.top - r.y - m, s.width + 2 * m, s.height + 2 * m, Math.min(s.width, s.height) + 2 * m]);
-    const bb = $('botbub'), b = bb.getBoundingClientRect(); if (!bb.classList.contains('off') && over(b)) out.push([b.left - r.x - 4, b.top - r.y - 4, b.width + 8, b.height + 8, 44]); }
+  if ($('botrow').classList.contains('onpv') && !$('botrow').hidden) { const s = ($('botsvg').querySelector('.bb') || $('botsvg')).getBoundingClientRect(); if (over(s)) out.push([s.left - r.x, s.top - r.y, s.width, s.height, Math.min(s.width, s.height)]); // his round body only
+    const bb = $('botbub'), b = bb.getBoundingClientRect(); if (!bb.classList.contains('off') && over(b)) out.push([b.left - r.x, b.top - r.y, b.width, b.height, 2 * Math.min(22, b.height / 2)]); } // the bubble's own box and corners
   return out; };
 // the colour around the view, for the page's round corners: the first solid background behind #web
 const webBg = el => { for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(.*, 0\)$|transparent/.test(c)) return c; } return getComputedStyle(document.body).backgroundColor; };

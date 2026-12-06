@@ -79,6 +79,7 @@ function drawLog() {
   if (!same) folReset();
   lg.replaceChildren(box, $('skel'), $('botrow'), $('qr'), FPAD);
   if (f?.isConnected) { f.focus({preventScroll: true}); if (sel?.[0] != null) f.setSelectionRange(...sel); } // moved card = blurred → typing goes on
+  pvPin(box);
   if (stick) toEnd(true); else if (!logBack(anc)) lg.scrollTop = top; // redraw while scrolled up: the message being read stays where it was (no jump)
 }
 // the first message in view and how far it sits from the top: a redraw puts that same message back there (heights above it may have changed)
@@ -138,7 +139,8 @@ function toEnd(stick, n = 0) {
 // the pill sits centred over the composer (the dock's paddings aren't even), and hops now and then: a jump with two after-bounces, then rest
 function jumpPlace() { const j = $('jump'), c = $('composer').getBoundingClientRect(), d = $('dock').getBoundingClientRect(); if (c.width) j.style.left = Math.round(c.left + c.width / 2 - d.left) + 'px'; }
 new ResizeObserver(() => { if (!$('jump').hidden) jumpPlace(); }).observe($('composer'));
-setInterval(() => { const j = $('jump'); if (j.hidden || j.classList.contains('on') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+setInterval(() => { const j = $('jump'), w = $('web')?.getBoundingClientRect(), jr = j.getBoundingClientRect(); if (j.hidden || j.classList.contains('on') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (w && w.width && jr.bottom > w.top && jr.top < w.bottom && jr.right > w.left && jr.left < w.right) return; // over the preview it stays put: a hop would leave its hole
   j.classList.remove('hop'); void j.offsetWidth; j.classList.add('hop'); syncWeb(); }, 7500); // syncWeb: the preview's hole grows to the hop's height while it hops
 $('jump').addEventListener('animationend', e => { if (e.animationName === 'jhop') { e.target.classList.remove('hop'); syncWeb(); } });
 function jumpTxt() { jumpPlace(); const j = $('jump'), at = JUMPAT?.isConnected && JUMPAT, w = !at && busy[cur] && !$('workpill').hidden, up = at && at.getBoundingClientRect().bottom < $('log').getBoundingClientRect().top + 20;
@@ -586,7 +588,7 @@ function addEntry(pid, e) {
   const wrap = isProcess(e) && (/^mcp__clauracle__(?!browser|show|react|delegate|ui\b)/.test(e.text) || /^(Edit|MultiEdit|Write)\b/.test(toolName(e)));
   if (busy[pid] && (wrap ? !hand[pid] : e.kind === 'tool' && !isProcess(e) && hand[pid] === 'soft')) { hand[pid] = wrap ? 'soft' : false; if (pid === cur) drawChrome(); }
   e.ts ||= new Date().toISOString(); // all kinds: #214 report timeline/worked time
-  (logs[pid] ||= []).push(e); saveLog(pid);
+  { const l = logs[pid] ||= []; if (e.part !== 'preview' && pvPinned(pid)) l.splice(l.length - 1, 0, e); else l.push(e); } saveLog(pid); // a running preview stays the newest: new entries go in above it
   if (e.kind === 'note' && !e.act) { const l = logs[pid], i = l.findLastIndex(x => x.act === 'rep'), r = i >= 0 && REPS[l[i].rid]; // #363 notes right after Done (commit, stage…) = same work run → into its report
     if (r && l.slice(i + 1).every(x => x.kind === 'note')) { (r.notes ||= []).push({ts: e.ts, text: e.text}); r.t1 = e.ts; call('report_save', {pid, rep: r}).catch(() => {}); } }
   if (e.kind === 'tool' && /^(Edit|MultiEdit|Write|NotebookEdit)\b/.test(toolName(e)) && (e.detail?.file_path || e.detail?.notebook_path)) {
@@ -598,6 +600,9 @@ function addEntry(pid, e) {
   box.querySelector('#empty')?.remove(); const lv = $('live'); (lv?.closest('.crow') || lv)?.remove();
   box._swap = !!lv && e.kind === 'claude'; put(box, e); box._swap = false; // final text replacing the streamed one: hatched already
   if (live[pid]) box.appendChild(liveEl(pid));
-  toEnd(stick, 1);
+  pvPin(box); toEnd(stick, 1);
 }
+// the running preview is the newest thing in the chat until it stops (then it stays where it is and the chat goes on below it)
+const pvPinned = pid => { const l = logs[pid] || []; return l.at(-1)?.part === 'preview' && !!webUrl[pid]; };
+function pvPin(box = $('log').querySelector('.col')) { const row = PVBOX.isConnected && PVBOX.closest('.crow'); if (row && row.parentElement === box && pvPinned(cur) && box.lastElementChild !== row) box.appendChild(row); }
 
