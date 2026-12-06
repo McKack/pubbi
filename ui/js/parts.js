@@ -284,7 +284,7 @@ const inPart = () => !$('onb') && !$('dlg').open && !!$('log').querySelector('.p
 function partRow(e) {
   if (e.part === 'next') { const d = document.createElement('div'); d.className = 'msg claude part nextp'; d.innerHTML = nextHtml(e); d._e = e; d.dataset.pid = cur; d.onclick = ev => nextPress(d, ev); return chatRow('claude', d, e.ts); }
   if (e.part === 'preview') { const d = document.createElement('div'); d.className = 'msg claude part pv';
-    if (webSimple()) { if (PVFLOAT) d.innerHTML = `<div class="ptext">The preview floats over the app.</div><button class="btn sm" onclick="prevFloat(false)">${icon('wrest')}Put it back here</button>`; else d.append(PVBOX); if (PVBOX.dataset.pid !== cur) { PVBOX.dataset.pid = cur; PVBOX.replaceChildren(); requestAnimationFrame(drawWeb); } } // one box, moved along
+    if (webSimple()) { if (PVSIDE) d.innerHTML = `<div class="ptext">The preview is open beside the chat.</div><button class="btn sm" onclick="prevSideSet(false)">${icon('wrest')}Put it back here</button>`; else if (PVFLOAT) d.innerHTML = `<div class="ptext">The preview floats over the app.</div><button class="btn sm" onclick="prevFloat(false)">${icon('wrest')}Put it back here</button>`; else d.append(PVBOX); if (PVBOX.dataset.pid !== cur) { PVBOX.dataset.pid = cur; PVBOX.replaceChildren(); requestAnimationFrame(drawWeb); } } // one box, moved along
     else d.innerHTML = `<div class="ptext">${esc(e.text)}</div><button class="btn sm" onclick="webShow()">${icon('globe')}Open</button>`;
     return chatRow('claude', d, e.ts); }
   const d = document.createElement('div'); d.className = 'msg claude part';

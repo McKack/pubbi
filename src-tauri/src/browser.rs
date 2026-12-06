@@ -393,11 +393,13 @@ const light = (e, say) => { const L = window.__cllit; if (L && L.e === e && L.bo
   f.animate?.([{borderColor: '#f66994'}, {borderColor: '#ffd0de'}], {duration: 700, direction: 'alternate', iterations: Infinity});
   const until = Date.now() + 1800000, S = {e, box, say, words, dk: dkAt(e), hit: false, url: location.href};
   const hit = x => { if (x.isTrusted && x.composedPath().includes(e) && /^(BUTTON|A)$|button/i.test(e.tagName + (e.getAttribute('role') || ''))) { S.hit = true; f.remove(); window.__clpubGo?.(where, 'Got it!'); setTimeout(S.end, 1100); } };
+  // a field is done once the user filled it in and left it (or pressed Enter)
+  const filled = x => { if (x.isTrusted && x.target === e && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && e.value) { S.hit = true; f.remove(); window.__clpubGo?.(where, 'Got it!'); setTimeout(S.end, 1100); } };
   let on = true;
-  S.end = () => { on = false; box.remove(); removeEventListener('click', hit, true); if (window.__cllit === S) window.__clpubGo?.(null); };
+  S.end = () => { on = false; box.remove(); removeEventListener('click', hit, true); removeEventListener('change', filled, true); if (window.__cllit === S) window.__clpubGo?.(null); };
   const put = () => { if (!on) return; if (!S.hit && !e.isConnected || Date.now() > until) return S.end(); const r = where();
     css(f, {display: r.width > 0 ? 'block' : 'none', left: r.x - 8 + 'px', top: r.y - 8 + 'px', width: r.width + 16 + 'px', height: r.height + 16 + 'px'}); requestAnimationFrame(put); };
-  addEventListener('click', hit, true); Object.defineProperty(window, '__cllit', {value: S, configurable: true, enumerable: false}); window.__clpubGo?.(where, words); put(); };
+  addEventListener('click', hit, true); addEventListener('change', filled, true); Object.defineProperty(window, '__cllit', {value: S, configurable: true, enumerable: false}); window.__clpubGo?.(where, words); put(); };
 // what a control is called, without anything that could be a key or a code
 const plain = s => T(s).split(' ').map(w => w.length > 15 || w.length > 5 && /\d/.test(w) && /[a-z]/i.test(w) || /\d{4,}/.test(w) ? '…' : w).join(' ').slice(0, 60);
 const shown = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.disabled && getComputedStyle(e).visibility !== 'hidden'; };
@@ -796,7 +798,7 @@ async fn allowed_site(app: &AppHandle, st: &Arc<State>, pid: &str, u: &tauri::Ur
 }
 
 /// What the user still has to do, watched after the AI's call ended, so nobody has to say "done".
-enum Goal { Key(String), Text(String, bool), Press }
+enum Goal { Key(String), Text(String, bool), Press, Away(String) }
 static WATCH: Mutex<Option<HashMap<String, u64>>> = Mutex::new(None);
 fn watch_gen(pid: &str) -> u64 { let mut w = lock(&WATCH); let n = w.get_or_insert_default().entry(pid.into()).or_default(); *n += 1; *n }
 fn watch(app: &AppHandle, st: &Arc<State>, pid: &str, goal: Goal) {
@@ -815,6 +817,7 @@ fn watch(app: &AppHandle, st: &Arc<State>, pid: &str, goal: Goal) {
                     Ok(Ok((k, val))) => { if lock(&WATCH).as_ref().and_then(|w| w.get(&pid).copied()) != Some(me) { return } Some(match keep(&app, &st, &pid, &v, k, val).await { Ok(t) => t, Err(e) => format!("{name}: {}", redact(&e)) }) }
                     _ => None,
                 },
+                Goal::Away(from) => (here.as_str() != from).then(|| "The page went on after the user's step.".to_string()), // a sign-in in a frame: its page can't be asked, the address can
                 Goal::Text(..) | Goal::Press if !known => None, // signing in somewhere else: not looked at
                 Goal::Text(t, login) => {
                     let still = guide(&app, &pid, &v, &here, None, &mut told).await == "login";
@@ -912,7 +915,8 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
                 id
             });
             emit(app, "webyours", json!({"pid": pid, "lit": true, "label": step, "judge": ask}));
-            return text(if ask.is_some() { "Pubbi points at it and asks the user whether it's the right place; a thumbs down comes back to you as a message." } else { "Pubbi points at it (the user confirmed this place before)." }.into())
+            watch(app, st, pid, if framed { Goal::Away(here.to_string()) } else { Goal::Press }); // the user does it: the AI hears so, nobody says "done"
+            return text(if ask.is_some() { "Pubbi points at it and asks the user whether it's the right place; a thumbs down comes back to you as a message. When they did the step, Pubbi tells you." } else { "Pubbi points at it (the user confirmed this place before). When they did the step, Pubbi tells you." }.into())
         }
         "open" | "read" => {
             let s = snapshot(&v, &here).await?;

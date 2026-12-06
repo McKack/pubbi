@@ -88,7 +88,7 @@ function logAnc() { const lg = $('log'), t = lg.getBoundingClientRect().top, k =
 function logBack(a) { if (!a) return false; const lg = $('log'), b = lg.querySelector('.col'), el = a.mid && b?.querySelector(`:scope > [data-mid="${a.mid}"]`) || b?.children[a.i]; if (!el) return false;
   lg.scrollTop += el.getBoundingClientRect().top - lg.getBoundingClientRect().top - a.y; return true; }
 // bring something into the middle of the chat (taller than the chat: its top), and stop following the end meanwhile
-function seeEl(el, hl = true) { if (!el?.isConnected) return; const l = $('log'), lr = l.getBoundingClientRect(), r = el.getBoundingClientRect(), vis = lr.height - 24;
+function seeEl(el, hl = true) { const l = $('log'); if (!el?.isConnected || !l.contains(el)) return; /* the preview beside the chat isn't in it */ const lr = l.getBoundingClientRect(), r = el.getBoundingClientRect(), vis = lr.height - 24;
   if (folOn()) { cancelAnimationFrame(FOL.raf); FOL.raf = 0; FOL.on = false; }
   l.scrollTo({top: Math.max(0, l.scrollTop + r.top - lr.top - (r.height < vis ? (vis - r.height) / 2 : 12)), behavior: folCalm() ? 'auto' : 'smooth'});
   if (hl) { el.classList.remove('jumphl'); void el.offsetWidth; el.classList.add('jumphl'); } }

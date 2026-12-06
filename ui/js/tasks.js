@@ -554,15 +554,45 @@ const pvLive = pid => { const l = logs[pid] || []; for (let i = l.length - 1; i 
 const webShow = () => { if (!webSimple()) return webUp() ? drawWeb() : barR('web'); pvRan(cur); const e = pvLive(cur);
   if (e?.old) { delete e.old; saveLog(cur); drawLog(); } else if (e && webUp()) drawWeb(); else { prevDrop(); addEntry(cur, {kind: 'part', part: 'preview', text: 'Preview'}); drawLog(); } requestAnimationFrame(() => { syncWeb(); PVBOX.isConnected ? seeEl(PVBOX, false) : toEnd(true); }); }; // sized first, then into the middle
 const prevDrop = () => { logs[cur] = (logs[cur] || []).filter(e => e.part !== 'preview'); delete PVBOX.dataset.pid; PVBOX.remove(); saveLog(cur); };
-function prevClose() { const v = prevOf(cur); if (v.on) prevPick(); if (PVFLOAT) prevFloat(false, true); prevDrop(); drawLog(); syncWeb(); }
+function prevClose() { const v = prevOf(cur); if (v.on) prevPick(); if (PVSIDE) prevSide(false, true); else if (PVFLOAT) prevFloat(false, true); prevDrop(); drawLog(); syncWeb(); }
 /* the preview floats over the app (moved and sized freely, to try the page at any size) instead of sitting in the chat; its chat row says so */
 let PVFLOAT = false;
 function prevFloat(on = !PVFLOAT, quiet) { PVFLOAT = on; PVBOX.classList.toggle('float', on); PVBOX.style.cssText = '';
   if (on) document.body.append(PVBOX); if (quiet) return; drawLog(); requestAnimationFrame(() => { drawWeb(); if (!on) toEnd(true); }); }
-function prevMove(e) { if (!PVFLOAT || e.target.closest('button, input, select, a, .seg')) return; const r = PVBOX.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+function prevMove(e) { if (!PVFLOAT || PVSIDE || e.target.closest('button, input, select, a, .seg')) return; const r = PVBOX.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
   dragOn(e, ev => { Object.assign(PVBOX.style, {left: Math.max(0, Math.min(innerWidth - 160, ev.clientX - dx)) + 'px', top: Math.max(0, Math.min(innerHeight - 80, ev.clientY - dy)) + 'px', right: 'auto'}); syncWeb(); }); }
 function prevSize(e) { const r = PVBOX.getBoundingClientRect();
   dragOn(e, ev => { Object.assign(PVBOX.style, {left: r.left + 'px', top: r.top + 'px', right: 'auto', width: Math.max(360, Math.min(innerWidth - r.left, ev.clientX - r.left + 10)) + 'px', height: Math.max(300, Math.min(innerHeight - r.top, ev.clientY - r.top + 10)) + 'px'}); syncWeb(); }); }
+/* preview mode: while a page is live, the preview takes the chat area's left and the same chat (log + composer) narrows into a column
+   on its right, like the File viewer. PVFLOAT stays true meanwhile: everything that treats the preview as outside the chat holds. */
+let PVSIDE = false, PVPANELS = null;
+const pvSideOk = () => { try { return localStorage.pvside !== '0'; } catch { return true; } }; // the user put it back in the chat: stays so
+function prevSide(on, quiet) {
+  if (on === PVSIDE) return;
+  PVSIDE = PVFLOAT = on;
+  document.body.classList.toggle('pvside', on);
+  // the side panels fold away meanwhile (the page and the chat need the room) and come back as they were
+  if (on) { PVPANELS = [UI.lc, UI.rc]; UI.lc = UI.rc = true; } else if (PVPANELS) { [UI.lc, UI.rc] = PVPANELS; PVPANELS = null; }
+  layout(); drawRight();
+  PVBOX.classList.toggle('float', on); PVBOX.classList.toggle('side', on); PVBOX.style.cssText = '';
+  if (on) $('main').insertBefore(PVBOX, $('log'));
+  if (quiet) return;
+  drawLog(); // off: the chat row takes the box back
+  requestAnimationFrame(() => { drawWeb(); toEnd(true); });
+}
+// the preview's top row: where it sits. Beside the chat: back into it. In the chat: beside it (when there is room) or floating. Floating: back.
+const pvPlaceBtns = () => PVSIDE ? `<button class="ib" title="Put the preview back in the chat" onclick="prevSideSet(false)">${icon('wrest')}</button>`
+  : PVFLOAT ? `<button class="ib on" title="Put the preview back in the chat" onclick="prevFloat()">${icon('wrest')}</button>`
+  : `<button class="ib" title="Beside the chat: the page on the left, the chat on the right" onclick="prevSideSet(true)">${icon('panel')}</button><button class="ib" title="Float the preview over the app: move it and try any size" onclick="prevFloat()">${icon('expand')}</button>`;
+// the user's choice from the preview's top row
+function prevSideSet(on) { try { localStorage.pvside = on ? '1' : '0'; } catch {} if (!on) return prevSide(false); if (PVFLOAT) prevFloat(false, true); prevSide(true); }
+// on while the open project's preview shows a page, the chat view is on, and there is room for both (called by syncWeb)
+function pvSideSync() {
+  const live = webSimple() && !!pvLive(cur) && !!webUrl[cur] && PVBOX.dataset.pid === cur;
+  const room = $('main').clientWidth >= 900;
+  const want = live && room && pvSideOk() && (PVSIDE || !PVFLOAT); // a preview the user set floating stays floating
+  if (want !== PVSIDE) prevSide(want);
+}
 const webSeen = () => { const l = $('log').getBoundingClientRect(), r = PVBOX.querySelector('#web, #webnone')?.getBoundingClientRect(); return !!r && Math.min(r.bottom, l.bottom) - Math.max(r.top, l.top) >= Math.max(24, r.height * .1); }; // 10% in view is enough: the page shows in the visible part
 async function prevPick() { const v = prevOf(cur), pid = cur; v.on = !v.on; prevDraw(); try { await call('web_pick', {pid, a: {do: 'pick', on: v.on, n: v.seq}}); } catch (e) { v.on = false; toast(String(e), 'err'); } prevDraw(); }
 setInterval(async () => { const pid = cur, v = pid && PREV[pid]; if (!v?.on || !webUp() || prevOf.busy) return; prevOf.busy = true;
@@ -619,12 +649,13 @@ async function drawWeb() {
   host.innerHTML = `<div class="row pvhead" style="margin-bottom:8px" onpointerdown="prevMove(event)"><button class="ib" id="wgo" title="Reload" onclick="webGo()">${icon('refresh')}</button>
     <span class="wbar grow${url ? '' : ' idle'}"><input id="wurl" class="sel${url ? ' mono' : ''}" value="${esc(url)}" placeholder="${url ? '' : esc(idle.text)}" onkeydown="if(event.key==='Enter')webGo()"
       oninput="const g = this.value !== webUrl[cur]; $('wgo').innerHTML = icon(g ? 'go' : 'refresh'); $('wgo').title = g ? 'Go' : 'Reload'; this.parentElement.classList.toggle('typed', !!this.value)">${url || chat ? '' : idle.btn}</span>
-    <span class="seg"><button class="${webPhone ? '' : 'on'}" title="Desktop" onclick="webPhone=false; drawWeb()">${icon('monitor')}</button><button class="${webPhone ? 'on' : ''}" title="Phone" onclick="webPhone=true; drawWeb()">${icon('phone')}</button></span>${chat ? `<button class="ib${PVFLOAT ? ' on' : ''}" title="${PVFLOAT ? 'Put the preview back in the chat' : 'Float the preview over the app: move it and try any size'}" onclick="prevFloat()">${icon(PVFLOAT ? 'wrest' : 'expand')}</button><button class="ib pvcom${prevOf(cur).on ? ' on' : ''}" data-p title="Comment: press what you mean on the page">${icon('chat')}</button><button class="ib" title="Open this page in my own browser (where I am already signed in)" onclick="webElse(this)">${icon('go')}</button><button class="ib" title="Close the preview" onclick="prevClose()">${icon('x')}</button>` : ''}</div>
+    <span class="seg"><button class="${webPhone ? '' : 'on'}" title="Desktop" onclick="webPhone=false; drawWeb()">${icon('monitor')}</button><button class="${webPhone ? 'on' : ''}" title="Phone" onclick="webPhone=true; drawWeb()">${icon('phone')}</button></span>${chat ? pvPlaceBtns() + `<button class="ib pvcom${prevOf(cur).on ? ' on' : ''}" data-p title="Comment: press what you mean on the page">${icon('chat')}</button><button class="ib" title="Open this page in my own browser (where I am already signed in)" onclick="webElse(this)">${icon('go')}</button><button class="ib" title="Close the preview" onclick="prevClose()">${icon('x')}</button>` : ''}</div>
     ${phone}${webPhone ? `<div class="phone"><div class="screen"><div class="sbar"><b id="ptime">${new Date().toTimeString().slice(0, 5)}</b><i class="cam"></i><span class="bat"></span></div>
       <div id="web"></div></div></div>` : chat ? `<div class="mon${url ? ' on' : ''}">${url ? '<div id="web"></div>' : `<div id="webidle"><p>${esc(idle.text)}</p>${idle.btn}</div>`}<span class="mchin"><b>Pubbi</b><i class="mled" title="${url ? 'Running' : 'Not running'}"></i></span></div>` : url ? `<div id="web"></div>` : `<div id="webnone">${webNone()}</div>`}`
-    + (chat && PVFLOAT ? `<small class="dim pvsize" id="pvsize"></small><div class="pvgrip" title="Drag to resize" onpointerdown="prevSize(event)"></div>` : '')
+    + (chat && PVFLOAT && !PVSIDE ? `<small class="dim pvsize" id="pvsize"></small><div class="pvgrip" title="Drag to resize" onpointerdown="prevSize(event)"></div>` : '')
     + (chat ? url ? '<div id="pvnotes"></div>' : '' : `<div class="row" style="margin-top:8px"><small class="dim">Open in</small><select id="bsel" class="grow">${opts || '<option value="">no Chromium browser found</option>'}</select>
       <button class="btn" onclick="openIn()">Open</button></div>`);
+  if (PVSIDE) { const m = host.querySelector('.mon'), h = host.querySelector('.pvhead'); if (m && h) m.prepend(h); } // beside the chat: the address bar sits inside the monitor, no card around it
   if (chat) prevDraw();
   const ph = host.querySelector('.phone'); // fit the 414px-wide phone into the panel (zoom keeps its 390px viewport)
   if (ph) ph.style.zoom = Math.min(1, (host.clientWidth - 4) / 414, (chat ? PVFLOAT ? host.clientHeight - 90 : prevH() : innerHeight - 330) / 662);
@@ -728,6 +759,7 @@ function pvFit(full) { const lr = $('log').getBoundingClientRect(); let a = lr.l
 // the AI starts working in the preview: it comes into view once per reply (no lock: the chat scrolls freely after that)
 let WEBTURN = 0; const webLock = () => { if (WEBTURN === TURN0[cur]) return; WEBTURN = TURN0[cur]; if (webSimple() && !PVFLOAT && (!webUp() || !pvLive(cur))) return webShow(); /* a preview higher up (an earlier reply or session) comes down to this reply, not scrolled to up there */ if (webSimple() && !PVFLOAT && PVBOX.isConnected) seeEl(PVBOX, false); };
 function syncWeb() {
+  pvSideSync();
 
   const el = $('web'), z = LOOK.scale / 100, r = el?.getBoundingClientRect();
   const chat = el && PVBOX.contains(el), lap = e => { const b = e.getBoundingClientRect(); return b.width > 4 && b.right > r.left + 2 && b.left < r.right - 2; };

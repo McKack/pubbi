@@ -92,15 +92,17 @@ function botDraw(t) {
 }
 // Over the preview he is drawn inside the page itself (like the browser cursor, browser.rs PUBO): a native view covers any HTML,
 // and cut-outs can't be smoothed. The page gets his drawing, the colours and his bubble as plain text (never HTML), about 12 times a second.
-let PUBAT = 0, PUBSVG = '', PUBTXT = null, PUBCSS = '', PUBPID = '';
+let PUBAT = 0, PUBSVG = '', PUBTXT = null, PUBCSS = '', PUBPID = '', PUBWORK = 0; // PUBWORK: the AI's last step in the browser (events.js webwork)
 function pvPub(force) {
-  // one Pubbi: while a page shows in the preview (in the chat or floating) he lives in it, and the chat one hides
-  const on = botOn() && !!$('web') && !$('web').classList.contains('away') && (PVFLOAT || webSeen()), now = performance.now();
+  // one Pubbi: while a page shows in the preview he lives in it, and the chat one hides. Beside the chat (preview mode) he stays in the
+  // chat, where he is smooth and can be pressed, and goes into the page only to point at something or while the AI works there
+  const inPage = !PVSIDE || BOTM === 'Yours' || Date.now() - PUBWORK < 8000;
+  const on = botOn() && inPage && !!$('web') && !$('web').classList.contains('away') && (PVFLOAT || webSeen()), now = performance.now();
   $('botrow').classList.toggle('inpage', on);
   if (!on) { if (PUBPID) { call('web_pub', {pid: PUBPID, s: null}).catch(() => {}); PUBPID = ''; PUBSVG = PUBCSS = ''; PUBTXT = null; } return; }
-  if (!force && now - PUBAT < 80) return; PUBAT = now;
+  if (!force && now - PUBAT < 33) return; PUBAT = now;
   const cs = getComputedStyle($('botsvg')), v = n => cs.getPropertyValue(n).trim(), bb = $('botbub'); // his colours live on the chat, not the root
-  const css = `.bb,.bh{fill:${v('--pbody')}}.bs{fill:${v('--pubbi')}}.be{fill:${v('--peye')}}.bl{fill:none;stroke:${v('--peye')};stroke-width:11;stroke-linecap:round}svg{color:${v('--text')}}.bub{background:${v('--card')};color:${v('--text')};border-color:${v('--line')}}`;
+  const css = `.bb,.bh{fill:${v('--pbody')}}.bs{fill:${v('--pubbi')}}.be{fill:${v('--peye')}}.bl{fill:none;stroke:${v('--peye')};stroke-width:11;stroke-linecap:round}svg{color:${v('--text')}}text{font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif}.bub{background:${v('--card')};color:${v('--text')};border-color:${v('--line')}}`;
   const svg = $('botsvg').innerHTML, txt = bb.classList.contains('off') ? '' : $('bottext').innerText.trim().slice(0, 400), s = {};
   if (svg !== PUBSVG || PUBPID !== cur) s.svg = PUBSVG = svg;
   if (txt !== PUBTXT || PUBPID !== cur) { s.text = PUBTXT = txt; s.cloud = bb.classList.contains('cloud'); }
