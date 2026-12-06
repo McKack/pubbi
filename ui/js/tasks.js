@@ -597,6 +597,7 @@ async function drawWeb() {
   BROWSERS ||= await call('browsers');
   // only this project's own server: from its build log, else one that runs out of its folder (found below); else an empty page
   let url = webUrl[cur] || '';
+  if (!url) { const at = await call('web_at', {pid: cur}).catch(() => null); if (at) url = webUrl[cur] = webNav[cur] = at; } // the AI's browser still shows a page (the chat reloaded or never knew): that, not 'nothing running'
   if (!url) { url = (builds[cur]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || ''; if (url) webUrl[cur] = webAuto[cur] = url; }
   if (url && cur && PVRAN[cur] !== url) { PVRAN[cur] = url; localStorage.pvran = JSON.stringify(PVRAN); } // so a restart later says "Previous session stopped"
   const opts = BROWSERS.flatMap(b => (b.profiles.length ? b.profiles : [{dir: '', name: 'default'}]).map(p =>

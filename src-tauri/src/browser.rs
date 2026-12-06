@@ -171,6 +171,12 @@ fn cut(app: &AppHandle, v: &Webview, w: f64, h: f64, clip: Option<[f64; 2]>, hol
     });
 }
 
+/// The page the project's browser shows now (the AI's view lives on while the page reloads): the preview shows it instead of "nothing running".
+#[tauri::command]
+pub(crate) fn web_at(app: AppHandle, pid: String) -> Option<String> {
+    app.get_webview(&label(&pid))?.url().ok().map(|u| u.to_string()).filter(|u| u != "about:blank")
+}
+
 /// A removed project's browser goes with it.
 pub(crate) fn forget(app: &AppHandle, pid: &str) {
     if let Some(v) = app.get_webview(&label(pid)) { let _ = v.close(); }

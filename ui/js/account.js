@@ -50,7 +50,16 @@ function toastOut(t, now) { const i = TQ.indexOf(t); if (i >= 0) TQ.splice(i, 1)
 // where a click on a toast or bell entry leads when it names no place itself: the project it is about (kept over a restart)
 let EVPID = '';
 const toProj = pid => { if (!P(pid)) return Promise.resolve(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); return (pid === cur ? Promise.resolve() : openProject(pid)).then(() => { if (P(pid).questions?.length) showQuestions(pid); }); };
-function toast(text, kind = 'info', act, log = true, go, pid = EVPID || (typeof cur === 'undefined' ? '' : cur)) { // pid = the project it is about. act = [label, fn] → button, stays 20s; log false = popup only (ⓘ help); go = fn that opens the toast's source on click
+// every warning and error offers "Fix it": the project's AI gets it as a message (queued while it replies) and the chat opens on it
+function fixIt(text, pid) { pid = pid || cur; if (!pid || !P(pid)) return toast('Open a project first: its AI fixes it there.', 'info', 0, false);
+  const m = {text: `Fix this problem Pubbi reported: "${text}". Find the cause and fix it yourself; tell me in one short line what it was.`, atts: []};
+  if (pid !== cur) toProj(pid);
+  if (busy[pid] || RESTARTING) { (queue[pid] ||= []).push(m); if (pid === cur) drawQueue(); keepDraft(pid, true); toast('Queued: the AI fixes it after its current reply.', 'ok', 0, false); }
+  else sendNow(pid, m); }
+const fixAct = (kind, text, pid) => /^(warn|err)$/.test(kind) ? ['Fix it', () => fixIt(text, pid)] : null;
+NOTES.forEach(n => { if (typeof n.act?.[1] !== 'function') n.act = fixAct(n.kind, n.text, n.pid); }); // buttons don't survive a reload: warnings get Fix it back
+function toast(text, kind = 'info', act, log = true, go, pid = EVPID || (typeof cur === 'undefined' ? '' : cur)) {
+  if (!act && act !== 0) act = fixAct(kind, text, pid); // pid = the project it is about. act = [label, fn] → button, stays 20s; log false = popup only (ⓘ help); go = fn that opens the toast's source on click
   // #429 same text = one entry: older copy (list + open popup) replaced, never stacked
   if (log) { const o = NOTES.findIndex(n => n.text === text); if (o >= 0) { if (!NOTES[o].seen) NUNREAD--; NOTES.splice(o, 1); }
     NOTES.unshift({text, kind, ts: Date.now(), act, go, pid}); NOTES.length = Math.min(NOTES.length, 50); NUNREAD++; notesSave(); try { drawGbar(); } catch {} } /* toast before S loaded */
