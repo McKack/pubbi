@@ -640,8 +640,23 @@ static HELD: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> = std
 /// The user's message waits in Pubbi (the chat's queue, being filed, or already handed over and not yet read).
 pub(crate) fn user_waiting(pid: &str, live: &Live) -> bool {
     if live.inbox.has_msg() { return true }
-    let d = crate::store::drafts().remove(pid).unwrap_or_default();
-    ["queue", "filing"].iter().any(|k| d[*k].as_array().is_some_and(|a| !a.is_empty()))
+    draft_waits(&crate::store::drafts().remove(pid).unwrap_or_default())
+}
+/// A saved chat draft holds a message of the user's that hasn't reached the AI (queued, or being filed / handed over).
+fn draft_waits(d: &Value) -> bool { ["queue", "filing"].iter().any(|k| d[*k].as_array().is_some_and(|a| !a.is_empty())) }
+#[cfg(test)]
+mod held_tests {
+    use super::*;
+    #[test]
+    fn a_waiting_ask_holds_the_next_task() {
+        assert!(draft_waits(&json!({"text": "", "queue": [{"text": "fix the menu"}], "filing": []})));
+        assert!(draft_waits(&json!({"queue": [], "filing": [{"text": "being filed"}]})));
+        assert!(!draft_waits(&json!({"text": "typing, not sent", "queue": [], "filing": []})));
+        assert!(!draft_waits(&Value::Null));
+        let ib = Inbox { q: Mutex::new(Default::default()), n: Default::default() };
+        ib.push(Input::Reconnect); assert!(!ib.has_msg(), "a reconnect is not a message");
+        ib.push(Input::Msg("the user's ask".into())); assert!(ib.has_msg());
+    }
 }
 
 /// Auto modes: check the limits, switch to a relay account or stop, else start the next session.
