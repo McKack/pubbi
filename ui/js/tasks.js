@@ -735,7 +735,7 @@ function syncWeb() {
   if (sz && !PVFLOAT) { const [w0, ml] = pvFit(), w = sz.closest('.phone') ? 0 : w0, h = Math.round((w - 24) / 1.6) + 'px';
     if (w && (sz.style.height !== h || PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml)) { const end = atEnd(); PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; sz.style.height = h; if (end) toEnd(true); return; } }
   if (chat && PVFLOAT) { const s = $('pvsize'); if (s && r) s.textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`; }
-  const cover = [...document.querySelectorAll('dialog[open], :popover-open')].some(e => e.id !== 'tip') || chat && !PVFLOAT && (!webSeen() || [$('side'), $('right')].some(x => !x.classList.contains('rail') && !x.classList.contains('dock') && lap(x)));
+  const cover = [...document.querySelectorAll('dialog[open], :popover-open')].some(e => e.id !== 'tip' && e.id !== 'toasts') /* toasts get holes instead (pvHoles): one used to hide the whole preview */ || chat && !PVFLOAT && (!webSeen() || [$('side'), $('right')].some(x => !x.classList.contains('rail') && !x.classList.contains('dock') && lap(x)));
   el?.classList.toggle('away', !!chat && cover);
   const lg = chat && !PVFLOAT && $('log').getBoundingClientRect(), top = lg ? Math.max(r.top, lg.top) : r?.top, jp = lg && $('jump'), jr = jp && !jp.hidden && jp.getBoundingClientRect(), bot = lg ? Math.min(r.bottom, lg.bottom) : r?.bottom; // in the chat: only the part inside the log (a native view covers any HTML)
   const rect = r?.width && r.height && !cover && bot - top > 4 ? [r.x, r.y, r.width, r.height].map(v => v * z) : null, clip = rect && [top - r.y, bot - r.y].map(v => v * z), holes = rect ? pvHoles(jp, jr, r, bot).map(h => h.map(v => v * z)) : []; // full size, cut to the part in view (Rust: browser.rs cut)
@@ -751,8 +751,9 @@ const jpHole = (jp, jr, r) => [jr.left - r.x, jr.top - r.y, jr.width, jr.height,
 // what floats over the preview gets a hole of its own shape ([x, y, w, h, corner] from the view's top left): the pill, and Pubbi with his bubble at its bottom left
 const pvHoles = (jp, jr, r, bot) => { const out = [], over = b => b.width > 4 && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < bot;
   if (jr && jr.width && over(jr)) out.push(jpHole(jp, jr, r));
-  if ($('botrow').classList.contains('onpv') && !$('botrow').hidden) { const s = ($('botsvg').querySelector('.bb') || $('botsvg')).getBoundingClientRect(); if (over(s)) out.push([s.left - r.x, s.top - r.y, s.width, s.height, Math.min(s.width, s.height)]); // his round body only
-    const bb = $('botbub'), b = bb.getBoundingClientRect(); if (!bb.classList.contains('off') && over(b)) out.push([b.left - r.x, b.top - r.y, b.width, b.height, 2 * Math.min(22, b.height / 2)]); } // the bubble's own box and corners
+  // toasts over it: each its own rounded hole, so a note never hides the page
+  for (const t of document.querySelectorAll('#toasts:popover-open .toast')) { const b = t.getBoundingClientRect(); if (over(b)) out.push([b.left - r.x, b.top - r.y, b.width, b.height, parseFloat(getComputedStyle(t).borderTopLeftRadius) * 2 || 0]); }
+  // Pubbi over the preview is drawn inside the page (bot.js pvPub), so he needs no hole
   return out; };
 // the colour around the view, for the page's round corners: the first solid background behind #web
 const webBg = el => { for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(.*, 0\)$|transparent/.test(c)) return c; } return getComputedStyle(document.body).backgroundColor; };

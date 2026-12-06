@@ -86,7 +86,7 @@ fn ensure(app: &AppHandle, pid: &str, url: &tauri::Url, at: Option<[f64; 4]>) ->
     // the store id is macOS's version of a profile folder (14+)
     let sid = *b"pubbi-browser-01"; // the same for every project: one shared browser
     let b = tauri::webview::WebviewBuilder::new(&l, tauri::WebviewUrl::External(url.clone()))
-        .data_directory(profile(pid)).data_store_identifier(sid).focused(false).initialization_script(LOGS).initialization_script(FRAME).initialization_script_for_all_frames(format!("const MARK = {}; {STRIPE_TEST}", mark()))
+        .data_directory(profile(pid)).data_store_identifier(sid).focused(false).initialization_script(LOGS).initialization_script(FRAME).initialization_script(PUBO).initialization_script_for_all_frames(format!("const MARK = {}; {STRIPE_TEST}", mark()))
         .on_page_load(|v, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { frame(&v); keepalive::loaded(&v) })
         .on_navigation(move |u| { let ok = web_ok(u); if ok { emit(&a, "weburl", json!({"pid": id, "url": u.as_str()})); } ok })
         // one page per project: a link for a new tab opens here; a sized popup (sign-in) stays a window, it talks back to its opener
@@ -295,6 +295,40 @@ const FRAME: &str = r#"if (window.top === window && !window.__clframe) { let box
 static BG: Mutex<String> = Mutex::new(String::new()); // the app's colour around the view, for the frame's corners
 fn frame(v: &Webview) { let c = lock(&BG).clone(); if !c.is_empty() { let _ = v.eval(format!("window.__clframe && window.__clframe({})", json!(c))); } }
 
+/// Pubbi inside the page, bottom left: the app sends his drawing, its colours and his bubble's text (bot.js pvPub). Closed shadow root,
+/// no pointer events, never HTML from the app in the bubble (text only). ponytail: the page could read what it is handed (Pubbi's mood text).
+const PUBO: &str = r#"if (window.top === window && !window.__clpub) { let box = null, root = null, me = null, bub = null, say = '', text = '', goal = null, at = null, raf = 0, svg = '', css = '';
+  const make = () => { box = document.createElement('div'); root = box.attachShadow({mode: 'closed'});
+    box.style.cssText = 'all:initial;position:fixed;left:0;top:0;pointer-events:none;z-index:2147483647';
+    root.innerHTML = '<style>.w{position:fixed;left:0;top:0;display:flex;align-items:flex-end;font:600 15px/1.35 "Segoe UI",system-ui,sans-serif;will-change:transform}img{width:174px;height:157px;margin:-25px;flex:none;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6)) drop-shadow(0 3px 8px rgba(0,0,0,.25))}.w.at .bub{position:absolute;left:24px;bottom:100%;width:max-content;margin:0 0 4px;border-radius:18px 18px 18px 5px}.bub{margin:0 0 34px -10px;max-width:min(300px,50vw);padding:10px 15px;border:2px solid transparent;border-radius:18px 18px 18px 5px;box-shadow:0 4px 18px rgba(0,0,0,.3);white-space:pre-wrap}.bub.cloud{font-style:italic;font-weight:400}.bub:empty{display:none}</style><style class="c"></style><div class="w"><img alt=""><div class="bub"></div></div>';
+    me = root.querySelector('.w'); bub = root.querySelector('.bub'); document.documentElement.append(box); };
+  // where he stands: bottom left at rest; beside what he points at (left of it, his finger to the right), gliding there
+  const spot = () => { const r = typeof goal === 'function' ? goal() : goal; if (!r) return {x: 6, y: innerHeight - 110};
+    return {x: Math.max(4, Math.min(r.x - 118, innerWidth - 132)), y: Math.max(8 + (bub.offsetHeight || 0), Math.min(r.y + r.height / 2 - 70, innerHeight - 112))}; }; // his words above him then: room for them
+  const step = () => { raf = 0; if (!box) return; const g = spot(); at ||= g; const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : .14;
+    at = {x: at.x + (g.x - at.x) * k, y: at.y + (g.y - at.y) * k}; me.style.transform = `translate(${at.x}px,${at.y}px)`;
+    if (goal || Math.abs(g.x - at.x) + Math.abs(g.y - at.y) > .5) raf = requestAnimationFrame(step); };
+  const go = () => { if (!raf) raf = requestAnimationFrame(step); };
+  const words = () => { bub.textContent = say || text; };
+  Object.defineProperty(window, '__clpub', {configurable: true, enumerable: false, value: s => {   // from the app (bot.js pvPub): his drawing, colours, bubble
+    if (!s) { box?.remove(); box = null; at = null; return; }
+    if (!box || !box.isConnected) make();
+    if (s.css != null) { root.querySelector('.c').textContent = s.css; css = s.css; }
+    if (s.svg != null) svg = s.svg;
+    // one whole picture: his clip paths and colours resolve inside it, not against the page (a page's tree can't reach them)
+    if (s.css != null || s.svg != null) root.querySelector('img').src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-90 -104 420 380"><style>' + css + '</style>' + svg + '</svg>');
+    if (s.text != null) { text = s.text; bub.classList.toggle('cloud', !!s.cloud && !say); words(); }
+    go(); }});
+  // from the page script: point at a place (a rect, or a function giving it while it moves), with his own words; null = back to rest
+  Object.defineProperty(window, '__clpubGo', {configurable: true, enumerable: false, value: (r, w) => { goal = r || null; say = r ? w || '' : ''; if (box) { bub.classList.remove('cloud'); me.classList.toggle('at', !!goal); words(); } go(); }});
+  addEventListener('resize', go); addEventListener('scroll', go, true); }"#;
+
+/// Hands Pubbi (or None = away) to the page of the project's browser: see PUBO.
+#[tauri::command]
+pub(crate) fn web_pub(app: AppHandle, pid: String, s: Value) {
+    if let Some(v) = app.get_webview(&label(&pid)) { let _ = v.eval(format!("window.__clpub && window.__clpub({s})")); }
+}
+
 const LOGS: &str = r#"if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && !window.__clog) { const L = window.__clog = [];
   const add = (k, x) => { L.push(k + ': ' + x.slice(0, 400)); if (L.length > 60) L.shift(); };
   for (const k of ['error', 'warn']) { const o = console[k]; console[k] = (...a) => { add(k, a.map(v => { try { return v instanceof Error ? v.stack : typeof v === 'object' ? JSON.stringify(v) : String(v); } catch { return '?'; } }).join(' ')); o.apply(console, a); }; }
@@ -333,13 +367,12 @@ const pcur = e => { e.scrollIntoView({block: 'center', inline: 'nearest'}); let 
   if (!C || !C.box.isConnected) { const box = document.createElement('div'), root = box.attachShadow({mode: 'closed'});
     box.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
     const arrow = PUB.el('path', {d: 'M0 0V25L6.5 19L11 29L15.5 27L11 17.5H19.5Z', 'stroke-width': 2, 'stroke-linejoin': 'round'}), ring = PUB.el('circle', {r: 0, fill: 'none', stroke: '#f66994', 'stroke-width': 3}),
-      me = PUB.el('g', {transform: 'translate(28 35) scale(.055) translate(-250 -258)'}, PUB.el('path', {d: MARK[0]}), PUB.el('path', {d: MARK[1]}), PUB.el('path', {d: MARK[2]})),
-      svg = PUB.el('svg', {width: 64, height: 64, viewBox: '-3 -3 64 64'}, ring, arrow, me);
+      svg = PUB.el('svg', {width: 64, height: 64, viewBox: '-3 -3 64 64'}, ring, arrow); // the arrow only: Pubbi himself is the page's one (PUBO), he goes beside it
     svg.style.cssText = 'position:fixed;left:0;top:0;overflow:visible;transform-origin:3px 3px;transition:opacity .3s;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))';
     root.append(svg); document.documentElement.append(box);
-    C = {box, svg, arrow, ring, me, x: innerWidth * .72, y: innerHeight - 40}; Object.defineProperty(window, '__clcur', {value: C, configurable: true, enumerable: false}); }
-  const dk = dkAt(e), PB = dk ? '#faf2e5' : '#1c1920', PE = dk ? '#1c1920' : '#faf2e5', [b, e1, e2] = C.me.children;
-  C.arrow.setAttribute('fill', PB); C.arrow.setAttribute('stroke', PE); b.setAttribute('fill', PB); e1.setAttribute('fill', PE); e2.setAttribute('fill', PE);
+    C = {box, svg, arrow, ring, x: innerWidth * .72, y: innerHeight - 40}; Object.defineProperty(window, '__clcur', {value: C, configurable: true, enumerable: false}); }
+  const dk = dkAt(e), PB = dk ? '#faf2e5' : '#1c1920', PE = dk ? '#1c1920' : '#faf2e5';
+  C.arrow.setAttribute('fill', PB); C.arrow.setAttribute('stroke', PE);
   clearTimeout(C.fade); C.svg.style.opacity = '1';
   const r = e.getBoundingClientRect(), tx = e.matches('input,textarea,[contenteditable=true]') ? r.x + Math.min(28, r.width / 2) : r.x + r.width / 2, ty = r.y + r.height / 2;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, x0 = C.x, y0 = C.y, d = Math.hypot(tx - x0, ty - y0), ms = still ? 0 : Math.round(Math.min(700, Math.max(260, d * 1.1))), t0 = performance.now();
@@ -347,38 +380,24 @@ const pcur = e => { e.scrollIntoView({block: 'center', inline: 'nearest'}); let 
   const press = () => { C.svg.style.transform = at(tx, ty); C.svg.animate?.([{transform: at(tx, ty)}, {transform: at(tx, ty, .8)}, {transform: at(tx, ty)}], {duration: 220}); C.ring.animate?.([{r: '2px', opacity: 1}, {r: '24px', opacity: 0}], {duration: 450}); };
   const step = now => { const k = ms ? Math.min(1, (now - t0) / ms) : 1, q = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2, arc = Math.sin(k * Math.PI) * Math.min(60, d * .15);
     C.svg.style.transform = at(x0 + (tx - x0) * q, y0 + (ty - y0) * q - arc); if (k < 1) requestAnimationFrame(step); else press(); };
-  requestAnimationFrame(step); C.x = tx; C.y = ty; C.fade = setTimeout(() => { C.svg.style.opacity = '0'; }, 6000);
+  if (!window.__cllit) window.__clpubGo?.({x: tx, y: ty - 14, width: 1, height: 28}, ''); // he walks along beside the cursor
+  requestAnimationFrame(step); C.x = tx; C.y = ty; C.fade = setTimeout(() => { C.svg.style.opacity = '0'; if (!window.__cllit) window.__clpubGo?.(null); }, 6000);
   return ms + 260; };
-const light = (e, say) => { const L = window.__cllit; if (L && L.e === e && L.box.isConnected && L.say === say) return; const from = L?.at; L?.end(); e.scrollIntoView({block: 'center', inline: 'nearest'});
-  const box = document.createElement('div'), root = box.attachShadow({mode: 'closed'}), f = document.createElement('div'), g = document.createElement('div'), css = (x, o) => { for (const k in o) x.style.setProperty(k, o[k], 'important'); };
-  css(box, {position: 'fixed', inset: '0', 'z-index': '2147483647', 'pointer-events': 'none', display: 'block', margin: '0', padding: '0', border: '0', background: 'none'});
+const light = (e, say) => { const L = window.__cllit; if (L && L.e === e && L.box.isConnected && L.say === say) return; L?.end(); e.scrollIntoView({block: 'center', inline: 'nearest'});
+  // the place is framed here; Pubbi himself is the page's one (PUBO): he goes beside it with these words (in a frame of its own, Rust sends him)
+  const box = document.createElement('div'), root = box.attachShadow({mode: 'closed'}), f = document.createElement('div'), css = (x, o) => { for (const k in o) x.style.setProperty(k, o[k], 'important'); };
+  css(box, {position: 'fixed', inset: '0', 'z-index': '2147483646', 'pointer-events': 'none', display: 'block', margin: '0', padding: '0', border: '0', background: 'none'});
   css(f, {position: 'fixed', border: '4px solid #f66994', 'border-radius': '12px', 'box-shadow': '0 0 0 3px #fff, 0 0 0 9999px rgba(20,12,24,.28)', 'box-sizing': 'border-box'});
-  css(g, {position: 'fixed', left: '0', top: '0', background: '#fff', color: '#1c1920', border: '2px solid #f66994', font: '600 15px/1.35 system-ui, sans-serif', padding: '10px 15px', 'border-radius': '18px 18px 18px 5px', width: 'max-content', 'max-width': '230px', 'box-sizing': 'border-box', 'box-shadow': '0 4px 18px rgba(0,0,0,.3)', transition: 'opacity .2s'});
-  // dark or light page where he stands: the first solid background under the element, else the page's colour scheme. He takes the opposite, like in the app.
-  const dk = dkAt(e);
-  const PB = dk ? '#faf2e5' : '#1c1920', PE = dk ? '#1c1920' : '#faf2e5';
-  css(g, {background: dk ? '#26222b' : '#fff', color: dk ? '#f3ece2' : '#1c1920'});
-  const cap = s => s.charAt(0).toUpperCase() + s.slice(1); g.textContent = cap(say || 'this step is yours');
-  const body = PUB.el('g', {}, PUB.el('path', {d: MARK[0], fill: PB}), PUB.el('path', {d: MARK[1], fill: PE}), PUB.el('path', {d: MARK[2], fill: PE})), hand = k => PUB.el('g', {}, ...(k ? [PUB.el('rect', {x: 0, y: -8, width: 37, height: 16, rx: 8, fill: PB})] : []), PUB.el('circle', {r: 20, fill: PB}));
-  const h1 = hand(0), h2 = hand(1), svg = PUB.el('svg', {viewBox: '-20 -20 292 250', width: 140, height: 120}, PUB.el('ellipse', {cx: 126, cy: 210, rx: 70, ry: 7, fill: '#000', opacity: '.16'}), body, h1, h2);
-  css(svg, {position: 'fixed', left: '0', top: '0', overflow: 'visible', transition: 'opacity .2s', filter: 'drop-shadow(0 3px 8px rgba(0,0,0,.3))'});
-  root.append(f, svg, g); (document.querySelector('dialog:modal') || document.documentElement).append(box);
+  const words = (say || 'this step is yours').replace(/^./, c => c.toUpperCase()), where = () => e.getBoundingClientRect();
+  root.append(f); (document.querySelector('dialog:modal') || document.documentElement).append(box);
   f.animate?.([{borderColor: '#f66994'}, {borderColor: '#ffd0de'}], {duration: 700, direction: 'alternate', iterations: Infinity});
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, until = Date.now() + 1800000, S = {e, box, say, dk, hit: false, url: location.href, at: from || {x: innerWidth - 150, y: innerHeight + 20}};
-  const hit = x => { if (x.isTrusted && x.composedPath().includes(e) && /^(BUTTON|A)$|button/i.test(e.tagName + (e.getAttribute('role') || ''))) { S.hit = true; f.remove(); g.textContent = 'Got it!'; setTimeout(S.end, 1100); } };
-  let on = true, mx = -1, my = -1; const mv = x => { mx = x.clientX; my = x.clientY; };
-  S.end = () => { on = false; box.remove(); removeEventListener('click', hit, true); removeEventListener('mousemove', mv, true); };
-  const put = () => { if (!on) return; if (!S.hit && !e.isConnected || Date.now() > until) return S.end(); const r = e.getBoundingClientRect(), see = r.width > 0, t = performance.now() / 1000;
-    css(f, {display: see ? 'block' : 'none', left: r.x - 8 + 'px', top: r.y - 8 + 'px', width: r.width + 16 + 'px', height: r.height + 16 + 'px'});
-    // he stands under the element (over it when there is no room), his bubble to the right of him
-    const W = 134 + g.offsetWidth, low = r.bottom + 136 < innerHeight, goal = {x: Math.max(4, Math.min(r.x - 20, innerWidth - W - 10)), y: low ? r.bottom + 14 : Math.max(4, r.y - 132)};
-    if (S.hit) goal.y += 0; const k = still ? 1 : .12; S.at.x += (goal.x - S.at.x) * k; S.at.y += (goal.y - S.at.y) * k; const {x, y} = S.at, bob = still ? 0 : Math.sin(t * 2.4) * 3, jump = S.hit && !still ? -Math.abs(Math.sin(t * 8)) * 16 : 0;
-    const cx = x + 70, cy = y + 58, tx = Math.max(r.x + 10, Math.min(cx + 30, r.right - 10)), ty = low ? r.bottom : r.y, q = Math.atan2(ty - cy, tx - cx), reach = still ? 0 : Math.sin(t * 6) * 6;
-    svg.style.setProperty('transform', `translate(${x}px,${y}px)`, 'important'); body.setAttribute('transform', `translate(0 ${bob + jump}) translate(126 98) rotate(${Math.cos(q) * 6}) scale(.41) translate(-250 -258)`);
-    h1.style.display = S.hit ? '' : 'none'; h1.setAttribute('transform', `translate(32 ${40 + jump})`); h2.setAttribute('transform', S.hit ? `translate(220 ${36 + jump})` : `translate(${126 + Math.cos(q) * (112 + reach)} ${98 + Math.sin(q) * (104 + reach)}) rotate(${q * 180 / Math.PI})`);
-    g.style.setProperty('transform', `translate(${x + 134}px,${y + 26}px)`, 'important');
-    const under = mx > x && mx < x + W && my > y && my < y + 124 ? '.12' : '1'; css(svg, {opacity: see ? under : '0'}); css(g, {opacity: see ? under : '0'}); requestAnimationFrame(put); };
-  addEventListener('click', hit, true); addEventListener('mousemove', mv, true); Object.defineProperty(window, '__cllit', {value: S, configurable: true, enumerable: false}); put(); };
+  const until = Date.now() + 1800000, S = {e, box, say, words, dk: dkAt(e), hit: false, url: location.href};
+  const hit = x => { if (x.isTrusted && x.composedPath().includes(e) && /^(BUTTON|A)$|button/i.test(e.tagName + (e.getAttribute('role') || ''))) { S.hit = true; f.remove(); window.__clpubGo?.(where, 'Got it!'); setTimeout(S.end, 1100); } };
+  let on = true;
+  S.end = () => { on = false; box.remove(); removeEventListener('click', hit, true); if (window.__cllit === S) window.__clpubGo?.(null); };
+  const put = () => { if (!on) return; if (!S.hit && !e.isConnected || Date.now() > until) return S.end(); const r = where();
+    css(f, {display: r.width > 0 ? 'block' : 'none', left: r.x - 8 + 'px', top: r.y - 8 + 'px', width: r.width + 16 + 'px', height: r.height + 16 + 'px'}); requestAnimationFrame(put); };
+  addEventListener('click', hit, true); Object.defineProperty(window, '__cllit', {value: S, configurable: true, enumerable: false}); window.__clpubGo?.(where, words); put(); };
 // what a control is called, without anything that could be a key or a code
 const plain = s => T(s).split(' ').map(w => w.length > 15 || w.length > 5 && /\d/.test(w) && /[a-z]/i.test(w) || /\d{4,}/.test(w) ? '…' : w).join(' ').slice(0, 60);
 const shown = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.disabled && getComputedStyle(e).visibility !== 'hidden'; };
@@ -443,6 +462,10 @@ switch (a.do) {
     addEventListener('copy', e => { const f = document.activeElement; add(e.clipboardData?.getData('text/plain') || ('value' in (f || {}) && f.selectionStart != null ? f.value.slice(f.selectionStart, f.selectionEnd) : '') || String(getSelection())); }); }
     return {host: location.hostname, path: location.pathname, proto: location.protocol, copied: window.__clcopy, all: (document.body?.innerText || '') + '\n' + [...document.querySelectorAll('input,textarea')].map(e => e.value).join('\n')};
   // points the user at their step; what comes back is one of our own words, never the page's
+  case 'litlogin': { const l = loginAt(); if (!l) return ''; light(l, a.text || 'sign in here'); const r = l.getBoundingClientRect(); return {href: location.href, r: {x: r.x, y: r.y, width: r.width, height: r.height}}; }
+  // the main frame: Pubbi goes to a place inside one of its frames (r = the place in the frame named by href)
+  case 'pubat': { const o = new URL(a.href).origin, fr = [...document.querySelectorAll('iframe')].find(f => { try { return new URL(f.src, location.href).origin === o; } catch { return false; } }); if (!fr) return false;
+    const at = () => { const b = fr.getBoundingClientRect(); return {x: b.x + a.r.x, y: b.y + a.r.y, width: a.r.width, height: a.r.height}; }; window.__clpubGo?.(at, a.text); return true; }
   case 'guide': { const l = !a.local && loginAt(); if (l) { light(l, /register|sign-?up|enroll/i.test(location.pathname) ? 'make your account here' : 'sign in here'); return 'login'; } const k = a.words && keyAt(); if (k) { light(...k); return 'key'; } return ''; }
   case 'lit': { const L = window.__cllit, e = L?.e, r = e?.getBoundingClientRect(); return e ? e.tagName + ' ' + (e.id || e.type) + ' ' + L.say + (L.dk ? ' [dark]' : '') + (r.top >= 0 && r.bottom <= innerHeight ? ' in' : ' out') : 'none'; }
   case 'unlight': window.__cllit?.end(); return '';
@@ -516,6 +539,34 @@ async fn eval(v: &Webview, js: &str) -> Result<Value, String> {
     }
 }
 async fn page(v: &Webview, args: Value) -> Result<Value, String> { eval(v, &format!("((a) => {{ const MARK = {}; {PAGE} }})({args})", mark())).await }
+
+/// The page script inside each frame of the page (a sign-in like Apple's sits in a frame of its own site): its answers, frame by frame.
+/// Same-site frames share the page's process, so DevTools reaches them through an isolated world; other sites' frames are skipped.
+#[cfg(windows)]
+async fn in_frames(v: &Webview, args: &Value) -> Vec<Value> {
+    let Ok(tree) = cdp(v, "Page.getFrameTree", json!({})).await else { return vec![] };
+    fn ids(n: &Value, out: &mut Vec<String>) { for c in n["childFrames"].as_array().into_iter().flatten() { if let Some(i) = c["frame"]["id"].as_str() { out.push(i.into()); } ids(c, out); } }
+    let mut fr = vec![]; ids(&tree["frameTree"], &mut fr);
+    let js = format!("((a) => {{ const MARK = {}; {PAGE} }})({args})", mark());
+    let mut out = vec![];
+    for id in fr.into_iter().take(8) {
+        let Ok(w) = cdp(v, "Page.createIsolatedWorld", json!({"frameId": id, "worldName": "pubbi"})).await else { continue };
+        let Some(ctx) = w["executionContextId"].as_i64() else { continue };
+        if let Ok(r) = cdp(v, "Runtime.evaluate", json!({"expression": js, "contextId": ctx, "awaitPromise": true, "returnByValue": true, "userGesture": true})).await {
+            if r.get("exceptionDetails").is_none() { out.push(r["result"]["value"].clone()); }
+        }
+    }
+    out
+}
+#[cfg(not(windows))]
+async fn in_frames(_v: &Webview, _args: &Value) -> Vec<Value> { vec![] }
+/// A sign-in inside a frame: Pubbi points at its email or password field there (not at the frame's corner). true = he does.
+async fn lit_login_in_frame(v: &Webview, text: &str) -> bool {
+    let Some(r) = in_frames(v, &json!({"do": "litlogin", "text": text})).await.into_iter().find(|r| r.is_object()) else { return false };
+    let words = { let mut c = text.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default() };
+    let _ = page(v, json!({"do": "pubat", "href": r["href"], "r": r["r"], "text": words})).await; // the page's Pubbi goes there
+    true
+}
 /// The three shapes of the app mark (body, eyes), from the page's own symbol.
 fn mark() -> &'static str {
     static M: std::sync::OnceLock<String> = std::sync::OnceLock::new();
@@ -626,7 +677,8 @@ fn wait_ms(a: &Value) -> u64 { a["ms"].as_u64().filter(|_| cfg!(debug_assertions
 /// Highlights the user's step on the page (the sign-in field, or where the key is shown or copied) and tells them, once per step. "" = nothing found.
 pub(crate) async fn guide(app: &AppHandle, pid: &str, v: &Webview, here: &tauri::Url, k: Option<&Key>, told: &mut String) -> &'static str {
     let (words, start) = k.map(|k| (k.words(), k.start())).unwrap_or_default();
-    let on = match page(v, json!({"do": "guide", "words": words, "start": start, "make": k.is_some_and(Key::made), "local": local(here)})).await { Ok(r) if r == "login" => "login", Ok(r) if r == "key" => "key", _ => "" };
+    let mut on = match page(v, json!({"do": "guide", "words": words, "start": start, "make": k.is_some_and(Key::made), "local": local(here)})).await { Ok(r) if r == "login" => "login", Ok(r) if r == "key" => "key", _ => "" };
+    if on.is_empty() && !local(here) && lit_login_in_frame(v, "sign in here").await { on = "login"; } // the sign-in sits in a frame (Apple)
     let step = match (on, k) { ("login", _) => format!("{} {}", if new_acct(here.path()) { "make your account at" } else { "sign in to" }, here.host_str().unwrap_or("the site")), (_, Some(k)) if k.made() => if k.name == "STRIPE_AGENT_KEY" { "make a restricted key for AI agents and copy it".into() } else { "make a key named Pubbi and copy it".into() }, (_, Some(k)) => format!("show or copy {}", k.name), _ => return on };
     if *told != step {
         emit(app, "webyours", json!({"pid": pid, "take": k.is_some() && on != "login", "lit": !on.is_empty(), "label": step}));
@@ -852,7 +904,8 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
             if !name.is_empty() && no.contains(&name) {
                 return Err("the user said before that this isn't the place for this step on this site: `outline` and point at another".into())
             }
-            page(&v, json!({"do": "point", "ref": a["ref"], "text": a["text"]})).await?;
+            let framed = name == "iframe" && lit_login_in_frame(&v, &step).await; // Apple's sign-in: at the field inside its frame
+            if !framed { page(&v, json!({"do": "point", "ref": a["ref"], "text": a["text"]})).await?; } else { unlight(&v).await; }
             let ask = (!name.is_empty() && yes.as_deref() != Some(name.as_str())).then(|| {
                 let id = store::new_id();
                 JUDGE.lock().unwrap().insert(id.clone(), (pid.to_string(), host, sig, name, step.clone()));

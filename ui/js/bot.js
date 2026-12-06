@@ -88,7 +88,27 @@ function botDraw(t) {
     <g transform="translate(0 ${by.toFixed(1)}) rotate(${lean.toFixed(1)} 126 100) translate(126 182) scale(${(2 - sy).toFixed(3)} ${sy.toFixed(3)}) translate(-126 -182)"><clipPath id="${clip}"><path d="${body}"/></clipPath><path d="${body}" class="bb"/><g clip-path="url(#${clip})">${botEyes(eye, S.yaw + botShake(t), S.pitch)}${m.talk && !still ? botMouth(t, S.yaw + botShake(t), S.pitch) : ''}</g></g>
     ${m.pad ? botPencil(rx, ry) + hand(rx, ry, hr) + BOTPAD + hand(lx, ly, hl) + (bell ? num(186, 26) : '') : (m.keys ? botKeys([0, 1].map(h => botType(t * .7, h)[2])) : '') + hand(lx, ly + dy, hl, held && 'up') + (held ? bub(lx + 16, ly + dy - 34) : bell ? num(186, 26) : '') + hand(rx, ry + dy, hr, m.point)}
     ${m.sweat && !still ? [[62, 28, 0], [196, 36, .5]].map(([x, yy, o]) => { const q = (t * .8 + o) % 1; return `<path d="M0 -11C6 -2 8 2 8 6a8 8 0 0 1 -16 0C-8 2 -6 -2 0 -11Z" fill="#7cc4ff" transform="translate(${x + (x < 126 ? -10 : 10) * q} ${yy + q * 46})" opacity="${1 - q * q}"/>`; }).join('') : ''}${m.stars ? [[40, -18, 1.1], [214, -24, .8], [126, -30, .7]].map(([x, yy, s], i) => `<path d="${STAR}" class="bs" transform="translate(${x} ${yy + botSin(t * 4 + i) * 6}) scale(${s + botSin(t * 6 + i) * .15})"/>`).join('') : ''}${m.zz && !still ? [0, 1].map(i => { const q = (t * .25 + i / 2) % 1; return `<text x="${196 + q * 30}" y="${52 - q * 50}" font-size="${40 + q * 22}" font-weight="800" class="bb" opacity="${1 - q}">z</text>`; }).join('') : ''}`;
+  pvPub();
 }
+// Over the preview he is drawn inside the page itself (like the browser cursor, browser.rs PUBO): a native view covers any HTML,
+// and cut-outs can't be smoothed. The page gets his drawing, the colours and his bubble as plain text (never HTML), about 12 times a second.
+let PUBAT = 0, PUBSVG = '', PUBTXT = null, PUBCSS = '', PUBPID = '';
+function pvPub(force) {
+  // one Pubbi: while a page shows in the preview (in the chat or floating) he lives in it, and the chat one hides
+  const on = botOn() && !!$('web') && !$('web').classList.contains('away') && (PVFLOAT || webSeen()), now = performance.now();
+  $('botrow').classList.toggle('inpage', on);
+  if (!on) { if (PUBPID) { call('web_pub', {pid: PUBPID, s: null}).catch(() => {}); PUBPID = ''; PUBSVG = PUBCSS = ''; PUBTXT = null; } return; }
+  if (!force && now - PUBAT < 80) return; PUBAT = now;
+  const cs = getComputedStyle($('botsvg')), v = n => cs.getPropertyValue(n).trim(), bb = $('botbub'); // his colours live on the chat, not the root
+  const css = `.bb,.bh{fill:${v('--pbody')}}.bs{fill:${v('--pubbi')}}.be{fill:${v('--peye')}}.bl{fill:none;stroke:${v('--peye')};stroke-width:11;stroke-linecap:round}svg{color:${v('--text')}}.bub{background:${v('--card')};color:${v('--text')};border-color:${v('--line')}}`;
+  const svg = $('botsvg').innerHTML, txt = bb.classList.contains('off') ? '' : $('bottext').innerText.trim().slice(0, 400), s = {};
+  if (svg !== PUBSVG || PUBPID !== cur) s.svg = PUBSVG = svg;
+  if (txt !== PUBTXT || PUBPID !== cur) { s.text = PUBTXT = txt; s.cloud = bb.classList.contains('cloud'); }
+  if (css !== PUBCSS || PUBPID !== cur) s.css = PUBCSS = css;
+  if (PUBPID && PUBPID !== cur) call('web_pub', {pid: PUBPID, s: null}).catch(() => {});
+  PUBPID = cur; if (Object.keys(s).length) call('web_pub', {pid: cur, s}).catch(() => {});
+}
+setInterval(() => { PUBSVG = PUBCSS = ''; PUBTXT = null; pvPub(true); }, 1500); // a page that loaded since lost him: sent whole again now and then
 // an error of the app or of the whole turn (not of one step, the AI handles those) that nothing came after: he says so
 const botTrouble = () => { const l = (logs[cur] || []).slice(-30), i = l.findLastIndex(e => e.kind === 'user' || e.kind === 'claude' || e.kind === 'err' && !e.result_of), e = l[i]; return e?.kind === 'err' && !e.old && !e.seen ? e : null; };
 // a mood stays 3 s and a new one must last a moment itself: quick changes are skipped, the newest one follows.
@@ -192,7 +212,7 @@ function botTick() {
   if (opv) { const m = PVBOX.querySelector('.mon')?.getBoundingClientRect(), g = br.getBoundingClientRect(), sw = $('botsvg').getBoundingClientRect().width || 124; // half out of the screen to the left, the bubble clear of him
     const x = m ? Math.round(Math.max(-g.left + 4, m.left - g.left - sw * .45)) + 'px' : '0px', y = m ? Math.round(g.top - m.bottom + 14) + 'px' : '40px', bx = m ? Math.round(parseFloat(x) + sw * .92) + 'px' : '96px';
     if (br.style.getPropertyValue('--pvx') !== x || br.style.getPropertyValue('--pvy') !== y || br.style.getPropertyValue('--pvbx') !== bx) { br.style.setProperty('--pvx', x); br.style.setProperty('--pvy', y); br.style.setProperty('--pvbx', bx); requestAnimationFrame(syncWeb); } }
-  if (br.classList.contains('onpv') !== opv) { const end = atEnd(); br.classList.toggle('onpv', opv); BOTHTML = null; /* the bubble's shape follows (plain over the preview) */ if (end) toEnd(true); requestAnimationFrame(syncWeb); }
+  if (br.classList.contains('onpv') !== opv) { const end = atEnd(); br.classList.toggle('onpv', opv); BOTHTML = null; pvPub(true); /* the bubble's shape follows (plain over the preview) */ if (end) toEnd(true); requestAnimationFrame(syncWeb); }
   botReplies(sim);
   if (h === BOTHTML) return;
   const th = h && sim && busy[cur] && /^(Working|Thinking|Nervous)$/.test(BOTM); $('bottext').setAttribute('aria-live', th ? 'off' : 'polite');
