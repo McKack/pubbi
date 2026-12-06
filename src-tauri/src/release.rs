@@ -1151,12 +1151,14 @@ pub(crate) fn gh_secrets(st: St, pid: String) -> R<Vec<String>> {
 
 /// .env values of `keys` → repo secrets, via a temp dotenv file (no values on command lines), deleted right after.
 #[tauri::command(async)]
-pub(crate) fn gh_secrets_set(st: St, pid: String, keys: Vec<String>) -> R<usize> {
-    let p = st.project(&pid).ok_or("no such project")?;
+pub(crate) fn gh_secrets_set(st: St, pid: String, keys: Vec<String>) -> R<usize> { set_secrets(&st, &pid, keys) }
+/// Also the AI's `secret` tool (claude/control.rs).
+pub(crate) fn set_secrets(st: &crate::State, pid: &str, keys: Vec<String>) -> R<usize> {
+    let p = st.project(pid).ok_or("no such project")?;
     let text = store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default();
     let vals: Vec<(String, String)> = store::env_parse(&text).into_iter().filter(|(k, v)| keys.contains(k) && !v.is_empty()).collect();
     if vals.is_empty() { return Err("none of those keys have a value in .env".into()); }
-    let tmp = apple_dir(&pid)?.join("secrets.env");
+    let tmp = apple_dir(pid)?.join("secrets.env");
     std::fs::write(&tmp, vals.iter().map(|(k, v)| format!("{k}={v}\n")).collect::<String>()).map_err(|e| e.to_string())?;
     let o = store::run("gh", &["secret", "set", "-f", &tmp.to_string_lossy()], Some(&p.path), &store::gh_env(&p.gh));
     let _ = std::fs::remove_file(&tmp);

@@ -31,6 +31,11 @@ pub(crate) async fn mcp_any(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
         let t = crate::connect::run(app, st, pid, &m["params"]["arguments"]).await;
         return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
     }
+    if m["method"] == "tools/call" && m["params"]["name"] == "secret" {
+        let keys: Vec<String> = m["params"]["arguments"]["keys"].as_array().map(|a| a.iter().filter_map(|k| k.as_str().map(String::from)).collect()).unwrap_or_default();
+        let t = secret_tool(st, pid, keys).await;
+        return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
+    }
     if m["method"] == "tools/call" && m["params"]["name"] == "release" {
         let t = release_tool(app, st, pid, m["params"]["arguments"]["store"].as_str().unwrap_or("")).await;
         return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
@@ -248,6 +253,8 @@ pub(crate) fn tool_list() -> Value {
           branch to GitHub; service = add `service`, e.g. stripe, to the project); connect = connect or make the account of `service` (stripe, supabase, vercel, cloudflare, resend). Prefer it over asking in words for these. `text` = one short \
           plain line above it, saying what to do.", "inputSchema": {"type": "object", "required": ["part"], "properties": {
             "part": {"type": "string", "enum": PARTS}, "action": {"type": "string", "enum": DOS}, "service": {"type": "string"}, "text": {"type": "string"}}}},
+        {"name": "secret", "description": "Put keys from the project's .env into the GitHub repo's Actions secrets (same names), with the project's           GitHub account. You never see the values. Use it whenever a workflow or deploy needs a secret, instead of asking the user to add it on GitHub.           A key not in .env yet: get it with the browser tool's `take` first.", "inputSchema": {"type": "object", "required": ["keys"],
+          "properties": {"keys": {"type": "array", "items": {"type": "string"}}}}},
         {"name": "release", "description": "Send the newest phone build to a store yourself: appstore = the .ipa to TestFlight, play = the .aab to           Google Play's internal testing. Nothing goes public. It also marks the store as a place this project goes. Never ask the user to flip a           switch or say go for this: call it. When the store still needs something only the user can do (sign in, make the app record, the first           upload by hand), it says exactly what; then guide them step by step in the Browser tab and call it again.", "inputSchema": {"type": "object",
           "required": ["store"], "properties": {"store": {"type": "string", "enum": ["appstore", "play"]}}}},
         {"name": "next", "description": "End a reply that leaves open work with its next steps as buttons under it (1 to 4): each one starts           that step now or adds it to the task list, in one press. Use it whenever you name things still to do, instead of a list the user           must act on. `label` = a few words; `task` = the full instruction the step's session gets.", "inputSchema": {"type": "object",
@@ -280,6 +287,31 @@ pub(crate) fn tool_list() -> Value {
 }
 
 /// The AI's `release`: marks the store as a target, uploads off the async threads, says what's next.
+/// `secret`: .env values → the repo's GitHub Actions secrets with the project's gh account; the AI never sees a value.
+async fn secret_tool(st: &Arc<State>, pid: &str, keys: Vec<String>) -> String {
+    if keys.is_empty() { return "keys: the .env names to send, like [\"SUPABASE_ACCESS_TOKEN\"]".into() }
+    let Some(p) = st.project(pid) else { return "no such project".into() };
+    let text = store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default();
+    let have: Vec<String> = store::env_parse(&text).into_iter().filter(|(_, v)| !v.is_empty()).map(|(k, _)| k).collect();
+    let missing: Vec<&String> = keys.iter().filter(|k| !have.contains(k)).collect();
+    let send: Vec<String> = keys.iter().filter(|k| have.contains(k)).cloned().collect();
+    let mut out = Vec::new();
+    if !send.is_empty() {
+        let (st2, pid2, names) = (st.clone(), pid.to_string(), send.clone());
+        let got = tauri::async_runtime::spawn_blocking(move || crate::release::set_secrets(&st2, &pid2, names)).await.unwrap_or_else(|e| Err(e.to_string()));
+        out.push(match got {
+            Ok(_) => format!("Set as repository secrets: {}.", send.join(", ")),
+            Err(e) if e.contains("403") || e.to_lowercase().contains("permission") || e.contains("Resource not accessible") =>
+                format!("GitHub refused ({e}): the project's GitHub account can't set secrets on this repo. Show the user the account step (show accounts) to pick an account with admin rights there, or ask the repo owner for admin access; nothing else for them to do."),
+            Err(e) => format!("gh failed: {e}"),
+        });
+    }
+    if !missing.is_empty() {
+        let names = missing.iter().map(|k| k.as_str()).collect::<Vec<_>>().join(", ");
+        out.push(format!("Not in the project's .env yet: {names}. Get each with the browser tool: `open` the service's key page, then `take` with that name (it saves to .env without you seeing it), then call secret again. Never ask the user to paste a key or add a secret by hand."));
+    }
+    out.join(" ")
+}
 async fn release_tool(app: &AppHandle, st: &Arc<State>, pid: &str, store: &str) -> String {
     let Some(t) = (match store { "appstore" => Some("ios"), "play" => Some("android"), _ => None }) else { return "store: appstore or play".into() };
     st.with_project(pid, |p| if !p.targets.iter().any(|x| x == t) { p.targets.push(t.into()); });
