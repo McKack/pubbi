@@ -1,4 +1,4 @@
-//! The Browser tab: one child webview per project (own profile: cookies, logins, history), and the `browser` tool that
+//! The Browser tab: one child webview per project, all sharing one profile (cookies, logins, history), and the `browser` tool that
 //! lets the AI open, read, click, type and look at pages in it. Windows drives it with WebView2's own DevTools call, so no
 //! debugging port is open (a port would hand Pubbi's own window to any program on this computer).
 use crate::claude::{self, emit, State};
@@ -49,7 +49,18 @@ pub(crate) async fn point_judge(app: AppHandle, st: tauri::State<'_, Arc<State>>
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> { m.lock().unwrap_or_else(|p| p.into_inner()) }
 fn label(pid: &str) -> String { format!("web-{}", pid.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>()) }
-fn profile(pid: &str) -> std::path::PathBuf { dirs::home_dir().unwrap_or_default().join(".clauracle/browser").join(label(pid)) }
+/// One browser for every project: sign-ins (Apple, Google, Stripe…) are kept once and stay across projects and restarts.
+/// The first time, the most recently used project profile becomes the shared one, so its sign-ins carry over.
+fn profile(_pid: &str) -> std::path::PathBuf {
+    let root = dirs::home_dir().unwrap_or_default().join(".clauracle/browser"); let shared = root.join("shared");
+    if !shared.exists() {
+        let newest = std::fs::read_dir(&root).into_iter().flatten().flatten().filter(|e| e.path().is_dir())
+            .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok());
+        if let Some(e) = newest { let _ = std::fs::rename(e.path(), &shared); }
+    }
+    shared
+}
+fn old_profile(pid: &str) -> std::path::PathBuf { dirs::home_dir().unwrap_or_default().join(".clauracle/browser").join(label(pid)) }
 
 /// http(s) and never the app's own pages: in this window they would get the app's commands.
 fn web_ok(u: &tauri::Url) -> bool {
@@ -70,9 +81,8 @@ fn ensure(app: &AppHandle, pid: &str, url: &tauri::Url, at: Option<[f64; 4]>) ->
     let [x, y, w, h] = at.unwrap_or([OFF, 0.0, 1100.0, 760.0]);
     let (a, id) = (app.clone(), pid.to_string());
     let (a2, l2) = (app.clone(), l.clone());
-    // the store id is macOS's version of a profile folder (14+): the project id, padded
-    let mut sid = [0u8; 16];
-    for (i, b) in pid.bytes().enumerate() { sid[i % 16] ^= b.rotate_left((i / 16) as u32); }
+    // the store id is macOS's version of a profile folder (14+)
+    let sid = *b"pubbi-browser-01"; // the same for every project: one shared browser
     let b = tauri::webview::WebviewBuilder::new(&l, tauri::WebviewUrl::External(url.clone()))
         .data_directory(profile(pid)).data_store_identifier(sid).focused(false).initialization_script(LOGS).initialization_script(FRAME).initialization_script_for_all_frames(format!("const MARK = {}; {STRIPE_TEST}", mark()))
         .on_page_load(|v, p| if matches!(p.event(), tauri::webview::PageLoadEvent::Finished) { frame(&v) })
@@ -135,14 +145,14 @@ fn cut(app: &AppHandle, v: &Webview, w: f64, h: f64, clip: Option<[f64; 2]>) {
 /// A removed project's browser goes with it.
 pub(crate) fn forget(app: &AppHandle, pid: &str) {
     if let Some(v) = app.get_webview(&label(pid)) { let _ = v.close(); }
-    let dir = profile(pid);
+    let dir = old_profile(pid); // the shared browser stays: only a profile from before it was shared goes
     std::thread::spawn(move || { std::thread::sleep(Duration::from_secs(5)); let _ = std::fs::remove_dir_all(dir); });
 }
 
 pub(crate) fn tool() -> Value {
     json!({"name": "browser", "description": "The project's own browser, shown to the user in the Browser tab: use it to open, use and check web pages \
       (your own work after a change, or a site). `open` a url; `read` = text + numbered elements; `click` / `type` (text) on a `ref` from the last read; \
-      `key` (Enter, Escape, ArrowLeft…); `scroll` (dy); `back`; `wait` until `text` shows (max 60 s); `shot` = screenshot (Windows); \
+      `key` (Enter, Escape, ArrowLeft…); on a sign-in page tick its 'Keep me signed in' or 'Remember me' box, so the sign-in lasts across restarts; `scroll` (dy); `back`; `wait` until `text` shows (max 60 s); `shot` = screenshot (Windows); \
       `console` = errors and warnings (local pages); `eval` js (local pages only). \
       `fill` = a form that asks for the user's or their company's details (name, email, company, organisation number, address, phone, website…): \
       Pubbi shows the user each empty field with what he knows for it and fills it in only after their yes; new answers they type can be remembered. \

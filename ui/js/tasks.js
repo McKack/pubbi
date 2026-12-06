@@ -583,7 +583,7 @@ function prevSend() { const v = prevOf(cur), l = v.list.filter(x => x.text.trim(
   v.list = []; v.seq = 0; v.on = false; call('web_pick', {pid: cur, a: {do: 'pick', on: false}}).catch(() => {}); prevDraw(); sayNow(`About the preview (${pages[0]}):\n${say}`); }
 async function webElse(btn) { BROWSERS ||= await call('browsers'); menuAt(btn, BROWSERS.flatMap(b => (b.profiles.length ? b.profiles : [{dir: '', name: 'default'}]).map(p => ({label: b.name, hint: p.name, run: () => call('open_in_browser', {exe: b.exe, profile: p.dir, url: webUrl[cur] || ''}).catch(e => toast(String(e), 'err'))})))); }
 async function drawWeb() {
-  const chat = webSimple(), host = chat ? PVBOX : $('rbody'); if (chat) { if (!webUp()) return; if ($('rbody').querySelector('#web')) $('rbody').replaceChildren(); }
+  const chat = webSimple(), host = chat ? PVBOX : $('rbody'), end0 = atEnd(); if (chat) { if (!webUp()) return; if ($('rbody').querySelector('#web')) $('rbody').replaceChildren(); }
   BROWSERS ||= await call('browsers');
   // only this project's own server: from its build log, else one that runs out of its folder (found below); else an empty page
   let url = webUrl[cur] || '';
@@ -618,8 +618,13 @@ async function drawWeb() {
   if (chat) prevDraw();
   const ph = host.querySelector('.phone'); // fit the 414px-wide phone into the panel (zoom keeps its 390px viewport)
   if (ph) ph.style.zoom = Math.min(1, (host.clientWidth - 4) / 414, (chat ? PVFLOAT ? host.clientHeight - 90 : prevH() : innerHeight - 330) / 662);
-  syncWeb(); webOwn(); if (chat) toEnd(true);
+  syncWeb(); webOwn(); if (chat && end0) toEnd(true); // only when the chat was at its end: a redraw never pulls a reader down
+  // the session was stopped by a restart (of Pubbi or the project), not by the user: start it again by itself, once per app run
+  const rb = chat && !url && host.querySelector('#webidle .wrun'); if (rb && PVRAN[cur] && PVRAN[cur] !== 'stopped' && !PVAUTO[cur] && !builds[cur]?.busy) { PVAUTO[cur] = 1; stepGo(rb, 'run'); }
 }
+const PVAUTO = {};
+// the user stopped the app: its preview waits for them instead of starting it again
+const pvStopped = pid => { PVRAN[pid] = 'stopped'; try { localStorage.pvran = JSON.stringify(PVRAN); } catch {} };
 // as high as fits with its address row over it and, while it is the newest message, the comments and time under it
 const prevH = () => { const l = $('log'), w = PVBOX.querySelector('#web, .phone')?.getBoundingClientRect(), under = w ? l.scrollHeight - FOL.pad - l.scrollTop + l.getBoundingClientRect().top - w.bottom : 0;
   return Math.max(180, Math.round(l.clientHeight - 64 - (pvLive(cur) ? Math.max(60, under) : 110))); };

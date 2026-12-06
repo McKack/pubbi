@@ -498,7 +498,7 @@ async function buildHtml(p, has, live, force) {
   return stepBox('st-build', nd < 0 ? 'All 4 steps done' : `Step ${nd + 1} of 4: ${['Targets', 'Stage', 'Build', 'Release'][nd]}`, nd < 0, `<ol class="stepper ghsteps tsteps">${li(1, tgtHtml(p))}
     ${li(2, w ? w.stage : stHead('Stage') + skel(70, 45))}
     ${li(3, stHead('Build', `<button class="ib" title="How it is built" onclick="buildSet()">${icon('pen')}</button>`) + (w?.bi || '') + (has ? `<div class="btnrow">${[['build', 'hammer'], ['run', 'play']].map(([s, ic]) => s === 'run' && builds[cur]?.live
-          ? `<button class="btn" onclick="builds[cur].live=false; call('stop_run', {pid:cur}).then(drawRight)">${icon('stop')}Stop</button>` /* Run ⇄ Stop while the app runs */
+          ? `<button class="btn" onclick="builds[cur].live=false; pvStopped(cur); call('stop_run', {pid:cur}).then(drawRight)">${icon('stop')}Stop</button>` /* Run ⇄ Stop while the app runs */
           : s === 'build' && builds[cur]?.busy ? buildingBtn()
           : `<button class="btn${s === 'build' && due ? ' due' : ''}" ${p.build[s] ? '' : 'disabled'} ${s === 'build' && due ? 'title="This version is not built yet" ' : ''}onclick="${s === 'build' ? (due ? 'relBuild()' : 'buildNow()') : `stepGo(this, '${s}')`}">${icon(ic)}${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}</div><div class="bbar${bBusy(cur) ? ' on' : ''}" title="${builds[cur]?.busy ? 'Building…' : ciBusy(cur) ? 'CI building…' : 'No build running'}"></div>${ciBusy(cur) ? `<small class="dim"><i class="spin"></i> CI: ${esc(RELC[cur].c.ci.workflowName)} ${esc(RELC[cur].c.ci.status)} | <a data-url="${esc(RELC[cur].c.ci.url)}" style="cursor:pointer">view run</a></small>` : ''}`
         : guessHtml()))}

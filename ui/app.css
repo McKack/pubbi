@@ -17,7 +17,7 @@
 /* corners (Appearance): soft = the stylesheet; square = none; round = bigger on the main containers */
 :root.c-square *:not(.av):not(.swatch):not(img):not(input[type=range]) { border-radius:0 !important; }
 :root.c-round :is(.box, .menu, .termcard) { border-radius:20px !important; } :root.c-round #composer { border-radius:26px !important; }
-:root.c-round dialog { border-radius:30px !important; } :root.c-round :is(input:not([type=range]), select, .selbtn, .seg, .seg button) { border-radius:99px !important; }
+:root.c-round dialog { border-radius:30px !important; } :root.c-round :is(input:not([type=range]), select, .selbtn, .seg, .seg button, .addf) { border-radius:99px !important; } /* one shape for every field and switch: rounded rectangle, or all round with Corners: Round */
 /* font (Appearance): sans = the stylesheet; code/mono spots keep their own stacks */
 :root.f-serif body { font-family:Georgia,"Iowan Old Style","Times New Roman",serif; } :root.f-mono body { font-family:ui-monospace,"Cascadia Code",Consolas,monospace; }
 /* Appearance: no frosted glass (cheaper to draw), no motion */
@@ -870,10 +870,10 @@ h1, h2, h3, dialog h2, .brandname, #pname, .sh h3 { font-family:var(--head); fon
 /* an empty state's actions: centred, as wide as their words */
 .erow { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:6px; } .erow > .btn { padding:8px 20px; border-color:var(--text); }
 /* one add field: a pill like the composer, the + inside it */
-.addf { display:flex; align-items:center; gap:6px; margin-top:6px; background:var(--card); border:2px solid var(--line); border-radius:99px; padding:4px 4px 4px 18px; } .addf:focus-within { border-color:var(--accent); }
+.addf { display:flex; align-items:center; gap:6px; margin-top:6px; background:var(--card); border:2px solid var(--line); border-radius:var(--r); padding:4px 4px 4px 18px; } .addf:focus-within { border-color:var(--accent); }
 .addf > input { flex:1; min-width:0; border:0 !important; background:none !important; box-shadow:none !important; outline:none; border-radius:0 !important; padding:8px 0; font:inherit; font-weight:600; } .addf > input::placeholder { color:var(--faint); font-weight:500; }
 .addf > .ib { --ib:36px; flex:none; border-radius:99px; background:var(--primary); color:var(--ink); } .addf > .ib:hover { background:var(--primary2); color:var(--ink); } .addf:has(> input:placeholder-shown) > .ib { background:var(--hover); color:var(--dim); }
-.seg { background:var(--card); border:1.5px solid var(--line); border-radius:99px; padding:3px; } .seg button { border-radius:99px; font-weight:700; padding:4px 12px; } .seg button.on { background:var(--primary); color:var(--ink); box-shadow:none; }
+.seg { background:var(--card); border:1.5px solid var(--line); border-radius:var(--r); padding:3px; } .seg button { border-radius:var(--r-sm); font-weight:700; padding:4px 12px; } .seg button.on { background:var(--primary); color:var(--ink); box-shadow:none; }
 .menu { border-radius:18px; } .menu button { border-radius:12px; }
 #wbar:has(> #head), #main > #head { border-bottom:0; }
 /* the chat: Pubbi talks on the paper, your words in a warm bubble, what needs you in a pink card */
@@ -924,7 +924,7 @@ dialog::backdrop { background:#1c192052; backdrop-filter:blur(3px); }
 .prefs .body { padding:16px 32px 24px; } .prefs .sc, .prefs .box, :is(#dlg2, #dlgc) .sc { background:var(--card); border:2px solid var(--line); border-radius:22px; } .prefs .sc { padding:8px 20px; } .prefs .fold > .sc { background:none; border:0; padding:0; }
 .prefs .opt-row { padding:12px 0; border-bottom-width:1.5px; }
 :is(#dlg, #dlg2, #dlgc) :is(input:not([type=range], [type=checkbox], [type=radio]), select, textarea, .selbtn) { border:2px solid var(--line); background-color:var(--card); border-radius:14px; font-size:15px; } .prefs input.mono { font-family:inherit; }
-.prefs .ssearch { border-radius:99px; } .prefs .sfoot { border-top:2px solid var(--line); padding:12px 20px; font-size:15px; } .prefs .sfoot .btn.btn { padding:8px 18px; font-size:14px; }
+.prefs .ssearch { border-radius:var(--r); } .prefs .sfoot { border-top:2px solid var(--line); padding:12px 20px; font-size:15px; } .prefs .sfoot .btn.btn { padding:8px 18px; font-size:14px; }
 #dlg .dscroll > .row { background:var(--bg); }
 dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filter:none; border:2px solid var(--line); border-radius:28px; box-shadow:0 24px 60px #1c19202e; } .tview .tvh { height:48px; padding-left:22px; border-bottom:2px solid var(--line); font:600 16px var(--head); } .tview pre { padding:16px 22px; }
 /* the pie in the AI chip: sized to the chip's text, so it sits inside the pill instead of filling its height */
@@ -987,3 +987,4 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 @keyframes jbounce { 0%, 100% { translate:0 -2px; } 50% { translate:0 3px; } } @keyframes jbounceup { 0%, 100% { translate:0 2px; } 50% { translate:0 -3px; } }
 @media (prefers-reduced-motion: reduce) { #jump > svg { animation:none !important; } }
 .simple #log .crow.claude:has(#pvbox) > .av { visibility:hidden; } /* the preview spans the avatar column: its Pubbi avatar peeked out under the address row */
+#worktext .wtm, #jump .wtm { margin-left:10px; opacity:.65; font-variant-numeric:tabular-nums; } /* the time beside the state, set apart by space and tone, no divider */

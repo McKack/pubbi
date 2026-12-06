@@ -112,7 +112,7 @@ function workTick() {
   const draw = () => { const rows = runRows(), now = Date.now();
     $('log').querySelectorAll('.tl > div.run').forEach(x => !rows.includes(x) && x.classList.remove('run'));
     for (const r of rows) { r.classList.add('run'); r.dataset.t = mmss(now - Math.min(...r._es.filter(e => PEND[cur].has(e.id)).map(e => PEND[cur].get(e.id)))); }
-    const d = doing[cur] || {text: 'Thinking', t: now}, hd = turnHead();
+    TURN0[cur] ||= now; const d = doing[cur] || {text: 'Thinking', t: TURN0[cur]}, hd = turnHead(); // a turn resumed after a restart has no start seen: it counts from now (was 0:00 for ever)
     let sa = $('stickav'); // #232 one sticky avatar for the newest head row
     if (hd && !sa) { sa = Object.assign(document.createElement('div'), {id: 'stickav'}); sa.innerHTML = '<span class="tav"><svg class="av"><use href="#i-logo"/></svg></span>'; }
     if (hd && sa.nextElementSibling !== hd) { hd.before(sa); // overlay the row's own avatar (reply rows sit indented + raised): measure unstuck, once per new head
@@ -126,7 +126,7 @@ function workTick() {
     $('log').querySelectorAll('.tav.on').forEach(x => x !== av && x.classList.remove('on'));
     av?.classList.toggle('on', !!busy[cur]); if (av) av.dataset.t = mmss(now - (TURN0[cur] || d.t)); // #225 ring + turn timer whenever busy
     $('workpill').hidden = !busy[cur] || !$('handpill').hidden;
-    $('worktext').textContent = `${rows.length ? 'Thinking' : d.text} | ${mmss(now - (TURN0[cur] || d.t))}`; jumpTxt(); }; // #260 pill = same turn total as the avatar badge, never resets per step
+    { const h = `${esc(rows.length ? 'Thinking' : d.text)}<span class="wtm">${mmss(now - (TURN0[cur] || d.t))}</span>`; if ($('worktext')._h !== h) $('worktext').innerHTML = $('worktext')._h = h; } jumpTxt(); }; // #260 pill = same turn total as the avatar badge, never resets per step
   if (on && !workT) { draw(); workT = setInterval(draw, 1000); }
   if (!on && workT) { clearInterval(workT); workT = null; }
   if (on) draw(); else { $('log').querySelectorAll('.tl > div.run, .tav.on').forEach(x => x.classList.remove('run', 'on')); $('skel').classList.remove('hd'); $('log').querySelectorAll('.crow.stick').forEach(x => x.classList.remove('stick')); $('stickav')?.remove(); jumpTxt(); }
