@@ -563,8 +563,8 @@ function prevMove(e) { if (!PVFLOAT || PVSIDE || e.target.closest('button, input
   dragOn(e, ev => { Object.assign(PVBOX.style, {left: Math.max(0, Math.min(innerWidth - 160, ev.clientX - dx)) + 'px', top: Math.max(0, Math.min(innerHeight - 80, ev.clientY - dy)) + 'px', right: 'auto'}); syncWeb(); }); }
 function prevSize(e) { const r = PVBOX.getBoundingClientRect();
   dragOn(e, ev => { Object.assign(PVBOX.style, {left: r.left + 'px', top: r.top + 'px', right: 'auto', width: Math.max(360, Math.min(innerWidth - r.left, ev.clientX - r.left + 10)) + 'px', height: Math.max(300, Math.min(innerHeight - r.top, ev.clientY - r.top + 10)) + 'px'}); syncWeb(); }); }
-/* preview mode: while a page is live, the preview takes the chat area's left and the same chat (log + composer) narrows into a column
-   on its right, like the File viewer. PVFLOAT stays true meanwhile: everything that treats the preview as outside the chat holds. */
+/* preview mode: while a page is live, the same chat (log + composer) narrows into a column on the left and the preview takes the middle,
+   Tasks on the right, like the File viewer. PVFLOAT stays true meanwhile: everything that treats the preview as outside the chat holds. */
 let PVSIDE = false, PVPANELS = null;
 const pvSideOk = () => { try { return localStorage.pvside !== '0'; } catch { return true; } }; // the user put it back in the chat: stays so
 function prevSide(on, quiet) {
@@ -583,7 +583,7 @@ function prevSide(on, quiet) {
 // the preview's top row: where it sits. Beside the chat: back into it. In the chat: beside it (when there is room) or floating. Floating: back.
 const pvPlaceBtns = () => PVSIDE ? `<button class="ib" title="Put the preview back in the chat" onclick="prevSideSet(false)">${icon('wrest')}</button>`
   : PVFLOAT ? `<button class="ib on" title="Put the preview back in the chat" onclick="prevFloat()">${icon('wrest')}</button>`
-  : `<button class="ib" title="Beside the chat: the page on the left, the chat on the right" onclick="prevSideSet(true)">${icon('panel')}</button><button class="ib" title="Float the preview over the app: move it and try any size" onclick="prevFloat()">${icon('expand')}</button>`;
+  : `<button class="ib" title="Beside the chat: the chat on the left, the page in the middle, Tasks on the right" onclick="prevSideSet(true)">${icon('panel')}</button><button class="ib" title="Float the preview over the app: move it and try any size" onclick="prevFloat()">${icon('expand')}</button>`;
 // the user's choice from the preview's top row
 function prevSideSet(on) { try { localStorage.pvside = on ? '1' : '0'; } catch {} if (!on) return prevSide(false); if (PVFLOAT) prevFloat(false, true); prevSide(true); }
 // on while the open project's preview shows a page, the chat view is on, and there is room for both (called by syncWeb)
