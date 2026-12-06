@@ -1040,7 +1040,7 @@ function lookPage() {
 }
 // what Pubbi offers when the AI asks to fill in a form (Rust details.rs): on this PC only, remembered from a fill's "Remember", changed or forgotten here
 const DKINDS = [['full_name', 'Full name'], ['given_name', 'First name'], ['family_name', 'Last name'], ['email', 'Email'], ['phone', 'Phone'], ['company', 'Company'], ['org_number', 'Organisation number'], ['vat', 'VAT number'],
-  ['job_title', 'Job title'], ['address', 'Street address'], ['address2', 'Address line 2'], ['postal_code', 'Postal code'], ['city', 'City'], ['region', 'State or region'], ['country', 'Country'], ['website', 'Website'], ['username', 'Username']];
+  ['job_title', 'Job title'], ['address', 'Street address'], ['address2', 'Address line 2'], ['address3', 'Address line 3'], ['postal_code', 'Postal code'], ['city', 'City'], ['region', 'State or region'], ['country', 'Country'], ['website', 'Website'], ['username', 'Username']];
 let DETS = null;
 function detailsPage() {
   if (!DETS) { call('details_list').then(l => { DETS = Object.fromEntries(l.map(([k, , v]) => [k, v])); inPart() ? partsDraw() : openSettings('details'); }).catch(() => DETS = {}); return skel(60, 'b100'); }

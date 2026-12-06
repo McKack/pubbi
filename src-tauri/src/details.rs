@@ -15,6 +15,7 @@ pub(crate) const KINDS: &[(&str, &str, &str, &str)] = &[
     ("org_number", "Organisation number", "", r"org(ani[sz]ation)?.?(number|nr|no\b)|company.?(number|reg)|registration.?(number|no)|business.?(id|number)|organisasjonsn"),
     ("company", "Company", "organization", r"company|business.?name|organi[sz]ation|\bfirma|bedrift|selskap|legal.?name"),
     ("job_title", "Job title", "organization-title", r"job.?title|\btitle\b|stilling"),
+    ("address3", "Address line 3", "address-line3", r"address.?(line)?.?3"),
     ("address2", "Address line 2", "address-line2", r"address.?(line)?.?2|apartment|\bapt\b|suite|c/o"),
     ("address", "Street address", "street-address address-line1", r"address|street|adresse|gateadr"),
     ("postal_code", "Postal code", "postal-code", r"\bzip|postal|post.?code|postnummer|postnr"),
@@ -36,8 +37,9 @@ pub(crate) fn kind_of(label: &str, ac: &str, id: &str, ty: &str) -> Option<&'sta
     let tok = ac.split_whitespace().filter(|t| !["shipping", "billing", "home", "work", "mobile", "on", "off"].contains(t) && !t.starts_with("section-")).last().unwrap_or("");
     if !tok.is_empty() { if let Some(k) = KINDS.iter().find(|k| k.2.split(' ').any(|x| x == tok)) { return Some(k.0) } }
     match ty { "email" => return Some("email"), "tel" => return Some("phone"), "url" => return Some("website"), _ => {} }
-    let words = format!("{label} {id}").to_lowercase().replace(['_', '-'], " ");
-    KINDS.iter().find(|k| regex::Regex::new(k.3).is_ok_and(|r| r.is_match(&words))).map(|k| k.0)
+    // what the user reads decides first: Apple's City field has "address" in its id, and "address" comes before "city" here
+    let find = |w: &str| { let w = w.to_lowercase().replace(['_', '-'], " "); KINDS.iter().find(|k| regex::Regex::new(k.3).is_ok_and(|r| r.is_match(&w))).map(|k| k.0) };
+    find(label).or_else(|| find(&format!("{label} {id}")))
 }
 pub(crate) fn title(key: &str) -> &'static str { KINDS.iter().find(|k| k.0 == key).map(|k| k.1).unwrap_or("") }
 
@@ -156,6 +158,11 @@ mod tests {
         assert_eq!(kind_of("Business name", "", "", "text"), Some("company"));
         assert_eq!(kind_of("Address line 2", "", "", "text"), Some("address2"));
         assert_eq!(kind_of("Street", "", "", "text"), Some("address"));
+        // App Store Connect's trader address: the label wins over an id that says "address"
+        assert_eq!(kind_of("City", "", "addressCity", "text"), Some("city"));
+        assert_eq!(kind_of("State or Province", "", "address-state", "text"), Some("region"));
+        assert_eq!(kind_of("Address 3", "", "addressLine3", "text"), Some("address3"));
+        assert_eq!(kind_of("Address 1", "", "addressLine1", "text"), Some("address"));
         assert_eq!(kind_of("", "", "first_name", "text"), Some("given_name"));
         assert_eq!(kind_of("Name", "", "", "text"), Some("full_name"));
         assert_eq!(kind_of("Work email", "", "", "email"), Some("email"));
