@@ -596,13 +596,8 @@ async function webElse(btn) { BROWSERS ||= await call('browsers');
 async function drawWeb() {
   const chat = webSimple(), host = chat ? PVBOX : $('rbody'), end0 = atEnd(); if (chat) { if (!webUp()) return; if ($('rbody').querySelector('#web')) $('rbody').replaceChildren(); }
   BROWSERS ||= await call('browsers');
-  // only this project's own server: from its build log, else one that runs out of its folder (found below); else an empty page
-  let url = webUrl[cur] || '';
-  if (webUrl[cur] === undefined) { const at = await call('web_at', {pid: cur}).catch(() => null); if (at && !localPort(at)) url = webUrl[cur] = webNav[cur] = at; } /* undefined = never known (''= it stopped) */ // the AI's browser still shows a page (the chat reloaded or never knew): that, not 'nothing running'
-  if (!url && webUrl[cur] === undefined && !WEBAI[cur]) webAiAt(cur, webAiLog(cur)); // not learned yet: the AI's last page from the chat (its browser steps print '<url>')
-  if (!url && webUrl[cur] === undefined && WEBAI[cur]) url = webUrl[cur] = WEBAI[cur]; // Pubbi restarted, so its browser closed: the site the AI was on opens again (sign-ins are kept), not 'Previous session stopped'
-  if (!url) { url = (builds[cur]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || ''; if (url) webUrl[cur] = webAuto[cur] = url; }
-  if (chat && url) { const l = logs[cur] || [], i = l.findLastIndex(x => x.part === 'preview'); if (i >= 0 && i < l.length - 1) { l.push(l.splice(i, 1)[0]); saveLog(cur); } pvPin(); } // running: it is the newest thing in the chat
+  const url = await pvUrl(cur);
+  if (chat && url) pvToEnd(cur);
   if (url && cur && PVRAN[cur] !== url) { PVRAN[cur] = url; localStorage.pvran = JSON.stringify(PVRAN); } // so a restart later says "Previous session stopped"
   const opts = BROWSERS.flatMap(b => (b.profiles.length ? b.profiles : [{dir: '', name: 'default'}]).map(p =>
     `<option value='${esc(JSON.stringify([b.exe, p.dir]))}'>${esc(b.name)} | ${esc(p.name)}${p.user ? ' (' + esc(p.user) + ')' : ''}</option>`)).join('');
@@ -651,9 +646,38 @@ const prevH = () => { const l = $('log'), w = PVBOX.querySelector('#web, .phone'
 let PVRAN = {}; try { PVRAN = JSON.parse(localStorage.pvran || '{}'); } catch {}
 // the last site the AI worked on per project (not its own local app): kept across restarts so the preview can open it again
 let WEBAI = {}; try { WEBAI = JSON.parse(localStorage.webai || '{}'); } catch {}
-// the site of the AI's newest browser step in the chat (its steps print 'Title <url>'), within the last 400 entries
-const webAiLog = pid => { const l = logs[pid] || []; for (let i = l.length - 1, n = 0; i >= 0 && n < 400; i--, n++) { const e = l[i], u = e.kind === 'out' && /^[^\n]{0,160} <(https?:\/\/[^>\s]+)>/.exec(e.text || '')?.[1];
-  if (u && !localPort(u) && !/^chrome-error/.test(u)) return u; } return ''; };
+// The address the preview shows, first match wins:
+//   1. the one it has (webUrl; '' = the app stopped, undefined = never known),
+//   2. the page the AI's browser shows now (it outlives a page reload),
+//   3. the AI's last site (remembered, or from its browser steps in the chat): Pubbi restarted, so its browser closed,
+//   4. the project's own app from its build log.
+async function pvUrl(pid) {
+  if (webUrl[pid]) return webUrl[pid];
+  if (webUrl[pid] === undefined) {
+    const now = await call('web_at', {pid}).catch(() => null);
+    if (now && !localPort(now)) return webUrl[pid] = webNav[pid] = now;
+    if (!WEBAI[pid]) webAiAt(pid, webAiLog(pid));
+    if (WEBAI[pid]) return webUrl[pid] = WEBAI[pid];
+  }
+  const own = (builds[pid]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || '';
+  if (own) webUrl[pid] = webAuto[pid] = own;
+  return own;
+}
+// a running preview is the newest thing in the chat: messages go in above it
+function pvToEnd(pid) {
+  const l = logs[pid] || [], i = l.findLastIndex(x => x.part === 'preview');
+  if (i >= 0 && i < l.length - 1) { l.push(l.splice(i, 1)[0]); saveLog(pid); }
+  pvPin();
+}
+// the site of the AI's newest browser step in the chat (each step prints 'Title <url>'), within the last 400 entries
+function webAiLog(pid) {
+  const l = logs[pid] || [];
+  for (let i = l.length - 1; i >= 0 && i >= l.length - 400; i--) {
+    const e = l[i], u = e.kind === 'out' && /^[^\n]{0,160} <(https?:\/\/[^>\s]+)>/.exec(e.text || '')?.[1];
+    if (u && !localPort(u) && !u.startsWith('chrome-error')) return u;
+  }
+  return '';
+}
 const webAiAt = (pid, u) => { if (!u || u === 'about:blank' || localPort(u) || WEBAI[pid] === u) return; WEBAI[pid] = u; try { localStorage.webai = JSON.stringify(WEBAI); } catch {} };
 const PVBOOT = Date.now();
 // a preview from an earlier app run or session counts as "ran" (seen before the preview is replaced, see webShow)
