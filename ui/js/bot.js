@@ -193,7 +193,7 @@ function botTick() {
   BOTHTML = h; $('bottext').innerHTML = h; $('botbub').classList.toggle('off', !h); $('botbub').classList.toggle('cloud', !!th);
   // the clicked-open notifications list floats above Pubbi, detached from the chat flow, so opening it never pushes the chat
   const float = BOTLIST, bb = $('botbub'); bb.classList.toggle('float', float); const sv = $('botsvg');
-  if (float) { bb.style.left = Math.max(0, sv.offsetWidth - 6) + 'px'; bb.style.bottom = Math.round(sv.offsetHeight * 0.5) + 'px'; } // beside Pubbi and lifted clear of him, tail pointing down at him
+  if (float) { bb.style.left = (sv.offsetLeft + sv.offsetWidth + 10) + 'px'; bb.style.bottom = '24px'; } // same spot as the in-flow bubble: just past Pubbi, tail by his head, but out of the chat flow
   else { bb.style.left = bb.style.bottom = ''; }
   botOutline();
 }
