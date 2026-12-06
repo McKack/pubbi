@@ -584,7 +584,14 @@ PVBOX.addEventListener('click', e => { const t = e.target, v = prevOf(cur), r = 
 function prevSend() { const v = prevOf(cur), l = v.list.filter(x => x.text.trim()); if (!l.length) return; const pages = [...new Set(l.map(x => x.url))];
   const say = l.map((x, i) => `${i + 1}. “${x.label}”: ${x.text.trim()}${x.sel ? ` (\`${x.sel}\`${pages.length > 1 ? ' on ' + x.url : ''})` : ''}`).join('\n');
   v.list = []; v.seq = 0; v.on = false; call('web_pick', {pid: cur, a: {do: 'pick', on: false}}).catch(() => {}); prevDraw(); sayNow(`About the preview (${pages[0]}):\n${say}`); }
-async function webElse(btn) { BROWSERS ||= await call('browsers'); menuAt(btn, BROWSERS.flatMap(b => (b.profiles.length ? b.profiles : [{dir: '', name: 'default'}]).map(p => ({label: b.name, hint: p.name, run: () => call('open_in_browser', {exe: b.exe, profile: p.dir, url: webUrl[cur] || ''}).catch(e => toast(String(e), 'err'))})))); }
+// open the current page in the user's own browser, where they are usually already signed in. The default one leads (one click);
+// a non-Chromium default (Firefox, Safari) opens through the OS handler (open_default). Nothing is copied: the user acts there.
+const openMine = b => { const u = webUrl[cur] || ''; return (b.os ? call('open_default', {url: u}) : call('open_in_browser', {exe: b.exe, profile: (b.profiles[0] || {}).dir || '', url: u})).catch(e => toast(String(e), 'err')); };
+async function webElse(btn) { BROWSERS ||= await call('browsers');
+  const def = BROWSERS.find(b => b.default), rest = BROWSERS.filter(b => !b.default);
+  const one = b => (b.profiles?.length > 1 ? b.profiles : [b.profiles?.[0] || {dir: '', name: ''}]).map(p =>
+    ({label: b.name, hint: p.name || (b.default ? 'your default' : ''), check: !!b.default, run: () => openMine({...b, profiles: [p]})}));
+  menuAt(btn, [{title: 'Open this page in my browser'}, ...(def ? one(def) : []), ...(def && rest.length ? ['-'] : []), ...rest.flatMap(one)]); }
 async function drawWeb() {
   const chat = webSimple(), host = chat ? PVBOX : $('rbody'), end0 = atEnd(); if (chat) { if (!webUp()) return; if ($('rbody').querySelector('#web')) $('rbody').replaceChildren(); }
   BROWSERS ||= await call('browsers');
@@ -612,7 +619,7 @@ async function drawWeb() {
   host.innerHTML = `<div class="row pvhead" style="margin-bottom:8px" onpointerdown="prevMove(event)"><button class="ib" id="wgo" title="Reload" onclick="webGo()">${icon('refresh')}</button>
     <span class="wbar grow${url ? '' : ' idle'}"><input id="wurl" class="sel${url ? ' mono' : ''}" value="${esc(url)}" placeholder="${url ? '' : esc(idle.text)}" onkeydown="if(event.key==='Enter')webGo()"
       oninput="const g = this.value !== webUrl[cur]; $('wgo').innerHTML = icon(g ? 'go' : 'refresh'); $('wgo').title = g ? 'Go' : 'Reload'; this.parentElement.classList.toggle('typed', !!this.value)">${url || chat ? '' : idle.btn}</span>
-    <span class="seg"><button class="${webPhone ? '' : 'on'}" title="Desktop" onclick="webPhone=false; drawWeb()">${icon('monitor')}</button><button class="${webPhone ? 'on' : ''}" title="Phone" onclick="webPhone=true; drawWeb()">${icon('phone')}</button></span>${chat ? `<button class="ib${PVFLOAT ? ' on' : ''}" title="${PVFLOAT ? 'Put the preview back in the chat' : 'Float the preview over the app: move it and try any size'}" onclick="prevFloat()">${icon(PVFLOAT ? 'wrest' : 'expand')}</button><button class="ib" title="Open in another browser" onclick="webElse(this)">${icon('go')}</button><button class="ib" title="Close the preview" onclick="prevClose()">${icon('x')}</button>` : ''}</div>
+    <span class="seg"><button class="${webPhone ? '' : 'on'}" title="Desktop" onclick="webPhone=false; drawWeb()">${icon('monitor')}</button><button class="${webPhone ? 'on' : ''}" title="Phone" onclick="webPhone=true; drawWeb()">${icon('phone')}</button></span>${chat ? `<button class="ib${PVFLOAT ? ' on' : ''}" title="${PVFLOAT ? 'Put the preview back in the chat' : 'Float the preview over the app: move it and try any size'}" onclick="prevFloat()">${icon(PVFLOAT ? 'wrest' : 'expand')}</button><button class="ib" title="Open this page in my own browser (where I am already signed in)" onclick="webElse(this)">${icon('go')}</button><button class="ib" title="Close the preview" onclick="prevClose()">${icon('x')}</button>` : ''}</div>
     ${phone}${webPhone ? `<div class="phone"><div class="screen"><div class="sbar"><b id="ptime">${new Date().toTimeString().slice(0, 5)}</b><i class="cam"></i><span class="bat"></span></div>
       <div id="web"></div></div></div>` : chat ? `<div class="mon${url ? ' on' : ''}">${url ? '<div id="web"></div>' : `<div id="webidle"><p>${esc(idle.text)}</p>${idle.btn}</div>`}<span class="mchin"><b>Pubbi</b><i class="mled" title="${url ? 'Running' : 'Not running'}"></i></span></div>` : url ? `<div id="web"></div>` : `<div id="webnone">${webNone()}</div>`}`
     + (chat && PVFLOAT ? `<small class="dim pvsize" id="pvsize"></small><div class="pvgrip" title="Drag to resize" onpointerdown="prevSize(event)"></div>` : '')
@@ -706,8 +713,8 @@ let webScroll = 0; $('log').addEventListener('scroll', () => { if (webSimple() &
 setInterval(syncWeb, 250);
 function openIn() {
   const v = $('bsel').value; if (!v) return;
-  const [exe, profile] = JSON.parse(v);
-  call('open_in_browser', {exe, profile, url: $('wurl').value}).catch(alert);
+  const [exe, profile] = JSON.parse(v), url = $('wurl').value;
+  (exe ? call('open_in_browser', {exe, profile, url}) : call('open_default', {url})).catch(e => toast(String(e), 'err')); // no exe = the OS default handler (Firefox/Safari)
 }
 
 // .env: keys shown, values masked until revealed

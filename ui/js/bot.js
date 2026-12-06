@@ -151,8 +151,9 @@ function botNotes() {
     return `<div class="bn${fresh.includes(n) ? '' : ' seen'}"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}${n.pid && P(n.pid) && n.pid !== cur ? `<small class="dim">${esc(P(n.pid).name)}</small>` : ''}</span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}</div>`; };
   const left = old.length - BOTOLD;
   return (BOTLIST ? head : '') + (BOTLIST && !fresh.length ? `<div class="bn dim"><span>${icon('check')}</span><span class="grow">${BOTCLR || 'Nothing new.'}</span></div>` : '') + `<div class="bnl">${fresh.map(row).join('')}${BOTOLD && old.length ? '<div class="bnold">Seen before</div>' + old.slice(0, BOTOLD).map((n, k) => row(n, fresh.length + k)).join('') : ''}</div>`
-    + (left > 0 ? `<button class="btn ghost sm" data-b="old">Older ones… (${left})</button>` : '') + (more > 0 ? `<button class="btn ghost sm" data-b="list">${more} more…</button>` : '')
-    + (BOTLIST && NOTES.length ? `<button class="btn ghost sm" data-b="clr">${icon('trash')}Clear all</button>` : ''); }
+    + (() => { const opt = (left > 0 ? `<button class="btn ghost sm bnopt" data-b="old">Older ones… (${left})</button>` : '') + (more > 0 ? `<button class="btn ghost sm bnopt" data-b="list">${more} more…</button>` : '')
+        + (BOTLIST && NOTES.length ? `<button class="btn ghost sm bnopt" data-b="clr">${icon('trash')}Clear all</button>` : '');
+      return opt ? `<div class="bnfoot">${opt}</div>` : ''; })(); } // optional actions: one row, pushed right, faded accent
 function botText() { const sim = document.body.classList.contains('simple');
   if (BOTM === 'News') return botNotes();
   if (BOTM === 'Yours') return '<b>This step is yours.</b> I point at it in the page and see when it is done.';

@@ -221,7 +221,14 @@ pub(crate) fn save_as(to: String, from: Option<String>, text: Option<String>) ->
 
 #[tauri::command(async)]
 pub(crate) fn browsers() -> Value {
-    json!(store::browsers())
+    json!(store::browsers_marked())
+}
+
+/// Open a page in the user's OS default browser (where they are usually already signed in). Opener plugin, http(s) only.
+#[tauri::command(async)]
+pub(crate) fn open_default(url: String) -> R<()> {
+    if !url.starts_with("http://") && !url.starts_with("https://") { return Err("http(s) links only".into()); }
+    tauri_plugin_opener::open_url(url.as_str(), None::<&str>).map_err(|e| format!("your browser didn't open: {e}"))
 }
 
 #[tauri::command(async)]

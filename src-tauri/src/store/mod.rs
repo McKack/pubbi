@@ -810,6 +810,29 @@ pub const MIN_SCORE: u64 = 75;
 
 /// Installed Chromium browsers and their profiles (from each one's "Local State").
 /// [{name, exe, profiles: [{dir, name}]}]
+/// The name of the OS default browser ("Chrome", "Edge", "Firefox", "Brave", "Safari"...), best effort, for a one-click
+/// "open in my browser" where the user is already signed in. Empty if it can't be told; the UI then just says "my browser".
+pub fn default_browser() -> String {
+    let prog = if cfg!(windows) {
+        // the user's own choice lives in HKCU UserChoice (ProgId like ChromeHTML, MSEdgeHTM, FirefoxURL, BraveHTML)
+        let key = r"HKCU\Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice";
+        std::process::Command::new("reg").args(["query", key, "/v", "ProgId"]).output().ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+    } else if cfg!(target_os = "macos") {
+        std::process::Command::new("sh").args(["-c",
+            "defaults read com.apple.LaunchServices/com.apple.launchservices.secure 2>/dev/null | grep -A2 https | grep LSHandlerRoleAll"]).output().ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+    } else {
+        std::process::Command::new("xdg-settings").args(["get", "default-web-browser"]).output().ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default()
+    }.to_ascii_lowercase();
+    for (key, name) in [("firefox", "Firefox"), ("brave", "Brave"), ("msedge", "Edge"), ("edge", "Edge"),
+                        ("chromium", "Chromium"), ("chrome", "Chrome"), ("safari", "Safari"), ("opera", "Opera"), ("vivaldi", "Vivaldi")] {
+        if prog.contains(key) { return name.to_string(); }
+    }
+    String::new()
+}
+
 pub fn browsers() -> Vec<serde_json::Value> {
     let h = dirs::home_dir().unwrap_or_default();
     let local = dirs::data_local_dir().unwrap_or_default();
@@ -839,6 +862,16 @@ pub fn browsers() -> Vec<serde_json::Value> {
                                                "user": i["user_name"].as_str().unwrap_or("")})).collect();
         Some(serde_json::json!({"name": name, "exe": exe.to_string_lossy(), "data": data.to_string_lossy(), "profiles": profiles}))
     }).collect()
+}
+/// browsers() with the OS default marked (`"default": true`) so the UI can offer that one as the one-click choice.
+pub fn browsers_marked() -> Vec<serde_json::Value> {
+    let def = default_browser();
+    let mut v = browsers();
+    let mut hit = false;
+    for b in &mut v { if !def.is_empty() && b["name"] == def.as_str() { b["default"] = serde_json::Value::Bool(true); hit = true; } }
+    // default is a non-Chromium browser (Firefox/Safari): still let the UI offer it, opened through the OS handler
+    if !def.is_empty() && !hit { v.insert(0, serde_json::json!({"name": def, "exe": "", "data": "", "profiles": [], "default": true, "os": true})); }
+    v
 }
 
 /// Phone push through ntfy.sh (free, no account): the topic is the only secret.
