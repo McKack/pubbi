@@ -59,7 +59,8 @@ pub(super) fn loaded(v: &Webview) {
     tauri::async_runtime::spawn(async move {
         let login = eval(&v, LOGIN).await.ok().and_then(|x| x.as_bool()).unwrap_or(false);
         let key = site(&host);
-        with(|s| {
+        let k2 = key.clone();
+        with(move |s| { let key = k2;
             match (s.get_mut(&key), login) {
                 (None, true) => { lock(&PENDING).get_or_insert_default().insert(key); return }
                 (None, false) => { if !lock(&PENDING).get_or_insert_default().remove(&key) { return }
@@ -69,8 +70,37 @@ pub(super) fn loaded(v: &Webview) {
             }
             save(s);
         });
+        // a signed-in page of a known site: its sign-in must outlive Pubbi
+        let known = with(|s| s.get(&key).is_some_and(|e| e.ok && !e.off));
+        if known && !login { keep_cookies(&v, &key).await; }
     });
 }
+
+/// How long a kept sign-in lasts without a visit (every visit, also keep-alive's, renews it).
+const KEEP_DAYS: u64 = 30;
+
+/// Sites like Apple sign in with session cookies (no end date) unless "Keep me signed in" is ticked, and the browser drops
+/// those when it closes: every Pubbi restart signed the user out. For a site they signed in to, those cookies get an end date,
+/// so the sign-in survives a restart like a ticked "Keep me signed in". Only that site's cookies; the values never leave the browser.
+#[cfg(windows)]
+async fn keep_cookies(v: &Webview, site: &str) {
+    let Ok(all) = cdp(v, "Network.getAllCookies", json!({})).await else { return };
+    let until = (now() + KEEP_DAYS * 86400) as f64;
+    for c in all["cookies"].as_array().into_iter().flatten() {
+        if c["session"] != true { continue }
+        let domain = c["domain"].as_str().unwrap_or("");
+        let bare = domain.trim_start_matches('.');
+        if bare != site && !bare.ends_with(&format!(".{site}")) { continue }
+        let mut kept = json!({"name": c["name"], "value": c["value"], "path": c["path"], "secure": c["secure"], "httpOnly": c["httpOnly"], "expires": until});
+        if domain.starts_with('.') { kept["domain"] = json!(domain); } // a cookie for the whole site
+        else { kept["url"] = json!(format!("https://{bare}{}", c["path"].as_str().unwrap_or("/"))); } // one host only: stays so
+        if let Some(s) = c["sameSite"].as_str() { kept["sameSite"] = json!(s); }
+        if let Some(s) = c["partitionKey"].as_object() { kept["partitionKey"] = json!(s); }
+        let _ = cdp(v, "Network.setCookie", kept).await;
+    }
+}
+#[cfg(not(windows))]
+async fn keep_cookies(_v: &Webview, _site: &str) {}
 
 /// The loop: a minute after start, then every half hour, visit what went stale.
 pub(crate) fn start(app: AppHandle) {
@@ -102,6 +132,7 @@ async fn pass(app: &AppHandle, all: bool) -> Result<usize, String> {
             break;
         }
         let Some(login) = login else { continue }; // didn't load (offline): try again next round
+        if !login { keep_cookies(&v, &key).await; } // still signed in: the sign-in's end date moves on
         let gone = with(|s| { let Some(e) = s.get_mut(&key) else { return false };
             let was = e.ok; e.ok = !login; if !login { e.seen = now(); } save(s); was && login });
         if gone { emit(app, "keepalive", json!({"site": key, "ok": false})); }
