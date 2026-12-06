@@ -192,8 +192,9 @@ function botTick() {
   const th = h && sim && busy[cur] && /^(Working|Thinking|Nervous)$/.test(BOTM); $('bottext').setAttribute('aria-live', th ? 'off' : 'polite');
   BOTHTML = h; $('bottext').innerHTML = h; $('botbub').classList.toggle('off', !h); $('botbub').classList.toggle('cloud', !!th);
   // the clicked-open notifications list floats above Pubbi, detached from the chat flow, so opening it never pushes the chat
-  const float = BOTLIST, bb = $('botbub'); bb.classList.toggle('float', float); const sv = $('botsvg');
-  if (float) { bb.style.left = (sv.offsetLeft + sv.offsetWidth + 10) + 'px'; bb.style.bottom = '24px'; } // same spot as the in-flow bubble: just past Pubbi, tail by his head, but out of the chat flow
+  const float = BOTLIST, bb = $('botbub'); bb.classList.toggle('float', float);
+  // position just past Pubbi (an SVG, so no offsetLeft/Width: measure with rects) and low, tail by his head, but out of the chat flow
+  if (float) { const sr = $('botsvg').getBoundingClientRect(), rr = $('botrow').getBoundingClientRect(); bb.style.left = Math.round(sr.right - rr.left + 10) + 'px'; bb.style.bottom = '24px'; }
   else { bb.style.left = bb.style.bottom = ''; }
   botOutline();
 }
