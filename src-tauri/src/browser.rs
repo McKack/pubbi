@@ -94,7 +94,25 @@ fn ensure(app: &AppHandle, pid: &str, url: &tauri::Url, at: Option<[f64; 4]>) ->
             tauri::webview::NewWindowResponse::Deny
         });
     let v = app.get_window("main").ok_or("no main window")?.add_child(b, P::new(x, y), Z::new(w, h)).map_err(e)?;
+    remember_logins(&v);
     Ok((v, true))
+}
+
+/// Like a normal browser: it offers to save a password and fills it (and the email) next time, so a sign-in is one click.
+/// The saved passwords stay in the browser's own profile; the AI never sees them.
+fn remember_logins(v: &Webview) {
+    #[cfg(windows)]
+    let _ = v.with_webview(|pw| unsafe {
+        use windows_core::Interface;
+        let Ok(core) = pw.controller().CoreWebView2() else { return };
+        let Ok(set) = core.Settings() else { return };
+        if let Ok(s4) = set.cast::<webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings4>() {
+            let _ = s4.SetIsPasswordAutosaveEnabled(true);
+            let _ = s4.SetIsGeneralAutofillEnabled(true);
+        }
+    });
+    #[cfg(not(windows))]
+    let _ = v;
 }
 
 /// The Browser tab's placeholder of project `pid`: rect None → hide. nav → load url (else only move/resize).
@@ -152,7 +170,7 @@ pub(crate) fn forget(app: &AppHandle, pid: &str) {
 pub(crate) fn tool() -> Value {
     json!({"name": "browser", "description": "The project's own browser, shown to the user in the Browser tab: use it to open, use and check web pages \
       (your own work after a change, or a site). `open` a url; `read` = text + numbered elements; `click` / `type` (text) on a `ref` from the last read; \
-      `key` (Enter, Escape, ArrowLeft…); on a sign-in page tick its 'Keep me signed in' or 'Remember me' box, so the sign-in lasts across restarts; `scroll` (dy); `back`; `wait` until `text` shows (max 60 s); `shot` = screenshot (Windows); \
+      `key` (Enter, Escape, ArrowLeft…); a sign-in page: this browser keeps sign-ins for every project and saves passwords, so `read` first and carry on if it is signed in already; \n      else do the steps yourself: put the account's email in with `fill`, tick 'Keep me signed in' / 'Remember me', press Continue; then ask the user in one short line \n      only for what is theirs (the password, which the browser offers to fill once saved, or a passkey, and the code on their phone), never to type the email or find the page; `scroll` (dy); `back`; `wait` until `text` shows (max 60 s); `shot` = screenshot (Windows); \
       `console` = errors and warnings (local pages); `eval` js (local pages only). \
       `fill` = a form that asks for the user's or their company's details (name, email, company, organisation number, address, phone, website…): \
       Pubbi shows the user each empty field with what he knows for it and fills it in only after their yes; new answers they type can be remembered. \
