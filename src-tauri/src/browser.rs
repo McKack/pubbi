@@ -770,6 +770,7 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
         emit(app, "webai", json!({"pid": pid, "url": u.as_str()}));
         tokio::time::sleep(Duration::from_millis(400)).await;
     }
+    emit(app, "webwork", json!({"pid": pid})); // the page scrolls the preview into view and holds it there while the AI works in it
     let v = app.get_webview(&label(pid)).ok_or("nothing is open yet: use `open` first")?;
     let l = label(pid);
     if lock(&SHOWN).as_deref() != Some(&l) && lock(&PARKED).get_or_insert_default().insert(l) {
@@ -845,6 +846,7 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
     if matches!(action, "click" | "type") { // Pubbi's cursor goes there first, so the user can follow each step
         if let Ok(ms) = page(&v, json!({"do": "cursor", "ref": a["ref"]})).await { tokio::time::sleep(Duration::from_millis(ms.as_u64().unwrap_or(0).min(1500))).await; }
     }
+    let before = if action == "click" { snapshot(&v, &here).await.ok() } else { None }; // to tell a click that missed
     let r = page(&v, json!({"do": action, "ref": a["ref"], "text": a["text"], "key": a["key"], "dy": a["dy"], "local": loc})).await?;
     if let Some(ms) = r["ms"].as_u64() { tokio::time::sleep(Duration::from_millis(ms.min(4000))).await; }
     if let Some(y) = r["yours"].as_str() {
@@ -858,8 +860,14 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
     allowed_site(app, st, pid, &now).await?;
     let after = snapshot(&v, &now).await?;
     if after == SEALED { return text(after) } // the button's own name can hold the key
-    text(format!("{}\n\n{}", hide(r["did"].as_str().unwrap_or("done")), after))
+    let missed = before.as_deref().is_some_and(|b| b == after && now == here);
+    text(format!("{}{}\n\n{}", hide(r["did"].as_str().unwrap_or("done")), if missed { MISSED } else { "" }, after))
 }
+
+/// A click after which nothing on the page changed: most often a stale ref (a menu opened since the last read) or a
+/// control that only answers a real mouse.
+const MISSED: &str = "
+Nothing on the page changed after this click: it most likely missed. Read the page again (a menu or dialog that opened since your last read gives new refs) and click the item by its new ref. Still nothing: focus it and press Enter (`key`), or point at it (`point`) so the user presses it. Don't tell the user it worked until the page shows it did.";
 
 /// The form on the page, filled with the user's yes: each empty field with what Pubbi knows for it (details.rs) or the AI's answer,
 /// shown in the chat; the user changes or unticks what they want, ticks "Remember" for new answers, and presses Fill in.

@@ -672,7 +672,14 @@ function pvFit(full) { const lr = $('log').getBoundingClientRect(); let a = lr.l
   if (full) { const l = Math.max(col.left, a + 24), w = Math.max(240, Math.min(col.right, b - 24) - l); return [Math.round(w), Math.round(l - col.left) + 'px']; } // idle: on the messages, clear of Pubbi beside them
   const w = Math.round(Math.max(320, Math.min(b - a - 48, prevH() * 1.6))); // whole px: the style keeps 3 decimals, so a fraction never matched and every check resized instead of placing the view
   return [w, Math.round(a + (b - a - w) / 2 - col.left) + 'px']; }
-function syncWeb() {
+// while the AI works in the preview it stays in view, locked: the chat's scrolling and following snap back to it (clicks go by element, never by where it sits)
+let WEBLOCK = 0; const webLock = () => { WEBLOCK = Date.now() + 15000; if (webSimple() && !PVFLOAT && !webUp()) webShow(); webHold(); };
+const webLocked = () => WEBLOCK > Date.now() && busy[cur] && webSimple() && !PVFLOAT && PVBOX.isConnected && $('log').contains(PVBOX);
+function webHold() { if (!webLocked()) return; const l = $('log'), lr = l.getBoundingClientRect(), r = PVBOX.getBoundingClientRect(), pad = 12, bot = lr.bottom - 56; // above the Thinking pill
+  const dy = r.height > bot - lr.top - pad ? r.top - lr.top - pad : r.top < lr.top + pad ? r.top - lr.top - pad : r.bottom > bot ? r.bottom - bot : 0;
+  if (Math.abs(dy) > 1) { if (typeof FOL === 'object') FOL.on = false; l.scrollTop += dy; } }
+function syncWeb() {
+  webHold();
   const el = $('web'), z = LOOK.scale / 100, r = el?.getBoundingClientRect();
   const chat = el && PVBOX.contains(el), lap = e => { const b = e.getBoundingClientRect(); return b.width > 4 && b.right > r.left + 2 && b.left < r.right - 2; };
   if (!el && webSimple() && PVBOX.isConnected && !PVFLOAT) { const [w, ml] = pvFit(true); if (PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml) { PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; } } // idle: only the address row, as wide as the messages, clear of Pubbi beside them

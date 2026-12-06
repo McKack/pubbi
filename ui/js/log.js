@@ -116,6 +116,7 @@ const atEnd = () => { if (folOn()) return FOL.on; const l = $('log'); return l.s
 let unseen = 0;
 function toEnd(stick, n = 0) {
   const l = $('log'), j = $('jump');
+  if (stick && typeof webLocked === 'function' && webLocked()) { unseen = 0; j.hidden = true; return webHold(); } // the preview is held while the AI works in it
   if (stick) { if (folOn()) { if (!FOL.on) { FOL.on = true; FOL.top = FOL.mine = l.scrollTop; } folFix(); folGo(); } else l.scrollTop = l.scrollHeight; unseen = 0; j.hidden = true; return; }
   unseen += n; j.hidden = false; jumpTxt(); /* no count: Working pill updates inflate it */
 }
