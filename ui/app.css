@@ -149,14 +149,15 @@ input[type=range] { padding:0; border:0; background:none; accent-color:var(--acc
 /* the preview floating over the app: moved by its address row, sized by the corner grip, any size */
 #pvbox.float { position:fixed; z-index:30; top:76px; right:28px; width:min(1000px, 70vw); height:min(700px, 80vh); margin:0; padding:14px 14px 18px; box-sizing:border-box; display:flex; flex-direction:column; background:var(--card); border:2px solid var(--line2); border-radius:var(--r-lg); box-shadow:var(--shadow); }
 /* preview mode (tasks.js prevSide): the live page on the chat area's left, the same chat (log + composer) as a column on its right, like the File viewer */
-body.pvside #main { display:grid; grid-template-columns:clamp(320px,27%,440px) minmax(0,1fr) var(--pr, 0px); grid-template-rows:auto minmax(0,1fr) auto; }
+body.pvside #main { display:grid; grid-template-columns:var(--pvc, clamp(320px,27%,440px)) minmax(0,1fr) var(--pr, 0px); grid-template-rows:auto minmax(0,1fr) auto; }
 body.pvside #main > #head { grid-column:1/-1; grid-row:1; }
-body.pvside #main > #pvbox.side { grid-column:2; grid-row:2/4; position:relative; inset:auto; z-index:auto; width:auto; height:auto; margin:10px 16px 16px 20px; box-shadow:none; }
+body.pvside #main > #pvbox.side { grid-column:2; grid-row:2/4; position:relative; inset:auto; z-index:auto; width:auto; height:auto; margin:10px 16px 16px 10px; box-shadow:none; }
 body.pvside #pvbox.side .pvhead { cursor:default; }
+#pvgrip { display:none; } body.pvside #pvgrip { display:block; grid-column:2; grid-row:2/4; justify-self:start; position:relative; top:auto !important; bottom:auto !important; width:8px; margin:16px 0; } /* the chat column's invisible edge, snug against the page: drag to resize, double-click for the default width */
 body.pvside #pvbox.side { background:none; border:0; padding:0; border-radius:0; }
 body.pvside #pvbox.side .mon .pvhead { margin:0 0 10px !important; --text:#ececf0; --dim:#a3a3ab; --faint:#7a7a82; --card:#26262b; --side:#222227; --line:#3a3a41; --line2:#4b4b53; --hover:#303036; --code:#26262b; color:var(--text); } /* the monitor's bezel is dark in both themes */
-body.pvside #log { grid-column:1; grid-row:2; padding-left:12px; padding-right:20px; zoom:.9; border-right:1px solid var(--line); } body.pvside #botsvg { margin-left:0; } /* room on both sides of the line: the page and Pubbi never touch it */
-body.pvside #dock { grid-column:1; grid-row:3; padding-left:12px; padding-right:20px; zoom:.9; border-right:1px solid var(--line); }
+body.pvside #log { grid-column:1; grid-row:2; padding-left:12px; padding-right:12px; zoom:.9; } body.pvside #botsvg { margin-left:0; } /* room on both sides of the line: the page and Pubbi never touch it */
+body.pvside #dock { grid-column:1; grid-row:3; padding-left:12px; padding-right:12px; zoom:.9; }
 body.pvside { --gut:48px; } #botbub .bn { flex-wrap:wrap; } #botbub .bn > .grow { flex:1 1 170px; min-width:0; } /* a narrow bubble: its button goes under the words, not beside them */ body.pvside #dock .col { padding-left:0; padding-right:0; max-width:none; } body.pvside #log .col { max-width:none; }
 body.pvside #log .crow:has(.msg.part.pv) { display:none; } /* the chat column is condensed (zoom .9) on the left, the page in the middle, the Tasks list floats in the third column (--pr) */ /* its chat row only says where it is: it is right there */
 #pvbox.float .pvhead { cursor:grab; } #pvbox.float .pvhead:active { cursor:grabbing; } #pvbox.float #web { flex:1; min-height:0; height:auto !important; } #pvbox.float #pvnotes { max-height:30%; overflow:auto; flex:none; } #pvbox.float .phone { flex:none; }

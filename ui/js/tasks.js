@@ -576,9 +576,25 @@ function prevSide(on, quiet) {
   layout(); drawRight();
   PVBOX.classList.toggle('float', on); PVBOX.classList.toggle('side', on); PVBOX.style.cssText = '';
   if (on) $('main').insertBefore(PVBOX, $('log'));
+  if (on) pvGrip();
   if (quiet) return;
   drawLog(); // off: the chat row takes the box back
   requestAnimationFrame(() => { drawWeb(); toEnd(true); });
+}
+// the chat column's width beside the page: an invisible edge like the panels' (UI.pvw, none = the default)
+function pvGrip() {
+  const set = () => document.body.style.setProperty('--pvc', UI.pvw ? UI.pvw + 'px' : '');
+  set();
+  if ($('pvgrip')) return;
+  const g = document.createElement('div');
+  g.id = 'pvgrip'; g.className = 'grip'; g.title = 'Drag to resize the chat, double-click for its default width';
+  g.ondblclick = () => { delete UI.pvw; set(); layout(); syncWeb(); };
+  g.onpointerdown = e => dragOn(e, ev => {
+    const m = $('main').getBoundingClientRect();
+    UI.pvw = Math.round(Math.max(280, Math.min(ev.clientX - m.left - 4, m.width * .5)));
+    set(); syncWeb();
+  }, () => layout());
+  $('main').append(g);
 }
 // the preview's top row: where it sits. Beside the chat: back into it. In the chat: beside it (when there is room) or floating. Floating: back.
 const pvPlaceBtns = () => PVSIDE ? `<button class="ib" title="Put the preview back in the chat" onclick="prevSideSet(false)">${icon('wrest')}</button>`
