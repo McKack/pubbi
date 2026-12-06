@@ -420,12 +420,13 @@ pub fn line(app: &AppHandle, pid: &str, kind: &str, text: &str) {
 
 /// The project's session, started on first use.
 pub fn session(app: &AppHandle, st: &Arc<State>, pid: &str) -> Arc<Live> {
+    let fresh = st.project(pid).is_none_or(|p| p.session.is_none()); // before the live lock: project() takes the config lock
     let mut map = st.live.lock().unwrap();
     if let Some(l) = map.get(pid) {
         return l.clone();
     }
     let live = Arc::new(Live::default());
-    live.first_turn.store(true, SeqCst);
+    live.first_turn.store(fresh, SeqCst); // a resumed conversation keeps its size: past the limit it hands over after this turn (a restart during a handover left it full)
     map.insert(pid.into(), live.clone());
     let (app, st, pid, l) = (app.clone(), st.clone(), pid.to_string(), live.clone());
     tauri::async_runtime::spawn(async move { run(app, st, pid, l).await });
