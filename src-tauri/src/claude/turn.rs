@@ -134,6 +134,7 @@ pub(crate) fn system_prompt(cfg: &Config, p: &Project) -> String {
         append += "\n# Team tasks\nAn issue with an assignee and the `in progress` label is taken. Before starting one, check \
             it's free and claim it (`gh issue edit N --add-assignee @me --add-label \"in progress\"`).\n";
     }
+    append += &crate::connect::prompt_part(cfg, p);
     if !p.gcp.is_empty() || !p.gaccount.is_empty() {
         append += &format!("\n# Google Cloud\ngcloud is already pointed at this project's account ({}) and Cloud project ({}) \
             through env vars: don't run `gcloud config set` or switch accounts.\n", p.gaccount, p.gcp);

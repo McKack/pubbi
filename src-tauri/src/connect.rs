@@ -72,6 +72,29 @@ fn picked(st: &State, pid: &str, kind: &str) -> Option<store::DevAcct> {
     let p = cfg.projects.iter().find(|p| p.id == pid)?;
     cfg.devs.iter().find(|d| d.kind == kind && p.devs.contains(&d.id)).cloned()
 }
+/// The system prompt's list of what this project can already reach: its service accounts (the `service` tool) and the key
+/// names in its .env (APIs and CLIs), so the AI checks these before planning a route through GitHub, the browser or the user.
+pub(crate) fn prompt_part(cfg: &store::Config, p: &store::Project) -> String {
+    let accts: Vec<String> = cfg.devs.iter().filter(|d| p.devs.contains(&d.id)).filter_map(|d| {
+        let s = svc(&d.kind)?;
+        let can = if agent_key(&d.id, s).is_some() { "the `service` tool works in it" } else { "no agent key yet" };
+        Some(format!("- {} ({}): {can}", s.name, d.name))
+    }).collect();
+    let env = store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default();
+    let mut keys: Vec<String> = store::env_parse(&env).into_iter().filter(|(_, v)| !v.is_empty()).map(|(k, _)| k).collect();
+    keys.truncate(60);
+    if accts.is_empty() && keys.is_empty() { return String::new() }
+    let mut out = "
+# What this project can already reach (check here first, before GitHub workflows, the browser or a step for the user)
+".to_string();
+    if !accts.is_empty() { out += "Connected accounts:
+"; out += &accts.join("
+"); out += "
+"; }
+    if !keys.is_empty() { out += &format!("Keys in .env (names only; use them through the service's API or CLI, never print them): {}
+", keys.join(", ")); }
+    out
+}
 pub(crate) fn live_keys(id: &str) -> bool {
     setup::dev_file_keys(id).into_iter().map(|(_, v)| v).chain(VAULT.iter().filter_map(|k| vault_get(id, k))).any(|v| v.starts_with("sk_live_") || v.starts_with("rk_live_") || v.starts_with("pk_live_"))
 }
