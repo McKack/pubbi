@@ -801,8 +801,11 @@ const pvHoles = (jp, jr, r, bot) => { const out = [], over = b => b.width > 4 &&
   if (jr && jr.width && over(jr)) out.push(jpHole(jp, jr, r));
   // toasts over it: each its own rounded hole, so a note never hides the page
   for (const t of document.querySelectorAll('#toasts:popover-open .toast')) { const b = t.getBoundingClientRect(); if (over(b)) out.push([b.left - r.x, b.top - r.y, b.width, b.height, parseFloat(getComputedStyle(t).borderTopLeftRadius) * 2 || 0]); }
+  // a tooltip over it: its own hole too, or the page hides it
+  const tp = $('tip'); if (tp?.matches(':popover-open')) { const b = tp.getBoundingClientRect(); if (over(b)) out.push([b.left - r.x, b.top - r.y, b.width, b.height, parseFloat(getComputedStyle(tp).borderTopLeftRadius) * 2 || 0]); }
   // Pubbi over the preview is drawn inside the page (bot.js pvPub), so he needs no hole
   return out; };
+$('tip')?.addEventListener('toggle', () => { if (PVBOX.isConnected) syncWeb(); }); // the hole opens and closes with the tooltip
 // the colour around the view, for the page's round corners: the first solid background behind #web
 const webBg = el => { for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(.*, 0\)$|transparent/.test(c)) return c; } return getComputedStyle(document.body).backgroundColor; };
 let webScroll = 0; $('log').addEventListener('scroll', () => { if (webSimple() && PVBOX.isConnected) { webScroll = Date.now(); syncWeb(); } }); // the native view follows every scroll step, cut to the part of it inside the chat; under 10% in view it steps aside

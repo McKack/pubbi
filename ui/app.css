@@ -153,7 +153,7 @@ body.pvside #main { display:grid; grid-template-columns:var(--pvc, clamp(320px,2
 body.pvside #main > #head { grid-column:1/-1; grid-row:1; }
 body.pvside #main > #pvbox.side { grid-column:2; grid-row:2/4; position:relative; inset:auto; z-index:auto; width:auto; height:auto; margin:10px 16px 16px 10px; box-shadow:none; }
 body.pvside #pvbox.side .pvhead { cursor:default; }
-#pvgrip { display:none; } body.pvside #pvgrip { display:block; grid-column:2; grid-row:2/4; justify-self:start; position:relative; top:auto !important; bottom:auto !important; width:8px; margin:16px 0; } /* the chat column's invisible edge, snug against the page: drag to resize, double-click for the default width */
+#pvgrip { display:none; } body.pvside #pvgrip { display:block; grid-column:2; grid-row:2/4; justify-self:start; position:relative; top:auto !important; bottom:auto !important; width:10px; margin:16px 0; } /* the chat column's invisible edge, snug against the page: drag to resize, double-click for the default width */
 body.pvside #pvbox.side { background:none; border:0; padding:0; border-radius:0; }
 body.pvside #pvbox.side .mon .pvhead { margin:0 0 10px !important; --text:#ececf0; --dim:#a3a3ab; --faint:#7a7a82; --card:#26262b; --side:#222227; --line:#3a3a41; --line2:#4b4b53; --hover:#303036; --code:#26262b; color:var(--text); } /* the monitor's bezel is dark in both themes */
 body.pvside #log { grid-column:1; grid-row:2; padding-left:12px; padding-right:12px; zoom:.9; } body.pvside #botsvg { margin-left:0; } /* room on both sides of the line: the page and Pubbi never touch it */
@@ -671,7 +671,7 @@ dialog.tview { width:min(860px, 90vw); height:min(78vh, 900px); padding:0; displ
 #right { border-left:1px solid var(--line); background:var(--side); display:flex; flex-direction:column; min-height:0; }
 /* resizable panels; dragged under SNAP they collapse to a rail of context icons */
 #side, #right { position:relative; min-width:0; } #side, #main, #right { grid-row:2; } /* fixed rows: with #wbar hidden (macOS, Linux) auto-placement shifted the panels into row 1 */
-.grip { position:absolute; top:0; bottom:0; width:7px; cursor:col-resize; z-index:5; } #side .grip { right:-4px; } #right .grip { left:-4px; }
+.grip { position:absolute; top:0; bottom:0; width:10px; cursor:col-resize; z-index:5; } #side .grip { right:-5px; } #right .grip { left:-5px; } .simple #side .grip { right:0; } .simple #right .grip { left:0; } /* 10px like the composer's grip; floating panels keep it inside them, where their fade mask can't cut it */
 .grip:hover, .grip.on { background:color-mix(in srgb, var(--accent) 30%, transparent); }
 body.dragging { cursor:col-resize; user-select:none; } body.dragging iframe { pointer-events:none; } body.dragging * { cursor:inherit !important; } /* #399 handle cursor over everything mid-drag */
 :is(#stabs, #rtabs) { display:flex; align-items:center; gap:2px; flex:none; }
@@ -987,7 +987,7 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 @container (max-width: 270px) { .wbar > .wrun { position:static; flex:none; margin-left:6px; padding:0 14px; } .wbar.idle:not(.typed) > input { padding-right:12px; } }
 .step > b { display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; min-width:0; } .step .sfile { display:inline-flex; align-items:center; gap:4px; padding:1px 9px 1px 7px; border-radius:99px; line-height:1.4; color:color-mix(in srgb, var(--cc) 72%, var(--text)); background:color-mix(in srgb, var(--cc) 16%, transparent); cursor:pointer; } .step .sfile:hover { background:color-mix(in srgb, var(--cc) 28%, transparent); } .step .sfile .i { width:13px; height:13px; flex:none; color:var(--cc); } .step .pxf.tk { display:block; }
 #botrow.spk { z-index:21; } /* Pubbi peeks over the preview's address row (#wbar z 20) */
-.nextp .nrow { display:flex; align-items:center; gap:8px; padding:6px 0; border-top:1px solid var(--line); } .nextp .nrow:first-of-type { border-top:0; } .nextp .nrow .grow { display:flex; flex-direction:column; min-width:0; } .nextp .nrow small { display:inline-flex; align-items:center; gap:4px; } .nextp .nrow small .i { width:13px; height:13px; }
+.nextp .nrow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 0; border-top:1px solid var(--line); } .nextp .nrow:first-of-type { border-top:0; } .nextp .nrow .grow { display:flex; flex-direction:column; min-width:0; flex:1 0 100%; } /* the step's words get their own line, its buttons go under them */ .nextp .nrow small { display:inline-flex; align-items:center; gap:4px; } .nextp .nrow small .i { width:13px; height:13px; }
 .acard .row > span.tic.tic { display:inline-grid; height:20px; align-self:center; } /* the first-icon row rule made the circle 1lh tall, so the icon sat off centre */
 .ustat { display:grid; grid-template-columns:auto 1fr 1fr; gap:2px 10px; align-items:center; font-size:var(--fs-sm); }
 .ustat > div { display:flex; flex-direction:column; min-width:0; } .ustat small { color:var(--dim); font-size:var(--fs-xs); } .ustat b { font-variant-numeric:tabular-nums; }
