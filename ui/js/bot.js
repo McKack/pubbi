@@ -184,7 +184,7 @@ function botTick() {
   const b = busy[cur] ? cur : ''; if (BOTWAS && BOTWAS === cur && !b) { BOTDONE = now + 5000; BOTYOURS = 0; } BOTWAS = b; // a turn of this project just ended
   botNext(now); $('botsvg').setAttribute('aria-label', BOTM === 'Working' ? 'Pubbi: ' + botDoing(doing[cur]?.text || '') : 'Pubbi: ' + BOTM.toLowerCase()); const h = botText(), me = P()?.gh, av = me ? avGh(me) : `<span class="av" style="background:var(--you)">${icon('user')}</span>`, sim = document.body.classList.contains('simple');
   if ($('meav')._h !== av) $('meav').innerHTML = $('meav')._h = av;
-  const spk = sim && !h && !!$('log').firstElementChild.lastElementChild?.matches('.crow.claude'); // nothing of his own to say: he stands beside his newest message
+  const spk = sim && !h && !!$('log').firstElementChild.lastElementChild?.matches('.crow.claude:not(:has(#pvbox))'); // nothing of his own to say: he stands beside his newest message (never beside the preview: it spans his place and hid him behind its address row)
   if ($('botrow').classList.contains('spk') !== spk) { const end = atEnd(); $('botrow').classList.toggle('spk', spk); if (end) toEnd(true); }
   botReplies(sim);
   if (h === BOTHTML) return;
