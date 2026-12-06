@@ -96,9 +96,12 @@ const lastUser = pid => (logs[pid] || []).findLast(e => e.kind === 'user')?.text
 // local mode: the ask counts as filed once the Queue holds an item it didn't have when the ask was sent (ASKQ)
 const askFiled = pid => { const q0 = ASKQ.get((logs[pid] || []).findLast(e => e.kind === 'user')); return !!q0 && (S.queues?.[pid] || []).some(x => !q0.includes(x)); };
 const askOf = pid => { const t = lastUser(pid), e = (logs[pid] || []).findLast(x => x.kind === 'user');
-  if (e?.filed || e?.mid) return ''; // filed as a task (its own row shows it) or sent while another task ran
+  if (e?.filed || e?.mid || e?.over) return ''; // filed as a task (its own row shows it), sent while another task ran, or its turn is over (answered)
   return t && !/^(carry on|continue)|#\d+/i.test(t) && !t.startsWith('New from the user') && !askFiled(pid) ? t : ''; };
 // #74 first #N of a Continue message (button "…(GitHub issue): #N" or clear-continue "- #N" list) = the task it hands over
+// the turn that took the user's ask ended (or a fresh session began): the ask is answered, "Your ask" goes
+function askOver(pid) { const e = (logs[pid] || []).findLast(x => x.kind === 'user'); if (!e || e.over || e.filed || e.st === 'queue' || (e.sentAt || Date.parse(e.ts)) > (TURN0[pid] || Date.now())) return;
+  e.over = 1; saveLog(pid); workOf(pid); if (pid === cur) drawAtp(); }
 const contOf = pid => { const t = lastUser(pid); return /^(carry on|continue)/i.test(t) ? +(t.match(/#(\d+)/)?.[1] || 0) : 0; };
 function issueQ(pid) {
   if (!issueOn(pid) || !team[pid]?.repo) return null;

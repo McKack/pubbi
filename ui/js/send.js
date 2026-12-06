@@ -133,7 +133,7 @@ function sendNow(pid, {text: t, atts: a, work}, e) {
   const sc = /^\s*\/([\w:-]+)/.exec(t); if (sc) LASTCMD[pid] = sc[1]; else delete LASTCMD[pid];
   if (e) { reBub(e, t, a); if (e.st !== 'pend') tick(e, 'pend'); }
   else e = userEntry(pid, t, a);
-  ASKQ.set(e, [...S.queues?.[pid] || []]); (UNREAD[pid] ||= []).push(e);
+  e.sentAt = Date.now(); ASKQ.set(e, [...S.queues?.[pid] || []]); (UNREAD[pid] ||= []).push(e);
   if (work) P(pid).work = work;
   const sm = {text: t, atts: a, work}; (INBOX[pid] ||= []).push(sm); keepDraft(pid, true);
   call('send', {pid, text: t + nt, images: images.map(x => ({media_type: x.media_type, data: x.data, name: x.name})), files, work: work || null})

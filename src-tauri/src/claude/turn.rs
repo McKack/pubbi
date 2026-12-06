@@ -628,11 +628,32 @@ pub(crate) async fn after_turn(app: &AppHandle, st: &Arc<State>, pid: &str, live
         }
     }
     live.first_turn.store(false, SeqCst);
+    // the user's ask held the run (auto_continue below): it is answered or filed now, so the run goes on, unless more of theirs waits
+    if HELD.lock().unwrap().remove(pid) && !live.handing_over.load(SeqCst) && !live.inbox.has_msg()
+        && st.project(pid).is_some_and(|p| p.ready && p.cont.starts_with("auto")) {
+        auto_continue(app, st, pid, live, false);
+    }
+}
+
+/// Projects whose run waits for the user's own message: it goes first, the next task only after it.
+static HELD: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> = std::sync::LazyLock::new(Default::default);
+/// The user's message waits in Pubbi (the chat's queue, being filed, or already handed over and not yet read).
+pub(crate) fn user_waiting(pid: &str, live: &Live) -> bool {
+    if live.inbox.has_msg() { return true }
+    let d = crate::store::drafts().remove(pid).unwrap_or_default();
+    ["queue", "filing"].iter().any(|k| d[*k].as_array().is_some_and(|a| !a.is_empty()))
 }
 
 /// Auto modes: check the limits, switch to a relay account or stop, else start the next session.
 /// `worked` = a turn just ended: only then is an empty Queue news (app start and a limit reset find it just as empty).
 pub(crate) fn auto_continue(app: &AppHandle, st: &Arc<State>, pid: &str, live: &Arc<Live>, worked: bool) {
+    // the user's ask comes before any next task: hold the run; the chat sends their message now (it is idle), and the run goes on after it
+    if user_waiting(pid, live) {
+        HELD.lock().unwrap().insert(pid.to_string());
+        line(app, pid, "note", "Your message goes first: the next task waits until it is answered or on the task list.");
+        return; // ready stays
+    }
+    HELD.lock().unwrap().remove(pid);
     if !limit_route(app, st, pid, live) { return; } // ready stays: resumes at the reset (or Continue)
     let p = st.project(pid).unwrap();
     // #9/#67: ANY open question pauses the run (auto only; auto_answer holds them by design) ∵ a clear while the card

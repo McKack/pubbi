@@ -221,6 +221,8 @@ impl Inbox {
         self.q.lock().unwrap().push_back(i);
         self.n.notify_one();
     }
+    /// Something to say waits (a message, not a reconnect).
+    pub fn has_msg(&self) -> bool { self.q.lock().unwrap().iter().any(|i| !matches!(i, Input::Reconnect)) }
     pub fn front(&self, items: Vec<Input>) {
         let mut q = self.q.lock().unwrap();
         for i in items.into_iter().rev() {
