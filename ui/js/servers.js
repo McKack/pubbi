@@ -9,8 +9,8 @@ const srvStop = s => call('server_stop', {pid: s.pid, port: s.port, root: s.root
 const localPort = u => +(/^https?:\/\/(?:localhost|127\.0\.0\.1)(?::(\d+))?/.exec(u || '') || [])[1] || 0;
 // from before this start = the notice at startup; its session closed since = a notice first. What to do about one server now: '' | tell (the user's own: a notice first) | stop
 function srvNext(s, now, used) {
-  if (s.by === 'other' || s.by === 'left' && s.start * 1000 < SRVBOOT || SRVKEEP.has(srvKey(s)) || now - Math.max(used, s.start * 1000) < SRVIDLE) { delete SRVTOLD[srvKey(s)]; return ''; }
-  if (s.by === 'ai') return 'stop';
+  if (s.by === 'other' || SRVKEEP.has(srvKey(s)) || now - Math.max(used, s.start * 1000) < SRVIDLE) { delete SRVTOLD[srvKey(s)]; return ''; }
+  if (s.by === 'ai' || s.by === 'left') return 'stop'; // left from earlier: Pubbi's call, the user can't know where it came from
   const t = SRVTOLD[srvKey(s)]; return !t ? 'tell' : now - t >= SRVWARN ? 'stop' : '';
 }
 // in use = a turn or build runs, or the user moves or types while the project is open (its Browser tab included)
@@ -33,10 +33,10 @@ async function srvTick() { if (S.check) return;
 }
 const SRVBOOT = Date.now();
 setInterval(() => srvTick().catch(() => {}), 60000);
-// servers an earlier run or a closed session left behind: asked once per start, never stopped unasked
+// servers an earlier run or a closed session left behind: Pubbi decides, never asks. Another project's (not open, nothing running there) stops now;
+// the open project's stays (its preview may use it) and stops like any other once unused for 30 minutes (srvNext)
 setTimeout(async () => { if (S.check) return;
-  const l = (await servers()).filter(s => s.by === 'left' && P(s.pid)); if (!l.length) return;
-  const since = s => s.start ? ' since ' + new Date(s.start * 1000).toLocaleString([], {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
-  toast(`Still running from earlier: ${l.map(s => `${P(s.pid).name} (port ${s.port}${since(s)})`).join(', ')}`, 'warn',
-    [l.length > 1 ? 'Stop them' : 'Stop it', () => Promise.allSettled(l.map(srvStop)).then(r => { const bad = r.filter(x => x.status === 'rejected').length; toast(bad ? `${bad} could not be stopped: ${r.find(x => x.reason).reason}` : 'Stopped', bad ? 'err' : 'ok'); })], true, null, l[0].pid);
+  const l = (await servers()).filter(s => s.by === 'left' && P(s.pid) && s.pid !== cur && !busy[s.pid] && !builds[s.pid]?.busy); if (!l.length) return;
+  const r = await Promise.allSettled(l.map(srvStop)), ok = l.filter((s, i) => r[i].status === 'fulfilled');
+  if (ok.length) toast(`Stopped ${ok.map(s => `${P(s.pid).name} (port ${s.port})`).join(', ')}: left running from earlier and not in use.`, 'info', 0, true, null, ok[0].pid);
 }, 15000);

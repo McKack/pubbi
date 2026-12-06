@@ -597,7 +597,8 @@ async function drawWeb() {
   BROWSERS ||= await call('browsers');
   // only this project's own server: from its build log, else one that runs out of its folder (found below); else an empty page
   let url = webUrl[cur] || '';
-  if (!url) { const at = await call('web_at', {pid: cur}).catch(() => null); if (at) url = webUrl[cur] = webNav[cur] = at; } // the AI's browser still shows a page (the chat reloaded or never knew): that, not 'nothing running'
+  if (webUrl[cur] === undefined) { const at = await call('web_at', {pid: cur}).catch(() => null); if (at && !localPort(at)) url = webUrl[cur] = webNav[cur] = at; } /* undefined = never known (''= it stopped) */ // the AI's browser still shows a page (the chat reloaded or never knew): that, not 'nothing running'
+  if (!url && webUrl[cur] === undefined && WEBAI[cur]) url = webUrl[cur] = WEBAI[cur]; // Pubbi restarted, so its browser closed: the site the AI was on opens again (sign-ins are kept), not 'Previous session stopped'
   if (!url) { url = (builds[cur]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || ''; if (url) webUrl[cur] = webAuto[cur] = url; }
   if (url && cur && PVRAN[cur] !== url) { PVRAN[cur] = url; localStorage.pvran = JSON.stringify(PVRAN); } // so a restart later says "Previous session stopped"
   const opts = BROWSERS.flatMap(b => (b.profiles.length ? b.profiles : [{dir: '', name: 'default'}]).map(p =>
@@ -631,9 +632,12 @@ async function drawWeb() {
   if (ph) ph.style.zoom = Math.min(1, (host.clientWidth - 4) / 414, (chat ? PVFLOAT ? host.clientHeight - 90 : prevH() : innerHeight - 330) / 662);
   syncWeb(); webOwn(); if (chat && end0) toEnd(true); // only when the chat was at its end: a redraw never pulls a reader down
   // the session was stopped by a restart (of Pubbi or the project), not by the user: start it again by itself, once per app run
-  const rb = chat && !url && host.querySelector('#webidle .wrun'); if (rb && PVRAN[cur] && PVRAN[cur] !== 'stopped' && !PVAUTO[cur] && !builds[cur]?.busy) { PVAUTO[cur] = 1; stepGo(rb, 'run'); }
+  // once per Pubbi run (kept over page reloads: live UI reloads on every saved file, which started it again and again), and never while it already runs
+  const rb = chat && !url && host.querySelector('#webidle .wrun'), pid = cur;
+  if (rb && PVRAN[pid] && PVRAN[pid] !== 'stopped' && !PVAUTO[pid] && !builds[pid]?.busy) { PVAUTO[pid] = 1; try { sessionStorage.pvauto = JSON.stringify(PVAUTO); } catch {}
+    servers().then(l => { if (!l.some(s => s.pid === pid) && pid === cur && rb.isConnected) stepGo(rb, 'run'); }, () => {}); }
 }
-const PVAUTO = {};
+let PVAUTO = {}; try { PVAUTO = JSON.parse(sessionStorage.pvauto || '{}'); } catch {}
 // the user stopped the app: its preview waits for them instead of starting it again
 const pvStopped = pid => { PVRAN[pid] = 'stopped'; try { localStorage.pvran = JSON.stringify(PVRAN); } catch {} };
 // as high as fits with its address row over it and, while it is the newest message, the comments and time under it
@@ -642,6 +646,9 @@ const prevH = () => { const l = $('log'), w = PVBOX.querySelector('#web, .phone'
 // a preview that showed a page before (the app or the session was restarted since): it offers to start that again in the same place
 // projects whose page the preview has shown (kept across restarts): nothing running now means that session stopped
 let PVRAN = {}; try { PVRAN = JSON.parse(localStorage.pvran || '{}'); } catch {}
+// the last site the AI worked on per project (not its own local app): kept across restarts so the preview can open it again
+let WEBAI = {}; try { WEBAI = JSON.parse(localStorage.webai || '{}'); } catch {}
+const webAiAt = (pid, u) => { if (!u || u === 'about:blank' || localPort(u) || WEBAI[pid] === u) return; WEBAI[pid] = u; try { localStorage.webai = JSON.stringify(WEBAI); } catch {} };
 const PVBOOT = Date.now();
 // a preview from an earlier app run or session counts as "ran" (seen before the preview is replaced, see webShow)
 const pvRan = pid => { if (!PVRAN[pid] && (logs[pid] || []).some(x => x.part === 'preview' && (x.old || Date.parse(x.ts) < PVBOOT))) { PVRAN[pid] = 'earlier'; localStorage.pvran = JSON.stringify(PVRAN); } return !!PVRAN[pid]; };

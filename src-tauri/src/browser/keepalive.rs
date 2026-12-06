@@ -33,7 +33,9 @@ fn with<T>(f: impl FnOnce(&mut Sites) -> T) -> T {
     let s = l.get_or_insert_with(|| std::fs::read_to_string(file()).ok().and_then(|t| serde_json::from_str(t.trim_start_matches('\u{feff}')).ok()).unwrap_or_default());
     f(s)
 }
-fn save(s: &Sites) { if let Ok(t) = serde_json::to_string_pretty(s) { let _ = std::fs::write(file(), t); } }
+fn save(s: &Sites) { if let Ok(t) = serde_json::to_string_pretty(s) { let f = file(); if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); } let _ = std::fs::write(f, t); } }
+/// Sites whose sign-in page showed: listed only once a signed-in page follows (a sign-in page alone is no sign-in).
+static PENDING: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
 /// The site a host belongs to: its last two labels (accounts.google.com and myaccount.google.com are one sign-in).
 /// ponytail: no public-suffix list, so example.co.uk counts as "co.uk"; sites like that only share an entry.
@@ -59,8 +61,9 @@ pub(super) fn loaded(v: &Webview) {
         let key = site(&host);
         with(|s| {
             match (s.get_mut(&key), login) {
-                (None, false) => return,
-                (None, true) => { s.insert(key, Site { url: format!("https://{host}/"), seen: 0, ok: false, off: false }); }
+                (None, true) => { lock(&PENDING).get_or_insert_default().insert(key); return }
+                (None, false) => { if !lock(&PENDING).get_or_insert_default().remove(&key) { return }
+                    s.insert(key, Site { url: format!("{}://{host}/", u.scheme()), seen: now(), ok: true, off: false }); }
                 (Some(e), true) => e.ok = e.ok && e.seen + 60 > now(), // a sign-in page right after a good one = a new step, not signed out
                 (Some(e), false) => { e.ok = true; e.seen = now(); e.url = format!("{}://{host}/", u.scheme()); }
             }

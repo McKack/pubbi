@@ -308,7 +308,7 @@ const YOURS = /\b(pay|buy|purchase|order now|place order|check ?out|subscribe|up
 const SAFE = /^(next|neste|search|søk|filter|find|save draft|preview)$/i;
 const name0 = e => T(e.getAttribute('aria-label') || (e.labels?.[0] && e.labels[0].innerText) || (/^(submit|button|reset)$/.test(e.type) && e.value) || e.innerText || e.placeholder || e.title || e.alt || e.name || '').slice(0, 120);
 // an icon-only control (Apple's round +, a ⋯ menu) has no words: name it by its icon (svg title, symbol id, class words), else by the text beside it
-const ICONW = /(?:icon[-_]?|ic[-_]|i-)?(add|plus|new|create|close|delete|remove|edit|more|ellipsis|menu|search|settings|filter|trash|copy|download|upload|refresh|info|help|back|next|expand|collapse|chevron[-_]?\w*|arrow[-_]?\w*)/i;
+const ICONW = /(?:^|[\s_-])(?:icon[-_]?|ic[-_]|i-)?(add|plus|new|create|close|delete|remove|edit|more|ellipsis|menu|search|settings|filter|trash|copy|download|upload|refresh|info|help|back|next|expand|collapse|chevron|arrow)(?=$|[\s_-])/i; // whole words only: 'padding' is no 'add'
 const iconOf = e => { const s = e.querySelector('svg, img, i, [class*=icon]'), u = s?.querySelector?.('use'), t = T(s?.querySelector?.('title')?.textContent || s?.getAttribute?.('aria-label') || s?.getAttribute?.('alt') || '');
   if (t) return t; const h = (u?.getAttribute('href') || u?.getAttribute('xlink:href') || '').replace(/^.*#/, ''); if (h) return h.replace(/[-_]/g, ' ');
   const c = [e.className, s?.getAttribute?.('class'), e.getAttribute('data-testid'), e.id, s?.getAttribute?.('data-icon'), s?.getAttribute?.('src')].filter(x => typeof x === 'string').join(' ').match(ICONW); return c ? c[1].replace(/[-_]/g, ' ') : ''; };
@@ -424,8 +424,8 @@ switch (a.do) {
   case 'cursor': return pcur(at());
   // the empty fields a fill could answer, among the refs of the last read: never secrets, cards or codes (those stay the user's)
   case 'form': return R.map((e, i) => [e, i]).filter(([e]) => e.isConnected && /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) && !e.disabled && !e.readOnly && !secretField(e)
-      && !/^(submit|button|reset|checkbox|radio|file|image|range|color|hidden|search|date|time|datetime-local|month|week|number)$/.test(e.type) && !/captcha|otp|verif|code|coupon|promo|search/i.test(e.name + ' ' + e.id + ' ' + name(e)))
-    .slice(0, 40).map(([e, i]) => ({ref: i, label: name(e), ac: e.autocomplete || '', id: (e.name || e.id || '').slice(0, 60), type: e.tagName === 'SELECT' ? 'select' : e.type || 'text', filled: !!T(e.value),
+      && !/^(submit|button|reset|checkbox|radio|file|image|range|color|hidden|search|date|time|datetime-local|month|week|number)$/.test(e.type) && !/captcha|otp|verif|code|coupon|promo|search/i.test(e.name + ' ' + e.id + ' ' + name0(e)))
+    .slice(0, 40).map(([e, i]) => ({ref: i, label: name0(e) || name(e), ac: e.autocomplete || '', id: (e.name || e.id || '').slice(0, 60), type: e.tagName === 'SELECT' ? 'select' : e.type || 'text', filled: !!T(e.value),
       options: e.tagName === 'SELECT' ? [...e.options].map(o => T(o.text)).filter(Boolean).slice(0, 80) : []}));
   case 'key': { const e = document.activeElement || document.body; if (a.key === 'Enter' || a.key === ' ') { const y = yours(e); if (y) return stop(e, y); }
     const o = {key: a.key, code: a.key.length === 1 ? (a.key === ' ' ? 'Space' : /[a-z]/i.test(a.key) ? 'Key' + a.key.toUpperCase() : /\d/.test(a.key) ? 'Digit' + a.key : '') : a.key, bubbles: true, cancelable: true, composed: true};
