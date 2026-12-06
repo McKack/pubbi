@@ -966,3 +966,4 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 .wbar.idle > input::placeholder { font-size:var(--fs-sm); }
 /* too narrow for both (a phone, both side panels open): the button stands beside the bar */
 @container (max-width: 270px) { .wbar > .wrun { position:static; flex:none; margin-left:6px; padding:0 14px; } .wbar.idle:not(.typed) > input { padding-right:12px; } }
+.step > b { display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; min-width:0; } .step .sfile { display:inline-flex; align-items:center; gap:4px; padding:1px 9px 1px 7px; border-radius:99px; line-height:1.4; color:color-mix(in srgb, var(--cc) 72%, var(--text)); background:color-mix(in srgb, var(--cc) 16%, transparent); cursor:pointer; } .step .sfile:hover { background:color-mix(in srgb, var(--cc) 28%, transparent); } .step .sfile .i { width:13px; height:13px; flex:none; color:var(--cc); } .step .pxf.tk { display:block; }
