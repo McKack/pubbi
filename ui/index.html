@@ -161,10 +161,10 @@
       <div id="attw"><button class="aarr" onclick="attScroll(-1)"><svg class="i" style="transform:scaleX(-1)"><use href="#i-chev"/></svg></button><div id="atts" onscroll="attArr()"></div><button class="aarr r" onclick="attScroll(1)"><svg class="i"><use href="#i-chev"/></svg></button></div>
       <div id="pwrap"><div id="pback" aria-hidden="true"></div><textarea id="prompt" rows="1" placeholder="Message Pubbi..."></textarea></div>
       <div class="tb">
-        <button class="ib" id="cmore" title="More: files, skills, start fresh" onclick="menuAt(this, moreItems())"><svg class="i"><use href="#i-plus"/></svg></button>
+        <button class="ib" id="cmore" title="Add files, settings here" onclick="menuAt(this, moreItems())"><svg class="i"><use href="#i-plus"/></svg></button>
         <button class="ib" id="tFile" title="Attach files" onclick="pickFiles()"><svg class="i"><use href="#i-clip"/></svg></button>
         <button class="ib" id="tSkill" title="Skills for this project" onclick="skillMenu(this)"><svg class="i"><use href="#i-tools"/></svg></button>
-        <button class="ib" id="tCont" title="Clear & continue mode" onclick="menuAt(this, contItems())"><svg class="i"><use href="#i-loop"/></svg></button>
+        <button class="ib" id="tCont" title="When a task is done, and Start fresh" onclick="menuAt(this, contItems())"><svg class="i"><use href="#i-loop"/></svg></button>
         <button class="ib" id="tFresh" title="Clear & continue now: write the handover, then start fresh" onclick="call('prepare_handover', {pid:cur})"><svg class="i"><use href="#i-eraser"/></svg></button>
         <div id="status"></div><!-- #278 status row inside the composer, right-aligned ∴ composer sits lower -->
         <button class="ib" id="tWeb" onclick="S.web = !S.web; call('set_off', {item: 'web', off: !S.web, scope: 'global'}); drawChrome()"><svg class="i"><use href="#i-globe"/></svg></button>
