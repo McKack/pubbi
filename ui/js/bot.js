@@ -221,10 +221,11 @@ function botTick() {
   BOTHTML = h; $('bottext').innerHTML = h; $('botbub').classList.toggle('off', !h); $('botbub').classList.toggle('cloud', !!th && !$('botrow').classList.contains('onpv')); // over the preview a plain bubble: its hole can match it exactly
   if ($('botrow').classList.contains('onpv')) requestAnimationFrame(syncWeb); // his bubble changed size over the preview: its hole follows
   // the clicked-open notifications list floats above Pubbi, detached from the chat flow, so opening it never pushes the chat
-  const float = BOTLIST, bb = $('botbub'); bb.classList.toggle('float', float);
+  // beside the preview (the narrow chat column) every bubble floats over the log: a notice never pushes the chat either
+  const float = BOTLIST || PVSIDE && !!h, bb = $('botbub'); bb.classList.toggle('float', float);
   // position just past Pubbi (an SVG, so no offsetLeft/Width: measure with rects) and low, tail by his head, but out of the chat flow
-  if (float) { const sr = $('botsvg').getBoundingClientRect(), rr = $('botrow').getBoundingClientRect(); bb.style.left = Math.round(sr.right - rr.left + 10) + 'px'; bb.style.bottom = $('botrow').classList.contains('onpv') ? 'calc(var(--pvy, 40px) + 16px)' : '24px'; }
-  else { bb.style.left = bb.style.bottom = ''; }
+  if (float) { const sr = $('botsvg').getBoundingClientRect(), rr = $('botrow').getBoundingClientRect(); const left = Math.round(sr.right - rr.left + 10); bb.style.left = left + 'px'; bb.style.maxWidth = `min(560px, calc(100% - ${left + 12}px))`; /* never past the column's edge */ bb.style.bottom = $('botrow').classList.contains('onpv') ? 'calc(var(--pvy, 40px) + 16px)' : '24px'; }
+  else { bb.style.left = bb.style.bottom = bb.style.maxWidth = ''; }
   botOutline();
 }
 // toast() hands its message over; false = he can't be seen, the toast shows as before
