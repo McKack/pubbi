@@ -170,7 +170,7 @@ function botText() { const sim = document.body.classList.contains('simple');
 // one outline drawn to its size: corners and tail keep their shape, only the straight sides grow
 function botOutline(b = $('botbub')) { const w = b.offsetWidth, h = b.offsetHeight; if (!w || !h) return;
   b.firstElementChild.firstElementChild.setAttribute('d', b.classList.contains('cloud') ? cloudPath(w, h) : bubPath(w, h, 1));
-  if (BOTEND && b.id) toEnd(true); }
+  if (BOTEND && b.id && !b.classList.contains('float')) toEnd(true); } // the clicked-open list floats: resizing it must not scroll the chat
 // what the user could say next, as ready replies on their side of the chat (simple view; the other views keep the ribbon over the composer)
 function botReplies(sim) { const q = $('qr'), next = nextUp(cur), say = (l, js) => `<button title="Pubbi suggests this: press to send it" onclick="${js}">${icon('sparkle')}${esc(l)}</button>`;
   const h = !sim || busy[cur] || pvLive(cur) || $('ready').hidden || $('prompt').value ? '' : contQ[cur] ? '' : next.length ? say(`Go on with “${next[0].length > 70 ? next[0].slice(0, 68) + '…' : next[0]}”`, 'contClick(cur)')
@@ -190,7 +190,12 @@ function botTick() {
   botReplies(sim);
   if (h === BOTHTML) return;
   const th = h && sim && busy[cur] && /^(Working|Thinking|Nervous)$/.test(BOTM); $('bottext').setAttribute('aria-live', th ? 'off' : 'polite');
-  BOTHTML = h; $('bottext').innerHTML = h; $('botbub').classList.toggle('off', !h); $('botbub').classList.toggle('cloud', !!th); botOutline();
+  BOTHTML = h; $('bottext').innerHTML = h; $('botbub').classList.toggle('off', !h); $('botbub').classList.toggle('cloud', !!th);
+  // the clicked-open notifications list floats above Pubbi, detached from the chat flow, so opening it never pushes the chat
+  const float = BOTLIST, bb = $('botbub'); bb.classList.toggle('float', float); const sv = $('botsvg');
+  if (float) { bb.style.left = Math.max(0, sv.offsetWidth - 6) + 'px'; bb.style.bottom = Math.round(sv.offsetHeight * 0.5) + 'px'; } // beside Pubbi and lifted clear of him, tail pointing down at him
+  else { bb.style.left = bb.style.bottom = ''; }
+  botOutline();
 }
 // toast() hands its message over; false = he can't be seen, the toast shows as before
 function botSay(n, ms) { botTick(); if (!botVisible()) return false;

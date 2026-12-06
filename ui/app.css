@@ -991,3 +991,6 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 .bnfoot { display:flex; justify-content:flex-end; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid var(--line); }
 .bnfoot .btn.bnopt { color:color-mix(in srgb, var(--accent) 72%, transparent); } /* optional actions: faded accent, aligned on one right-hand row */
 .bnfoot .btn.bnopt:hover { color:var(--accent); background:var(--hover); }
+#botrow:has(> #botbub.float) { position:relative; }
+#botbub.float { position:absolute; margin:0; z-index:40; max-width:min(560px, calc(100% - 80px)); } /* the clicked-open notifications list: floats clear of Pubbi, out of the chat flow, so it never pushes the chat */
+#botbub.float > #botshape { filter:drop-shadow(0 8px 20px rgba(0,0,0,.35)); } /* the shadow follows the bubble shape, not a square */
