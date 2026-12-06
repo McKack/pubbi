@@ -375,13 +375,14 @@ function send(nodup) {
   // #101: bubble shows now (⏱ while filing); the chain re-checks below
   // #103: queued (turn running) → bubble now too, ⏱ Queued; QB ties it to its queue item
   const hold = qWait(pid); /* #422 open questions (≠ auto_answer) → queued only, flushed once they're answered */ if (hold) toast('Queued: answer the open question first', 'info');
-  const opt = userEntry(pid, t, a, {st: hold || busy[pid] || RESTARTING ? 'queue' : 'pend'}); // #460 always at once (Continue-waiting path used to wait for the Sonnet rewrite + gh)
+  const opt = userEntry(pid, t, a, {st: hold || busy[pid] || RESTARTING ? 'queue' : 'pend', ...busy[pid] && {mid: true}}); // mid: sent while a turn ran: never shown as the turn's own ask // #460 always at once (Continue-waiting path used to wait for the Sonnet rewrite + gh)
   // saved to disk while gh files it (seconds): a crash/quit in that window used to lose it (composer already cleared)
   // id = its ask file's name (ask-<id>.md): after a crash ask_state tells whether gh filed it already (no double filing)
   const fm = {text: t, atts: a, ...file && {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8)}}; (FILING[pid] ||= []).push(fm); keepDraft(pid, true);
   sendChain[pid] = (sendChain[pid] || Promise.resolve()).then(async () => {
     // One path: file first, then deliver (the bubble already shows). cls = not a task (question / remark / status): never filed
     const f = file ? await fileAsk(pid, t, a, fm.id) : 0, cls = typeof f === 'string' ? f : '', n = cls ? 0 : f;
+    if (n) { opt.filed = n; saveLog(pid); if (pid === cur) drawAtp(); } // a task now: its row in the list replaces "Your ask" at once
     const now = n && fileNow(pid, t, n), text = step ? t + STEPNOTE(step) : isQ || cls === 'question' ? t + QNOTE : cls === 'remark' ? t + RNOTE : cls === 'status' ? t + SNOTE : n ? t + filedNote(n, now, URGENT_RE.test(t))
       : file ? t + UNFILED : t;
     const q = queue[pid] ||= [], qw = qWait(pid);

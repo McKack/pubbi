@@ -95,7 +95,8 @@ function workOf(pid, drop) {
 const lastUser = pid => (logs[pid] || []).findLast(e => e.kind === 'user')?.text?.trim() || '';
 // local mode: the ask counts as filed once the Queue holds an item it didn't have when the ask was sent (ASKQ)
 const askFiled = pid => { const q0 = ASKQ.get((logs[pid] || []).findLast(e => e.kind === 'user')); return !!q0 && (S.queues?.[pid] || []).some(x => !q0.includes(x)); };
-const askOf = pid => { const t = lastUser(pid);
+const askOf = pid => { const t = lastUser(pid), e = (logs[pid] || []).findLast(x => x.kind === 'user');
+  if (e?.filed || e?.mid) return ''; // filed as a task (its own row shows it) or sent while another task ran
   return t && !/^(carry on|continue)|#\d+/i.test(t) && !t.startsWith('New from the user') && !askFiled(pid) ? t : ''; };
 // #74 first #N of a Continue message (button "…(GitHub issue): #N" or clear-continue "- #N" list) = the task it hands over
 const contOf = pid => { const t = lastUser(pid); return /^(carry on|continue)/i.test(t) ? +(t.match(/#(\d+)/)?.[1] || 0) : 0; };

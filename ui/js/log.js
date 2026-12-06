@@ -426,11 +426,12 @@ function actSum(g) { const all = [...g._tabs.values()].flatMap(t => t.es), of = 
 // the simple view shows a run of work as a few plain step lines, a star ticks each one; the newest is open while Pubbi works
 const STEPDONE = {Reading: 'Read', Editing: 'Edited', Writing: 'Wrote', Running: 'Ran', Planning: 'Made a plan', Working: 'Worked', 'Searching the code': 'Searched the code', 'Looking through the files': 'Looked through the files',
   'Reading a web page': 'Read a web page', 'Searching the web': 'Searched the web', 'A helper is on it': 'A helper worked on it', 'Using the skill': 'Used the skill', 'Using the Browser tab': 'Used the Browser tab', Using: 'Used'};
-function stepsHtml(g) { const s = [];
-  for (const e of g._all || []) { const d = e.detail || {}, n = toolName(e), arg = (d.file_path || d.notebook_path || (typeof d.command === 'string' ? d.command.split('\n')[0].slice(0, 48) : '') || '').toString();
+function stepsHtml(g) { const s = [], fp = g._fp = {}; // fp: shown file name → its full path, so the name is a chip that opens it
+  for (const e of g._all || []) { const d = e.detail || {}, n = toolName(e); if (d.file_path || d.notebook_path) fp[(d.file_path || d.notebook_path).split(/[\\/]/).pop()] = d.file_path || d.notebook_path;
+    const arg = (d.file_path || d.notebook_path || (typeof d.command === 'string' ? d.command.split('\n')[0].slice(0, 48) : '') || '').toString();
     const t = botDoing(`Running: ${n} ${arg}`), v = Object.keys(STEPDONE).sort((a, b) => b.length - a.length).find(k => t.startsWith(k)) || '', o = t.slice(v.length).trim(), l = s.at(-1);
     if (l && l.v === v && (!o || !l.o.includes(o))) { if (o) l.o.push(o); } else if (!l || l.v !== v) s.push({v, o: o ? [o] : []}); }
-  const now = busy[cur] && !g._old && !g.nextElementSibling, more = s.length - 5, row = (x, on) => `<span class="step${on ? ' now' : ''}"><svg class="tk" viewBox="0 0 512 512"><use href="#i-logo"/></svg>${esc(on ? x.v : STEPDONE[x.v] || x.v)}${x.o.length ? ' <b>' + esc(x.o.slice(0, 3).join(', ') + (x.o.length > 3 ? ` and ${x.o.length - 3} more` : '')) + '</b>' : ''}</span>`;
+  const now = busy[cur] && !g._old && !g.nextElementSibling, more = s.length - 5, row = (x, on) => `<span class="step${on ? ' now' : ''}"><svg class="tk" viewBox="0 0 512 512"><use href="#i-logo"/></svg>${esc(on ? x.v : STEPDONE[x.v] || x.v)}${x.o.length ? ' <b>' + x.o.slice(0, 3).map(o => fp[o] ? `<span class="fchip sfile" data-p="${esc(fp[o])}" style="--cc:${CHIPC[/\.(png|jpe?g|gif|webp|bmp|svg|ico)$/i.test(o) ? 'image' : /\.(md|txt|pdf|docx?|csv|log)$/i.test(o) ? 'doc' : 'code']}" title="Open ${esc(fp[o])}">${icon(fIcon(o))}<span>${esc(o)}</span></span>` : esc(o)).join(', ') + (x.o.length > 3 ? ` and ${x.o.length - 3} more` : '') + '</b>' : ''}</span>`;
   return `<div class="steps">${more > 0 ? `<span class="step">${more} earlier step${more > 1 ? 's' : ''}</span>` : ''}${s.slice(-5).map((x, i, a) => row(x, now && i === a.length - 1)).join('')}</div>`; }
 function drawAct(g) {
   const on = g._tabs.get(g._on), last = on.es.at(-1), runs = [], n = [...g._tabs.values()].reduce((s, t) => s + t.es.length, 0); // n: entries in the whole card, shown as +N while collapsed
@@ -452,6 +453,9 @@ function drawAct(g) {
   if (ob) { const a = ts.getBoundingClientRect(), b = ob.getBoundingClientRect();
     if (b.left < a.left) ts.scrollLeft += b.left - a.left; else if (b.right > a.right) ts.scrollLeft += b.right - a.right; }
   g.insertAdjacentHTML('beforeend', stepsHtml(g));
+  g.querySelectorAll('.sfile').forEach(c => c.onclick = ev => { ev.stopPropagation(); const f = c.dataset.p, name = f.split(/[\\/]/).pop();
+    if (!/\.(png|jpe?g|gif|webp|bmp)$/i.test(f)) return f.replace(/\\/g, '/').toLowerCase().startsWith(P().path.replace(/\\/g, '/').toLowerCase()) ? openFile(f) : toast(`${name} is outside this project, so it doesn't open here.`, 'info');
+    shotUrl(f).then(url => openViewer([{path: f, name, url}], 0, null), () => toast(`${name} is no longer there to show.`, 'warn')); });
 }
 // ponytail: diff = common head/tail lines as context, the middle as -/+ blocks (no LCS); enough for Edit's small hunks
 // [removed, added] line counts, same head/tail trim as diff() → the row's −/+ matches what the diff shows
