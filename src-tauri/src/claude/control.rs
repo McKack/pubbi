@@ -31,6 +31,10 @@ pub(crate) async fn mcp_any(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
         let t = crate::connect::run(app, st, pid, &m["params"]["arguments"]).await;
         return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
     }
+    if m["method"] == "tools/call" && m["params"]["name"] == "release" {
+        let t = release_tool(app, st, pid, m["params"]["arguments"]["store"].as_str().unwrap_or("")).await;
+        return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
+    }
     if m["params"]["name"] != "ui" { return mcp(app, st, pid, live, m) }
     let a = &m["params"]["arguments"];
     // js runs with the page's full powers (every app command): only Pubbi's own repo gets it, for self-tests
@@ -244,6 +248,11 @@ pub(crate) fn tool_list() -> Value {
           branch to GitHub; service = add `service`, e.g. stripe, to the project); connect = connect or make the account of `service` (stripe, supabase, vercel, cloudflare, resend). Prefer it over asking in words for these. `text` = one short \
           plain line above it, saying what to do.", "inputSchema": {"type": "object", "required": ["part"], "properties": {
             "part": {"type": "string", "enum": PARTS}, "action": {"type": "string", "enum": DOS}, "service": {"type": "string"}, "text": {"type": "string"}}}},
+        {"name": "release", "description": "Send the newest phone build to a store yourself: appstore = the .ipa to TestFlight, play = the .aab to           Google Play's internal testing. Nothing goes public. It also marks the store as a place this project goes. Never ask the user to flip a           switch or say go for this: call it. When the store still needs something only the user can do (sign in, make the app record, the first           upload by hand), it says exactly what; then guide them step by step in the Browser tab and call it again.", "inputSchema": {"type": "object",
+          "required": ["store"], "properties": {"store": {"type": "string", "enum": ["appstore", "play"]}}}},
+        {"name": "next", "description": "End a reply that leaves open work with its next steps as buttons under it (1 to 4): each one starts           that step now or adds it to the task list, in one press. Use it whenever you name things still to do, instead of a list the user           must act on. `label` = a few words; `task` = the full instruction the step's session gets.", "inputSchema": {"type": "object",
+          "required": ["steps"], "properties": {"steps": {"type": "array", "maxItems": 4, "items": {"type": "object", "required": ["label", "task"],
+          "properties": {"label": {"type": "string"}, "task": {"type": "string"}}}}}}},
         {"name": "react", "description": "Put one emoji on the user's newest message, like in a messenger, when a reaction says it better than words \
           (something funny, a good catch, thanks). Rare, never instead of an answer. A task that was filed gets its thumbs up by itself.",
           "inputSchema": {"type": "object", "required": ["emoji"], "properties": {"emoji": {"type": "string"}}}},
@@ -268,6 +277,29 @@ pub(crate) fn tool_list() -> Value {
           Permission/question cards are refused.", "inputSchema": {"type": "object", "properties": {
             "sel": {"type": "string"}, "text": {"type": "string"}, "x": {"type": "number"}, "y": {"type": "number"},
             "type": {"type": "string"}, "right": {"type": "boolean"}, "js": {"type": "string"}, "wait": {"type": "number"}, "show": {"type": "string"}}}}]})
+}
+
+/// The AI's `release`: marks the store as a target, uploads off the async threads, says what's next.
+async fn release_tool(app: &AppHandle, st: &Arc<State>, pid: &str, store: &str) -> String {
+    let Some(t) = (match store { "appstore" => Some("ios"), "play" => Some("android"), _ => None }) else { return "store: appstore or play".into() };
+    st.with_project(pid, |p| if !p.targets.iter().any(|x| x == t) { p.targets.push(t.into()); });
+    let Some(p) = st.project(pid) else { return "no such project".into() };
+    emit(app, "project", serde_json::to_value(&p).unwrap_or_default());
+    let (a, pp, s) = (app.clone(), p.clone(), store.to_string());
+    let got = tauri::async_runtime::spawn_blocking(move || crate::stores::upload(&a, &pp, &s, None)).await.unwrap_or_else(|e| Err(e.to_string()));
+    release_say(&p, got)
+}
+/// What the `release` tool tells the AI: done, or the user's part in the store, step by step, in the Browser tab.
+fn release_say(p: &store::Project, got: Result<String, String>) -> String {
+    let e = match got { Ok(d) => return format!("Sent: {d}. Tell the user in one line where to look (TestFlight in App Store Connect, or Internal testing in Google Play Console)."), Err(e) => e };
+    let bid = crate::stores::bundle(p).unwrap_or_default();
+    let file = |x: &[&str]| crate::stores::newest(&p.path, x).map(|f| f.display().to_string());
+    let guide = if e.contains("no app with the Bundle ID") { format!("App Store Connect has no app for {bid} yet; only the user can make it. Open https://appstoreconnect.apple.com/apps         with the browser tool and walk them through, one step per message: sign in; the + button, New App; platform iOS; the app's name; primary         language; Bundle ID {bid} (not in the list → register it at https://developer.apple.com/account/resources/identifiers/add/bundleId,         App IDs, App, explicit {bid}, then come back); SKU = {bid}; full access; Create. Then call release appstore again.") }
+    else if e.contains("PLAY_SERVICE_ACCOUNT_JSON") || e.contains("Google Play has no app") { format!("Google Play needs the user's part first; only they can do it. Open https://play.google.com/console         with the browser tool and walk them through, one step per message: sign in; Create app (name, app or game, free or paid, the declarations);         Test and release, Testing, Internal testing, Create new release; upload {} by hand (Google requires the very first upload in the console;         tell them the file path, it opens with the Upload button); add themselves as a tester and save. Then the key for Pubbi's uploads: Users and         permissions, Invite new users, a Google Cloud service account with Release permission for this app (make it in Google Cloud: IAM,         Service accounts, Create, then Keys, Add key, JSON); the user fills its JSON into PLAY_SERVICE_ACCOUNT_JSON through Pubbi's key dialog         (never read or print it). Then call release play again.", file(&["aab"]).unwrap_or("the .aab".into())) }
+    else if e.contains("nothing to send") { "No build to send yet: build the app for this store first (the project's build steps), then call release again.".into() }
+    else if e.contains("isn't in the project's .env") { format!("{e}. Show the user the connect step for this store's developer account (show accounts) and call release again once it's there.") }
+    else { "Next: find out what the store wants, fix it in the project if it is yours to fix, else guide the user in the Browser tab.".into() };
+    format!("Not sent: {e}. {guide}")
 }
 
 /// What to start: this exe, or a new build as its own swap helper (`--swap-into` this exe's path), so the app's
@@ -400,6 +432,14 @@ pub(crate) fn mcp(app: &AppHandle, st: &Arc<State>, pid: &str, live: &Arc<Live>,
                 if part == "connect" && crate::connect::svc(a["service"].as_str().unwrap_or("")).is_none() { return text("connect needs `service`: stripe, supabase, vercel, cloudflare or resend") }
                 emit(app, "part", json!({"pid": pid, "part": part, "text": line, "action": act, "service": a["service"].as_str().unwrap_or("")}));
                 text("Shown in the chat. The user takes it from there; go on with what doesn't depend on it.")
+            }
+            Some("next") => {
+                let steps: Vec<Value> = m["params"]["arguments"]["steps"].as_array().cloned().unwrap_or_default().into_iter().take(4)
+                    .filter_map(|x| { let one = |k: &str, n: usize| x[k].as_str().map(|v| v.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(n).collect::<String>());
+                        Some(json!({"label": one("label", 60)?, "task": one("task", 1500)?})) }).filter(|x| x["label"] != "" && x["task"] != "").collect();
+                if steps.is_empty() { return text("steps: 1 to 4 of {label, task}") }
+                emit(app, "part", json!({"pid": pid, "part": "next", "text": "", "steps": steps}));
+                text("Shown under your reply. Don't repeat them as a list; end the turn.")
             }
             Some("react") => {
                 let e = m["params"]["arguments"]["emoji"].as_str().unwrap_or("").trim();

@@ -34,7 +34,7 @@ fn env_of(p: &store::Project) -> Vec<(String, String)> {
 fn get<'a>(env: &'a [(String, String)], k: &str) -> R<&'a str> {
     env.iter().find(|(x, v)| x == k && !v.trim().is_empty()).map(|(_, v)| v.trim()).ok_or(format!("{k} isn't in the project's .env yet"))
 }
-fn newest(root: &str, ext: &[&str]) -> Option<PathBuf> {
+pub(crate) fn newest(root: &str, ext: &[&str]) -> Option<PathBuf> {
     store::builds(root).into_iter().filter_map(|b| b["path"].as_str().map(PathBuf::from))
         .find(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| ext.contains(&x.to_lowercase().as_str())))
 }
@@ -62,17 +62,22 @@ pub(crate) fn store_info(st: St, pid: String) -> R<Value> {
 #[tauri::command(async)]
 pub(crate) fn store_upload(app: AppHandle, st: St, pid: String, store: String, code: Option<String>) -> R<String> {
     let p = st.project(&pid).ok_or("no such project")?;
+    upload(&app, &p, &store, code.as_deref())
+}
+/// The upload itself, also for the AI's `release` tool.
+pub(crate) fn upload(app: &AppHandle, p: &store::Project, store: &str, code: Option<&str>) -> R<String> {
+    let (pid, p) = (p.id.clone(), p.clone());
     let env = env_of(&p);
-    let say = |t: &str| claude::emit(&app, "store_up", json!({"pid": pid, "store": store, "t": t}));
+    let say = |t: &str| claude::emit(app, "store_up", json!({"pid": pid, "store": store, "t": t}));
     let v = release::version_of(Path::new(&p.path)).map(|v| v.0).unwrap_or_default();
-    let done = match store.as_str() {
+    let done = match store {
         "play" => play_up(&p, &env, &say)?,
         "appstore" => asc_up(&p, &env, &say)?,
-        "steam" => steam_up(&p, &env, code.as_deref(), &v, &say)?,
+        "steam" => steam_up(&p, &env, code, &v, &say)?,
         _ => return Err(format!("unknown store {store}")),
     };
     let mut l: Value = std::fs::read_to_string(ledger()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({}));
-    l[&pid][&store] = json!({"v": v, "t": store::now() as u64, "what": done});
+    l[&pid][store] = json!({"v": v, "t": store::now() as u64, "what": done});
     let _ = std::fs::write(ledger(), l.to_string());
     Ok(done)
 }
@@ -174,7 +179,7 @@ fn play_up(p: &store::Project, env: &[(String, String)], say: &dyn Fn(&str)) -> 
 }
 
 /// The app's ID from its config: Tauri identifier, Capacitor appId, Expo android.package / ios.bundleIdentifier.
-fn bundle(p: &store::Project) -> Option<String> {
+pub(crate) fn bundle(p: &store::Project) -> Option<String> {
     let j = |f: &str| std::fs::read_to_string(Path::new(&p.path).join(f)).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).unwrap_or_default();
     [j("src-tauri/tauri.conf.json")["identifier"].clone(), j("capacitor.config.json")["appId"].clone(), j("app.json")["expo"]["android"]["package"].clone(), j("app.json")["expo"]["ios"]["bundleIdentifier"].clone()]
         .into_iter().find_map(|v| v.as_str().map(String::from))

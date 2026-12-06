@@ -282,6 +282,7 @@ function partHtml(k, pid) { const p = P(pid), f = PARTS[k]?.[1]; if (!p || !f) r
 // a live part in the chat and no settings window: a change made there redraws it instead of opening Settings
 const inPart = () => !$('onb') && !$('dlg').open && !!$('log').querySelector('.part .pbody');
 function partRow(e) {
+  if (e.part === 'next') { const d = document.createElement('div'); d.className = 'msg claude part nextp'; d.innerHTML = nextHtml(e); d._e = e; d.dataset.pid = cur; d.onclick = ev => nextPress(d, ev); return chatRow('claude', d, e.ts); }
   if (e.part === 'preview') { const d = document.createElement('div'); d.className = 'msg claude part pv';
     if (webSimple()) { if (PVFLOAT) d.innerHTML = `<div class="ptext">The preview floats over the app.</div><button class="btn sm" onclick="prevFloat(false)">${icon('wrest')}Put it back here</button>`; else d.append(PVBOX); if (PVBOX.dataset.pid !== cur) { PVBOX.dataset.pid = cur; PVBOX.replaceChildren(); requestAnimationFrame(drawWeb); } } // one box, moved along
     else d.innerHTML = `<div class="ptext">${esc(e.text)}</div><button class="btn sm" onclick="webShow()">${icon('globe')}Open</button>`;
@@ -300,6 +301,14 @@ function partRow(e) {
     partFill(b); }
   return chatRow('claude', d, e.ts);
 }
+// the AI's `next`: its open steps as buttons, each started now or put on the task list in one press
+const nextHtml = e => `<div class="ptext">Next steps</div>${(e.steps || []).map((x, k) => { const g = e.got?.[k];
+  return `<div class="nrow"><span class="grow"><b>${esc(x.label)}</b>${g ? `<small class="dim">${icon('check')}${esc(g)}</small>` : ''}</span>${g ? '' : `<button class="btn sm${k ? '' : ' primary'}" data-k="${k}" data-do="now" data-tip="Start this step now">${icon('play')}Do it now</button><button class="btn sm" data-k="${k}" data-do="task" data-tip="Put it on the task list for later">${icon('plus')}Add as task</button>`}</div>`; }).join('')}`;
+async function nextPress(d, ev) { const b = ev.target.closest('[data-do]'), e = d._e, pid = d.dataset.pid; if (!b || !ev.isTrusted || !e) return; const k = +b.dataset.k, x = e.steps[k]; if (!x || e.got?.[k]) return;
+  d.querySelectorAll(`[data-k="${k}"]`).forEach(y => y.disabled = true);
+  let g; if (b.dataset.do === 'now') { if (busy[pid] || RESTARTING) { (queue[pid] ||= []).push({text: x.task, atts: []}); if (pid === cur) drawQueue(); keepDraft(pid, true); g = 'Queued: it starts after the current reply.'; } else { sendNow(pid, {text: x.task, atts: []}); g = 'Started.'; } }
+  else { const n = await fileAsk(pid, x.task, []); g = typeof n === 'number' && n ? `On the task list as #${n}.` : n === 0 ? '' : 'On the task list.'; if (!g) { d.querySelectorAll(`[data-k="${k}"]`).forEach(y => y.disabled = false); return; } }
+  (e.got ||= {})[k] = g; saveLog(pid); d.innerHTML = nextHtml(e); toast(g.replace(/^Started\.$/, `Started: ${x.label}.`), 'ok'); }
 function partFill(b) { const h = b._e ? (b._e.part === 'connect' ? conHtml : b._e.part === 'fill' ? fillHtml : b._e.part === 'judge' ? judgeHtml : doHtml)(b._e, b.dataset.pid) : partHtml(b.dataset.part, b.dataset.pid); if (b._h === h || b._h && b.matches(':focus-within') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return; b._h = h; b.innerHTML = h; }
 const partsDraw = () => { if (cur && !document.hidden) [...$('log').querySelectorAll('.part .pbody')].filter((b, i, l) => i >= l.length - 4 || b._e && !b._e.did).forEach(partFill); };
 setInterval(partsDraw, 1000);
