@@ -289,7 +289,7 @@ async fn release_tool(app: &AppHandle, st: &Arc<State>, pid: &str, store: &str) 
     let got = tauri::async_runtime::spawn_blocking(move || crate::stores::upload(&a, &pp, &s, None)).await.unwrap_or_else(|e| Err(e.to_string()));
     release_say(&p, got)
 }
-/// What the `release` tool tells the AI: done, or the user's part in the store, step by step, in the Browser tab.
+/// What the `release` tool tells the AI: done, or the user's part in the store, step by step, in the browser preview in the chat.
 fn release_say(p: &store::Project, got: Result<String, String>) -> String {
     let e = match got { Ok(d) => return format!("Sent: {d}. Tell the user in one line where to look (TestFlight in App Store Connect, or Internal testing in Google Play Console)."), Err(e) => e };
     let bid = crate::stores::bundle(p).unwrap_or_default();
@@ -298,7 +298,7 @@ fn release_say(p: &store::Project, got: Result<String, String>) -> String {
     else if e.contains("PLAY_SERVICE_ACCOUNT_JSON") || e.contains("Google Play has no app") { format!("Google Play needs the user's part first; only they can do it. Open https://play.google.com/console         with the browser tool and walk them through, one step per message: sign in; Create app (name, app or game, free or paid, the declarations);         Test and release, Testing, Internal testing, Create new release; upload {} by hand (Google requires the very first upload in the console;         tell them the file path, it opens with the Upload button); add themselves as a tester and save. Then the key for Pubbi's uploads: Users and         permissions, Invite new users, a Google Cloud service account with Release permission for this app (make it in Google Cloud: IAM,         Service accounts, Create, then Keys, Add key, JSON); the user fills its JSON into PLAY_SERVICE_ACCOUNT_JSON through Pubbi's key dialog         (never read or print it). Then call release play again.", file(&["aab"]).unwrap_or("the .aab".into())) }
     else if e.contains("nothing to send") { "No build to send yet: build the app for this store first (the project's build steps), then call release again.".into() }
     else if e.contains("isn't in the project's .env") { format!("{e}. Show the user the connect step for this store's developer account (show accounts) and call release again once it's there.") }
-    else { "Next: find out what the store wants, fix it in the project if it is yours to fix, else guide the user in the Browser tab.".into() };
+    else { "Next: find out what the store wants, fix it in the project if it is yours to fix, else guide the user in the browser preview in the chat.".into() };
     format!("Not sent: {e}. {guide}")
 }
 

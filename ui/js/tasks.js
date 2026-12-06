@@ -688,7 +688,7 @@ function pvFit(full) { const lr = $('log').getBoundingClientRect(); let a = lr.l
   const w = Math.round(Math.max(320, Math.min(b - a - 48, prevH() * 1.6))); // whole px: the style keeps 3 decimals, so a fraction never matched and every check resized instead of placing the view
   return [w, Math.round(a + (b - a - w) / 2 - col.left) + 'px']; }
 // the AI starts working in the preview: it comes into view once per reply (no lock: the chat scrolls freely after that)
-let WEBTURN = 0; const webLock = () => { if (WEBTURN === TURN0[cur]) return; WEBTURN = TURN0[cur]; if (webSimple() && !PVFLOAT && !webUp()) return webShow(); if (webSimple() && !PVFLOAT && PVBOX.isConnected) seeEl(PVBOX, false); };
+let WEBTURN = 0; const webLock = () => { if (WEBTURN === TURN0[cur]) return; WEBTURN = TURN0[cur]; if (webSimple() && !PVFLOAT && (!webUp() || !pvLive(cur))) return webShow(); /* a preview higher up (an earlier reply or session) comes down to this reply, not scrolled to up there */ if (webSimple() && !PVFLOAT && PVBOX.isConnected) seeEl(PVBOX, false); };
 function syncWeb() {
 
   const el = $('web'), z = LOOK.scale / 100, r = el?.getBoundingClientRect();
@@ -700,15 +700,21 @@ function syncWeb() {
   const cover = [...document.querySelectorAll('dialog[open], :popover-open')].some(e => e.id !== 'tip') || chat && !PVFLOAT && (!webSeen() || [$('side'), $('right')].some(x => !x.classList.contains('rail') && !x.classList.contains('dock') && lap(x)));
   el?.classList.toggle('away', !!chat && cover);
   const lg = chat && !PVFLOAT && $('log').getBoundingClientRect(), top = lg ? Math.max(r.top, lg.top) : r?.top, jp = lg && $('jump'), jr = jp && !jp.hidden && jp.getBoundingClientRect(), bot = lg ? Math.min(r.bottom, lg.bottom) : r?.bottom; // in the chat: only the part inside the log (a native view covers any HTML)
-  const rect = r?.width && r.height && !cover && bot - top > 4 ? [r.x, r.y, r.width, r.height].map(v => v * z) : null, clip = rect && [top - r.y, bot - r.y].map(v => v * z), hole = rect && jr && jr.width && lap(jp) && jr.top < bot ? jpHole(jp, jr, r).map(v => v * z) : null; // full size, cut to the part in view (Rust: browser.rs cut)
+  const rect = r?.width && r.height && !cover && bot - top > 4 ? [r.x, r.y, r.width, r.height].map(v => v * z) : null, clip = rect && [top - r.y, bot - r.y].map(v => v * z), holes = rect ? pvHoles(jp, jr, r, bot).map(h => h.map(v => v * z)) : []; // full size, cut to the part in view (Rust: browser.rs cut)
   const ph = el?.closest('.phone'), wz = ph ? z * (+ph.style.zoom || 1) : 1; // phone: keep its 390px viewport
-  const url = webUrl[cur] || '', nav = !!rect && url !== webNav[cur], bg = el && webBg(el), key = JSON.stringify([cur, rect, clip, hole, wz, url, bg]);
+  const url = webUrl[cur] || '', nav = !!rect && url !== webNav[cur], bg = el && webBg(el), key = JSON.stringify([cur, rect, clip, holes, wz, url, bg]);
   if (key === webAt && !nav) return; webAt = key; if (nav) webNav[cur] = url;
   if (!cur) return;
-  call('web_view', {pid: cur, url, rect, clip, hole, zoom: wz, nav, bg}).catch(e => { if (nav) toast(String(e), 'err'); });
+  call('web_view', {pid: cur, url, rect, clip, holes, zoom: wz, nav, bg}).catch(e => { if (nav) toast(String(e), 'err'); });
 }
 // the floating pill over the preview: a pill-shaped hole in the native view around it (at rest; while it hops, tall enough for the hop), from the view's top left
-const jpHole = (jp, jr, r) => { const ty = parseFloat(getComputedStyle(jp).translate.split(' ')[1]) || 0, up = jp.classList.contains('hop') ? 14 : 3; return [jr.left - r.x - 3, jr.top - ty - r.y - up, jr.width + 6, jr.height + up + 3]; };
+const jpHole = (jp, jr, r) => { const ty = parseFloat(getComputedStyle(jp).translate.split(' ')[1]) || 0, up = jp.classList.contains('hop') ? 14 : 3; return [jr.left - r.x - 3, jr.top - ty - r.y - up, jr.width + 6, jr.height + up + 3, jr.height + up + 3]; };
+// what floats over the preview gets a hole of its own shape ([x, y, w, h, corner] from the view's top left): the pill, and Pubbi with his bubble at its bottom left
+const pvHoles = (jp, jr, r, bot) => { const out = [], over = b => b.width > 4 && b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < bot;
+  if (jr && jr.width && over(jr)) out.push(jpHole(jp, jr, r));
+  if ($('botrow').classList.contains('onpv') && !$('botrow').hidden) { const s = $('botsvg').getBoundingClientRect(), m = 8; if (over(s)) out.push([s.left - r.x - m, s.top - r.y - m, s.width + 2 * m, s.height + 2 * m, Math.min(s.width, s.height) + 2 * m]);
+    const bb = $('botbub'), b = bb.getBoundingClientRect(); if (!bb.classList.contains('off') && over(b)) out.push([b.left - r.x - 4, b.top - r.y - 4, b.width + 8, b.height + 8, 44]); }
+  return out; };
 // the colour around the view, for the page's round corners: the first solid background behind #web
 const webBg = el => { for (let n = el.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(.*, 0\)$|transparent/.test(c)) return c; } return getComputedStyle(document.body).backgroundColor; };
 let webScroll = 0; $('log').addEventListener('scroll', () => { if (webSimple() && PVBOX.isConnected) { webScroll = Date.now(); syncWeb(); } }); // the native view follows every scroll step, cut to the part of it inside the chat; under 10% in view it steps aside

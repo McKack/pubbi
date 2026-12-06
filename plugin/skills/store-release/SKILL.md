@@ -6,12 +6,12 @@ description: Use when the user wants their phone app (Expo / React Native, Tauri
 # Phone app to the stores
 
 Pubbi does the builds and uploads; the user does the clicks only a person may do (accepting agreements, paying, creating
-the app record, the first Play upload). Work in the project's Browser tab with the `browser` tool: `open` the page, `read`
+the app record, the first Play upload). Work in the project's browser (the user sees it as the preview in the chat) with the `browser` tool: `open` the page, `read`
 it, then `point` at the next control with one short line of what to do. Never type the user's details: forms with them go
 through `fill`. Keys go through `take` (you never see them) or the account wizards in Settings › Accounts.
 
 One store at a time, one step per message. Say where they are ("Step 3 of 7: the app record"), what it is for in one plain
-sentence, and wait for the page to change before the next step. If a site refuses the Browser tab (Google sign-in sometimes
+sentence, and wait for the page to change before the next step. If a site refuses Pubbi's browser (Google sign-in sometimes
 does), say so and give the same step as a short numbered list for their own browser.
 
 ## Before either store

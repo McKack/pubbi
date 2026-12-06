@@ -187,10 +187,16 @@ function botTick() {
   if ($('meav')._h !== av) $('meav').innerHTML = $('meav')._h = av;
   const spk = sim && !h && !!$('log').firstElementChild.lastElementChild?.matches('.crow.claude:not(:has(#pvbox))'); // nothing of his own to say: he stands beside his newest message (never beside the preview: it spans his place and hid him behind its address row)
   if ($('botrow').classList.contains('spk') !== spk) { const end = atEnd(); $('botrow').classList.toggle('spk', spk); if (end) toEnd(true); }
+  // the preview is the newest thing: he hovers over its bottom left (with his bubble) instead of taking a row of his own under it; the native view gets holes for him (syncWeb)
+  const opv = sim && !PVFLOAT && !!$('log').firstElementChild.lastElementChild?.matches('.crow.claude:has(#pvbox)'), br = $('botrow');
+  if (opv) { const m = PVBOX.querySelector('.mon')?.getBoundingClientRect(), g = br.getBoundingClientRect(), x = m ? Math.round(m.left - g.left + 18) + 'px' : '0px', y = m ? Math.round(g.top - m.bottom + 14) + 'px' : '40px';
+    if (br.style.getPropertyValue('--pvx') !== x || br.style.getPropertyValue('--pvy') !== y) { br.style.setProperty('--pvx', x); br.style.setProperty('--pvy', y); requestAnimationFrame(syncWeb); } }
+  if (br.classList.contains('onpv') !== opv) { const end = atEnd(); br.classList.toggle('onpv', opv); if (end) toEnd(true); requestAnimationFrame(syncWeb); }
   botReplies(sim);
   if (h === BOTHTML) return;
   const th = h && sim && busy[cur] && /^(Working|Thinking|Nervous)$/.test(BOTM); $('bottext').setAttribute('aria-live', th ? 'off' : 'polite');
   BOTHTML = h; $('bottext').innerHTML = h; $('botbub').classList.toggle('off', !h); $('botbub').classList.toggle('cloud', !!th);
+  if ($('botrow').classList.contains('onpv')) requestAnimationFrame(syncWeb); // his bubble changed size over the preview: its hole follows
   // the clicked-open notifications list floats above Pubbi, detached from the chat flow, so opening it never pushes the chat
   const float = BOTLIST, bb = $('botbub'); bb.classList.toggle('float', float);
   // position just past Pubbi (an SVG, so no offsetLeft/Width: measure with rects) and low, tail by his head, but out of the chat flow

@@ -33,7 +33,7 @@ styles, once, not per screen.
 - Nothing touches the edge of the screen on a phone: one page padding, the same on every screen.
 
 ## Check before saying it's done
-1. Look at it: open the page in the Browser tab (`browser` `open`, then `shot`), at phone width (about 390 px) and desktop.
+1. Look at it: open the page in Pubbi's browser (`browser` `open`, then `shot`), at phone width (about 390 px) and desktop.
 2. Find drift in code: grep the styles for `padding-top: 1px`, `margin-top: -`, `top: 1px`, `vertical-align:` and
    one-off pixel values outside the scale; replace them with the rules above.
 3. Zoom to 200% (or the largest text size on phones): icons stay with their text, nothing overlaps or clips.

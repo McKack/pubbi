@@ -120,7 +120,7 @@ fn remember_logins(v: &Webview) {
 /// The Browser tab's placeholder of project `pid`: rect None → hide. nav → load url (else only move/resize).
 /// No IPC for these views: capabilities need `remote.urls` for external pages. Navigations → event `weburl` (address bar).
 #[tauri::command(async)]
-pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f64; 4]>, clip: Option<[f64; 2]>, hole: Option<[f64; 4]>, zoom: f64, nav: bool, bg: Option<String>) -> R<()> {
+pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f64; 4]>, clip: Option<[f64; 2]>, holes: Option<Vec<[f64; 5]>>, zoom: f64, nav: bool, bg: Option<String>) -> R<()> {
     let e = |e: tauri::Error| e.to_string();
     let _one = lock(&ONE);
     let l = label(&pid);
@@ -137,8 +137,8 @@ pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f
         if nav { v.navigate(u).map_err(e)?; }
     }
     v.set_zoom(zoom).map_err(e)?;
-    #[cfg(windows)] cut(&app, &v, w, h, clip, hole);
-    #[cfg(not(windows))] let _ = hole;
+    #[cfg(windows)] cut(&app, &v, w, h, clip, holes.unwrap_or_default());
+    #[cfg(not(windows))] let _ = holes;
     if let Some(c) = bg.filter(|c| c.len() < 40 && c.chars().all(|c| c.is_ascii_alphanumeric() || "#(),. ".contains(c))) {
         let new_bg = *lock(&BG) != c; if new_bg { *lock(&BG) = c; } if new_bg || new { frame(&v); }
     }
@@ -149,10 +149,10 @@ pub(crate) fn web_view(app: AppHandle, pid: String, url: String, rect: Option<[f
 
 /// Only the part of the view inside the chat shows (`clip` = its top and bottom, from the view's top): the view keeps its full
 /// size, so the page doesn't lay itself out again for a smaller window while the chat scrolls. Each view sits in its own small
-/// window (wry's container), and a window region cuts that; None = all of it. `hole` = [x, y, w, h] of a pill floating over the view
-/// (the jump pill): cut out round, so only that spot shows the chat's HTML instead of the whole strip under it.
+/// window (wry's container), and a window region cuts that; None = all of it. `holes` = [x, y, w, h, corner] of what floats over the view
+/// (the jump pill, Pubbi and his bubble): cut out in their shape, so only those spots show the chat's HTML instead of the whole strip under them.
 #[cfg(windows)]
-fn cut(app: &AppHandle, v: &Webview, w: f64, h: f64, clip: Option<[f64; 2]>, hole: Option<[f64; 4]>) {
+fn cut(app: &AppHandle, v: &Webview, w: f64, h: f64, clip: Option<[f64; 2]>, holes: Vec<[f64; 5]>) {
     use windows_sys::Win32::Graphics::Gdi::{CombineRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, SetWindowRgn, RGN_DIFF};
     let k = app.get_window("main").and_then(|m| m.scale_factor().ok()).unwrap_or(1.0);
     let _ = v.with_webview(move |pw| unsafe {
@@ -160,10 +160,10 @@ fn cut(app: &AppHandle, v: &Webview, w: f64, h: f64, clip: Option<[f64; 2]>, hol
         if pw.controller().ParentWindow(&mut hw).is_err() { return }
         let hw = hw.0 as windows_sys::Win32::Foundation::HWND;
         let mut rg = match clip { Some([t, b]) if t > 0.5 || b < h - 0.5 => CreateRectRgn(0, (t * k).round() as i32, (w * k).ceil() as i32, (b * k).round() as i32), _ => std::ptr::null_mut() };
-        if let Some([x, y, hw2, hh]) = hole {
+        for [x, y, hw2, hh, c] in holes {
             if rg.is_null() { rg = CreateRectRgn(0, 0, (w * k).ceil() as i32, (h * k).ceil() as i32); }
             let (x0, y0, x1, y1) = ((x * k).round() as i32, (y * k).round() as i32, ((x + hw2) * k).round() as i32, ((y + hh) * k).round() as i32);
-            let d = (hh.min(hw2) * k).round() as i32; // round ends like the pill
+            let d = (c.min(hh).min(hw2) * k).round() as i32; // round like what floats there
             let hr = CreateRoundRectRgn(x0, y0, x1 + 1, y1 + 1, d, d);
             CombineRgn(rg, rg, hr, RGN_DIFF); DeleteObject(hr);
         }
@@ -179,8 +179,8 @@ pub(crate) fn forget(app: &AppHandle, pid: &str) {
 }
 
 pub(crate) fn tool() -> Value {
-    json!({"name": "browser", "description": "The project's own browser, shown to the user in the Browser tab: use it to open, use and check web pages \
-      (your own work after a change, or a site). `open` a url; `read` = text + numbered elements; `click` / `type` (text) on a `ref` from the last read; \
+    json!({"name": "browser", "description": "The project's own browser, shown to the user as the preview in the chat, right where they read (there is no Browser tab; never send them to look for one): use it to open, use and check web pages \
+      (your own work after a change, or a site). `open` a url; `read` = text + numbered elements; `click` / `type` (text) on a `ref` from the last read (an icon-only control reads as 'icon: plus' or 'no label, beside ...': `shot` shows which one, then click its ref yourself; never ask the user to press a plain control such as +, Add, Next or a menu, only the steps that are theirs); \
       `key` (Enter, Escape, ArrowLeft…); a sign-in page: this browser keeps sign-ins for every project and saves passwords, so `read` first and carry on if it is signed in already; \n      else do the steps yourself: put the account's email in with `fill`, tick 'Keep me signed in' / 'Remember me', press Continue; then ask the user in one short line \n      only for what is theirs (the password, which the browser offers to fill once saved, or a passkey, and the code on their phone), never to type the email or find the page; \n      if a sign-in won't go through here, or the user would rather not sign in again, tell them they can open the page in their own browser (the preview's 'open in my browser' button, where they are already signed in) and guide them with short numbered steps there; never make them re-sign-in here for something they can finish in their own browser; `scroll` (dy); `back`; `wait` until `text` shows (max 60 s); `shot` = screenshot (Windows); \
       `console` = errors and warnings (local pages); `eval` js (local pages only). \
       `fill` = a form that asks for the user's or their company's details (name, email, company, organisation number, address, phone, website…): \
@@ -300,7 +300,14 @@ const LOGS: &str = r#"if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hos
 const PAGE: &str = r#"const T = s => (s || '').replace(/\s+/g, ' ').trim();
 const YOURS = /\b(pay|buy|purchase|order now|place order|check ?out|subscribe|upgrade|donate|agree|accept|consent|confirm|submit|sign up|create account|register|enrol|enroll|authori[sz]e|grant|allow|approve|transfer|send money|publish|release|delete|remove|destroy|revoke|roll key|reveal|verify|(create|generate|new|add)( \w+){0,3} (key|token|secret|credential)s?|betal|kjøp|bestill|godta|godkjenn|bekreft|samtykk|send inn|slett|fjern|publiser|opprett konto)/i;
 const SAFE = /^(next|neste|search|søk|filter|find|save draft|preview)$/i;
-const name = e => T(e.getAttribute('aria-label') || (e.labels?.[0] && e.labels[0].innerText) || (/^(submit|button|reset)$/.test(e.type) && e.value) || e.innerText || e.placeholder || e.title || e.alt || e.name || '').slice(0, 120);
+const name0 = e => T(e.getAttribute('aria-label') || (e.labels?.[0] && e.labels[0].innerText) || (/^(submit|button|reset)$/.test(e.type) && e.value) || e.innerText || e.placeholder || e.title || e.alt || e.name || '').slice(0, 120);
+// an icon-only control (Apple's round +, a ⋯ menu) has no words: name it by its icon (svg title, symbol id, class words), else by the text beside it
+const ICONW = /(?:icon[-_]?|ic[-_]|i-)?(add|plus|new|create|close|delete|remove|edit|more|ellipsis|menu|search|settings|filter|trash|copy|download|upload|refresh|info|help|back|next|expand|collapse|chevron[-_]?\w*|arrow[-_]?\w*)/i;
+const iconOf = e => { const s = e.querySelector('svg, img, i, [class*=icon]'), u = s?.querySelector?.('use'), t = T(s?.querySelector?.('title')?.textContent || s?.getAttribute?.('aria-label') || s?.getAttribute?.('alt') || '');
+  if (t) return t; const h = (u?.getAttribute('href') || u?.getAttribute('xlink:href') || '').replace(/^.*#/, ''); if (h) return h.replace(/[-_]/g, ' ');
+  const c = [e.className, s?.getAttribute?.('class'), e.getAttribute('data-testid'), e.id, s?.getAttribute?.('data-icon'), s?.getAttribute?.('src')].filter(x => typeof x === 'string').join(' ').match(ICONW); return c ? c[1].replace(/[-_]/g, ' ') : ''; };
+const beside = e => { for (let p = e, n = 0; p && n < 3; p = p.parentElement, n++) { for (const sib of [p.previousElementSibling, p.nextElementSibling]) { const t = T(sib?.innerText || ''); if (t && t.length < 60) return t; } } return ''; };
+const name = e => { const n = name0(e); if (n || !e.querySelector) return n; const i = iconOf(e), b = beside(e); return (i ? 'icon: ' + i : 'no label') + (b ? ', beside "' + b.slice(0, 40) + '"' : ''); };
 const secretField = e => e.type === 'password' || /^(cc-|one-time-code|new-password|current-password)/.test(e.autocomplete || '');
 const submits = e => e.form && (e.type === 'submit' || e.type === 'image');
 const yours = e => { if (a.local) return ''; const n = name(e), f = e.form || e.closest('form'), all = n + ' ' + T(e.value) + ' ' + (e.type === 'checkbox' ? T(e.closest('label')?.innerText) : '');
@@ -724,7 +731,7 @@ async fn allowed_site(app: &AppHandle, st: &Arc<State>, pid: &str, u: &tauri::Ur
     if local(u) { return Ok(()) }
     let host = u.host_str().unwrap_or("").to_string();
     if lock(&SITES).get_or_insert_default().get(pid).is_some_and(|s| s.contains(&host)) { return Ok(()) }
-    let r = claude::permission(app, st, pid, &json!({"tool_name": format!("Browser {host}"), "input": {"command": format!("Read and use {host} in this project's Browser tab (payments, terms, passwords and other final steps stay yours)")}})).await;
+    let r = claude::permission(app, st, pid, &json!({"tool_name": format!("Browser {host}"), "input": {"command": format!("Read and use {host} in this project's browser (payments, terms, passwords and other final steps stay yours)")}})).await;
     if r["behavior"] != "allow" { return Err(r["message"].as_str().unwrap_or("The user denied this site.").to_string()) }
     lock(&SITES).get_or_insert_default().entry(pid.to_string()).or_default().insert(host);
     Ok(())
@@ -809,7 +816,8 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
         emit(app, "webai", json!({"pid": pid, "url": u.as_str()}));
         tokio::time::sleep(Duration::from_millis(400)).await;
     }
-    emit(app, "webwork", json!({"pid": pid})); // the page scrolls the preview into view and holds it there while the AI works in it
+    let at = app.get_webview(&label(pid)).and_then(|v| v.url().ok()).map(|u| u.to_string()); // the page may have reloaded since and forgotten where the view is
+    emit(app, "webwork", json!({"pid": pid, "url": at})); // the page scrolls the preview into view and holds it there while the AI works in it
     let v = app.get_webview(&label(pid)).ok_or("nothing is open yet: use `open` first")?;
     let l = label(pid);
     if lock(&SHOWN).as_deref() != Some(&l) && lock(&PARKED).get_or_insert_default().insert(l) {
