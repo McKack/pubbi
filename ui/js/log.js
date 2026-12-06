@@ -74,13 +74,28 @@ function drawLog() {
   if (live[cur]) box.appendChild(liveEl(cur));
   // manual clear-continue: questions show only after the Continue (spec), never next to a waiting Continue; N? pill opens them any time
   if (P().questions.length && !hiddenQs[cur] && (qsOpen[cur] || P().cont === 'auto' || P().cont === 'off')) box.appendChild(qsKeep(cur));
-  const lg = $('log'), same = drawLog.pid === cur, stick = !same || atEnd(), top = lg.scrollTop; drawLog.pid = cur;
+  const lg = $('log'), same = drawLog.pid === cur, stick = !same || atEnd(), top = lg.scrollTop, anc = same && !stick && logAnc(); drawLog.pid = cur;
   const f = document.activeElement?.closest?.('.card.qs') && document.activeElement, sel = f && [f.selectionStart, f.selectionEnd];
   if (!same) folReset();
   lg.replaceChildren(box, $('skel'), $('botrow'), $('qr'), FPAD);
   if (f?.isConnected) { f.focus({preventScroll: true}); if (sel?.[0] != null) f.setSelectionRange(...sel); } // moved card = blurred → typing goes on
-  if (stick) toEnd(true); else lg.scrollTop = top; // redraw while scrolled up: stay put (no jump)
+  if (stick) toEnd(true); else if (!logBack(anc)) lg.scrollTop = top; // redraw while scrolled up: the message being read stays where it was (no jump)
 }
+// the first message in view and how far it sits from the top: a redraw puts that same message back there (heights above it may have changed)
+function logAnc() { const lg = $('log'), t = lg.getBoundingClientRect().top, k = [...(lg.querySelector('.col')?.children || [])], i = k.findIndex(c => c.getBoundingClientRect().bottom > t);
+  return i < 0 ? null : {i, mid: k[i].dataset.mid, y: k[i].getBoundingClientRect().top - t}; }
+function logBack(a) { if (!a) return false; const lg = $('log'), b = lg.querySelector('.col'), el = a.mid && b?.querySelector(`:scope > [data-mid="${a.mid}"]`) || b?.children[a.i]; if (!el) return false;
+  lg.scrollTop += el.getBoundingClientRect().top - lg.getBoundingClientRect().top - a.y; return true; }
+// bring something into the middle of the chat (taller than the chat: its top), and stop following the end meanwhile
+function seeEl(el, hl = true) { if (!el?.isConnected) return; const l = $('log'), lr = l.getBoundingClientRect(), r = el.getBoundingClientRect(), vis = lr.height - 24;
+  if (folOn()) { cancelAnimationFrame(FOL.raf); FOL.raf = 0; FOL.on = false; }
+  l.scrollTo({top: Math.max(0, l.scrollTop + r.top - lr.top - (r.height < vis ? (vis - r.height) / 2 : 12)), behavior: folCalm() ? 'auto' : 'smooth'});
+  if (hl) { el.classList.remove('jumphl'); void el.offsetWidth; el.classList.add('jumphl'); } }
+// something new outside the view: the pill over the chat box points at it (arrow up or down) instead of the chat jumping there; a click brings it into the middle
+let JUMPAT = null;
+function pointTo(el) { if (!el?.isConnected || cur == null) return; const lr = $('log').getBoundingClientRect(), r = el.getBoundingClientRect(); if (r.bottom > lr.top + 20 && r.top < lr.bottom - 20) return;
+  JUMPAT = el; const j = $('jump'); j.hidden = false; jumpTxt(); }
+function jumpGo() { const el = JUMPAT; JUMPAT = null; if (el?.isConnected) { seeEl(el); $('jump').hidden = true; } else toEnd(true); }
 // follow new output only when within 50px of the bottom; else count it on the ↓ button (click/scroll down = back to following)
 /* The chat follows its end smoothly (simple view). New content pushes the rest up in a glide; content that goes away (a thought, the ready replies,
    a step) leaves its room behind (FPAD) so nothing falls back down. The next content fills that room; what is left closes slowly once it is quiet. */
@@ -116,12 +131,13 @@ const atEnd = () => { if (folOn()) return FOL.on; const l = $('log'); return l.s
 let unseen = 0;
 function toEnd(stick, n = 0) {
   const l = $('log'), j = $('jump');
-  if (stick) { if (folOn()) { if (!FOL.on) { FOL.on = true; FOL.top = FOL.mine = l.scrollTop; } folFix(); folGo(); } else l.scrollTop = l.scrollHeight; unseen = 0; j.hidden = true; return; }
+  if (stick) { if (folOn()) { if (!FOL.on) { FOL.on = true; FOL.top = FOL.mine = l.scrollTop; } folFix(); folGo(); } else l.scrollTop = l.scrollHeight; unseen = 0; JUMPAT = null; j.hidden = true; return; }
   unseen += n; j.hidden = false; jumpTxt(); /* no count: Working pill updates inflate it */
 }
 // #251 jump pill = the live middle status while busy (Working pill's text), else New!
-function jumpTxt() { const j = $('jump'), w = busy[cur] && !$('workpill').hidden; j.classList.toggle('on', w); j.lastChild.textContent = w ? $('worktext').textContent : unseen ? 'New!' : ''; }
-$('log').addEventListener('scroll', () => { const j = $('jump'), e = atEnd(); if (e && !j.hidden) { unseen = 0; j.hidden = true; } else if (!e && j.hidden && busy[cur]) { j.hidden = false; jumpTxt(); } }, {passive: true}); // #251 scrolled up mid-turn → status pill floats at the bottom
+function jumpTxt() { const j = $('jump'), at = JUMPAT?.isConnected && JUMPAT, w = !at && busy[cur] && !$('workpill').hidden, up = at && at.getBoundingClientRect().bottom < $('log').getBoundingClientRect().top + 20;
+  j.classList.toggle('on', w); j.classList.toggle('up', !!up); j.lastChild.textContent = w ? $('worktext').textContent : at || unseen ? 'New' : ''; j.title = up ? 'Jump up to it' : 'Jump to the newest'; }
+$('log').addEventListener('scroll', () => { const j = $('jump'), e = atEnd(); if (JUMPAT) { const lr = $('log').getBoundingClientRect(), r = JUMPAT.isConnected && JUMPAT.getBoundingClientRect(); if (!r || r.bottom > lr.top + 20 && r.top < lr.bottom - 20) { JUMPAT = null; if (!e) jumpTxt(); } else return; } if (e && !j.hidden) { unseen = 0; j.hidden = true; } else if (!e && j.hidden && busy[cur]) { j.hidden = false; jumpTxt(); } }, {passive: true}); // #251 scrolled up mid-turn → status pill floats at the bottom
 // #424 log shrinks (composer grew: thumbs, more lines) → scrollTop stays ∴ last msg slid under the dock fade; was at end → stay at end
 { let wasEnd = true; $('log').addEventListener('scroll', () => { wasEnd = atEnd(); }, {passive: true}); new ResizeObserver(() => { if (wasEnd && !folOn()) $('log').scrollTop = $('log').scrollHeight; }).observe($('log')); }
 // #327 term grid: every block child of .col padded (margin-bottom) to a whole 20px row ∴ next block starts on a row; inline notes skipped (line box = 20px already)
@@ -235,7 +251,7 @@ function put(box, e) {
     const t = tg._tabs.get(tg._last), d = t.es.at(-1).detail || {}, r = document.createElement('div');
     r.className = 'rto'; r.title = 'Reply to ' + t.label + ': ' + ((d.command || '').split('\n')[0] || d.file_path || d.pattern || t.title);
     r.innerHTML = icon('reply'); // the card sits right above: no repeated header text
-    r.onclick = () => { tg.scrollIntoView({block: 'nearest', behavior: 'smooth'}); tg.classList.remove('flash'); void tg.offsetWidth; tg.classList.add('flash'); };
+    r.onclick = () => { seeEl(tg, false); tg.classList.remove('flash'); void tg.offsetWidth; tg.classList.add('flash'); };
     el.classList.add('reply'); el.querySelector('.msg.claude')?.prepend(r);
   }
   if (el.classList.contains('crow')) { // same speaker right above → no second avatar/name; #204 after a card/reply note = new bubble → own head

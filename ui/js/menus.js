@@ -78,7 +78,7 @@ function listMenu(i, q = '', fromSearch) { q = q.trim().toLowerCase();
       : [{title: 'Top picks'}, ...[...groups.values()].map(l => l.toSorted(byScore)[0]).sort(byScore).slice(0, 8).map(item), '-',
         ...[...groups].sort((a, b) => a[0].localeCompare(b[0])).map(([g, l]) => ({label: g, hint: l.length + (l.length > 1 ? ' models' : ' model'), check: l.some(o => o.value === i.value), items: l.sort(byScore).map(item)}))];
     MENU_T = 0; menuAt(i, [...head, ...body]);
-    const s = document.querySelector('.menu .msearch'); if (s && (fromSearch || !q)) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+    const s = document.querySelector('.menu .msearch'); if (s && (fromSearch || !q)) { s.focus({preventScroll: true}); s.setSelectionRange(s.value.length, s.value.length); }
   }
   const m = document.querySelector('.menu'); if (m) m.style.minWidth = i.offsetWidth + 'px'; }
 document.addEventListener('mousedown', e => { const i = e.target.closest?.('input[data-list]'); if (!i || e.button) return; if (MENU_A === i && document.querySelector('.menu')) return closeMenu(); setTimeout(() => listMenu(i)); }, true);
@@ -252,7 +252,7 @@ function projMenu(q) { const b = $('pname'), l = recent().filter(p => p.name.toL
   const say = p => busy[p.id] ? 'Working' : p.questions.length ? `${p.questions.length} question${p.questions.length > 1 ? 's' : ''} for you` : p.ready ? 'Ready to continue' : p.shared ? `${p.owner}'s` : '';
   menuAt(b, [...(S.projects.length > 8 ? [{search: 'Find a project', value: q || '', input: projMenu}, '-'] : []), ...(l.length ? l.map(p => ({label: p.name, hint: say(p), check: p.id === cur, run: () => p.id !== cur && openProject(p.id)})) : [{title: q ? 'No match' : 'No projects yet'}]),
     '-', ...addItems(), '-', ...(cur ? [{icon: 'gear', label: `Settings of ${P().name}`, run: () => openManager(cur)}] : []), {icon: 'bell', label: 'Notifications', hint: NUNREAD ? NUNREAD + ' new' : '', run: () => botBell() || gCard(b, 'notes')} /* Pubbi's list is the one; the card only while he's hidden */, {icon: 'home', label: 'All projects', run: goHome}]);
-  const s = document.querySelector('.menu .msearch'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }
+  const s = document.querySelector('.menu .msearch'); if (s) { s.focus({preventScroll: true}); s.setSelectionRange(s.value.length, s.value.length); } }
 async function install(what, btn) {
   btn.disabled = true; btn.textContent = 'Installing…';
   try { await call('install', {what}); } catch (e) { btn.textContent = 'Failed: ' + e; return false; }

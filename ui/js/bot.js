@@ -202,7 +202,7 @@ $('botrow').addEventListener('click', e => { const b = e.target.closest('[data-b
   if (b[0] === 'e') { const e = botTrouble(); if (e) b === 'efix' ? fixGo(fixOf(e.text).url) : b === 'eshow' ? textView('What happened', e.text) : (e.seen = 1, BOTERR = 0, saveLog(cur)); return botTick(); }
   if (b === 'x') BOTLIST = false; else if (b === 'old') BOTOLD += 10; else if (b === 'list') return botBell(); else if (b === 'snz') return snoozeMenu(e.target.closest('[data-b]'));
   else if (b === 'clr') { const n = NOTES.length; NOTES = []; BOTN.length = 0; notesSave(); drawGbar(); BOTNEW = []; BOTOLD = 0; BOTCLR = `Cleared ${n} notification${n === 1 ? '' : 's'}.`; } // said in the list itself: a toast would be one more notification
-  else if (b === 'qs') { hiddenQs[cur] = false; qsOpen[cur] = true; drawLog(); }
+  else if (b === 'qs') { hiddenQs[cur] = false; qsOpen[cur] = true; drawLog(); requestAnimationFrame(() => seeEl($('log').querySelector('.card.qpin'))); }
   else { const n = BOTSHOW[+b], i = BOTN.indexOf(n); if (i >= 0) BOTN.splice(i, 1); BOTLIST = false; n.act ? n.act[1]() : n.go ? n.go() : toProj(n.pid); }
   botTick(); });
 $('botbub').addEventListener('pointerenter', () => BOTHOV = true);

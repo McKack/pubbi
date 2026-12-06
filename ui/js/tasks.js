@@ -549,7 +549,7 @@ const webUp = () => webSimple() ? PVBOX.isConnected : !RC() && tab === 'web';
 // the preview that is still the newest thing in the chat (notes like "Fresh session" don't count), also from an earlier session: it is reused, never a second one
 const pvLive = pid => { const l = logs[pid] || []; for (let i = l.length - 1; i >= 0; i--) { if (l[i].kind !== 'note') return l[i].part === 'preview' ? l[i] : null; } return null; };
 const webShow = () => { if (!webSimple()) return webUp() ? drawWeb() : barR('web'); pvRan(cur); const e = pvLive(cur);
-  if (e?.old) { delete e.old; saveLog(cur); drawLog(); } else if (e && webUp()) drawWeb(); else { prevDrop(); addEntry(cur, {kind: 'part', part: 'preview', text: 'Preview'}); drawLog(); } toEnd(true); };
+  if (e?.old) { delete e.old; saveLog(cur); drawLog(); } else if (e && webUp()) drawWeb(); else { prevDrop(); addEntry(cur, {kind: 'part', part: 'preview', text: 'Preview'}); drawLog(); } requestAnimationFrame(() => { syncWeb(); PVBOX.isConnected ? seeEl(PVBOX, false) : toEnd(true); }); }; // sized first, then into the middle
 const prevDrop = () => { logs[cur] = (logs[cur] || []).filter(e => e.part !== 'preview'); delete PVBOX.dataset.pid; PVBOX.remove(); saveLog(cur); };
 function prevClose() { const v = prevOf(cur); if (v.on) prevPick(); if (PVFLOAT) prevFloat(false, true); prevDrop(); drawLog(); syncWeb(); }
 /* the preview floats over the app (moved and sized freely, to try the page at any size) instead of sitting in the chat; its chat row says so */
@@ -608,10 +608,10 @@ async function drawWeb() {
   const idle = webIdle();
   host.innerHTML = `<div class="row pvhead" style="margin-bottom:8px" onpointerdown="prevMove(event)"><button class="ib" id="wgo" title="Reload" onclick="webGo()">${icon('refresh')}</button>
     <span class="wbar grow${url ? '' : ' idle'}"><input id="wurl" class="sel${url ? ' mono' : ''}" value="${esc(url)}" placeholder="${url ? '' : esc(idle.text)}" onkeydown="if(event.key==='Enter')webGo()"
-      oninput="const g = this.value !== webUrl[cur]; $('wgo').innerHTML = icon(g ? 'go' : 'refresh'); $('wgo').title = g ? 'Go' : 'Reload'; this.parentElement.classList.toggle('typed', !!this.value)">${url ? '' : idle.btn}</span>
+      oninput="const g = this.value !== webUrl[cur]; $('wgo').innerHTML = icon(g ? 'go' : 'refresh'); $('wgo').title = g ? 'Go' : 'Reload'; this.parentElement.classList.toggle('typed', !!this.value)">${url || chat ? '' : idle.btn}</span>
     <span class="seg"><button class="${webPhone ? '' : 'on'}" title="Desktop" onclick="webPhone=false; drawWeb()">${icon('monitor')}</button><button class="${webPhone ? 'on' : ''}" title="Phone" onclick="webPhone=true; drawWeb()">${icon('phone')}</button></span>${chat ? `<button class="ib${PVFLOAT ? ' on' : ''}" title="${PVFLOAT ? 'Put the preview back in the chat' : 'Float the preview over the app: move it and try any size'}" onclick="prevFloat()">${icon(PVFLOAT ? 'wrest' : 'expand')}</button><button class="ib" title="Open in another browser" onclick="webElse(this)">${icon('go')}</button><button class="ib" title="Close the preview" onclick="prevClose()">${icon('x')}</button>` : ''}</div>
     ${phone}${webPhone ? `<div class="phone"><div class="screen"><div class="sbar"><b id="ptime">${new Date().toTimeString().slice(0, 5)}</b><i class="cam"></i><span class="bat"></span></div>
-      <div id="web"></div></div></div>` : url ? `<div id="web"></div>` : chat ? '' : `<div id="webnone">${webNone()}</div>`}`
+      <div id="web"></div></div></div>` : chat ? `<div class="mon${url ? ' on' : ''}">${url ? '<div id="web"></div>' : `<div id="webidle"><p>${esc(idle.text)}</p>${idle.btn}</div>`}<span class="mchin"><b>Pubbi</b><i class="mled" title="${url ? 'Running' : 'Not running'}"></i></span></div>` : url ? `<div id="web"></div>` : `<div id="webnone">${webNone()}</div>`}`
     + (chat && PVFLOAT ? `<small class="dim pvsize" id="pvsize"></small><div class="pvgrip" title="Drag to resize" onpointerdown="prevSize(event)"></div>` : '')
     + (chat ? url ? '<div id="pvnotes"></div>' : '' : `<div class="row" style="margin-top:8px"><small class="dim">Open in</small><select id="bsel" class="grow">${opts || '<option value="">no Chromium browser found</option>'}</select>
       <button class="btn" onclick="openIn()">Open</button></div>`);
@@ -673,13 +673,14 @@ function pvFit(full) { const lr = $('log').getBoundingClientRect(); let a = lr.l
   const w = Math.round(Math.max(320, Math.min(b - a - 48, prevH() * 1.6))); // whole px: the style keeps 3 decimals, so a fraction never matched and every check resized instead of placing the view
   return [w, Math.round(a + (b - a - w) / 2 - col.left) + 'px']; }
 // the AI starts working in the preview: it comes into view once per reply (no lock: the chat scrolls freely after that)
-let WEBTURN = 0; const webLock = () => { if (WEBTURN === TURN0[cur]) return; WEBTURN = TURN0[cur]; if (webSimple() && !PVFLOAT && !webUp()) return webShow(); if (webSimple() && !PVFLOAT && PVBOX.isConnected) PVBOX.scrollIntoView({block: 'nearest', behavior: 'smooth'}); };
-function syncWeb() {
+let WEBTURN = 0; const webLock = () => { if (WEBTURN === TURN0[cur]) return; WEBTURN = TURN0[cur]; if (webSimple() && !PVFLOAT && !webUp()) return webShow(); if (webSimple() && !PVFLOAT && PVBOX.isConnected) seeEl(PVBOX, false); };
+function syncWeb() {
+
   const el = $('web'), z = LOOK.scale / 100, r = el?.getBoundingClientRect();
   const chat = el && PVBOX.contains(el), lap = e => { const b = e.getBoundingClientRect(); return b.width > 4 && b.right > r.left + 2 && b.left < r.right - 2; };
-  if (!el && webSimple() && PVBOX.isConnected && !PVFLOAT) { const [w, ml] = pvFit(true); if (PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml) { PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; } } // idle: only the address row, as wide as the messages, clear of Pubbi beside them
-  if (chat && !PVFLOAT) { const [w0, ml] = pvFit(), w = el.closest('.phone') ? 0 : w0, h = Math.round(w / 1.6) + 'px';
-    if (w && (el.style.height !== h || PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml)) { const end = atEnd(); PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; el.style.height = h; if (end) toEnd(true); return; } }
+  const idl = !el && webSimple() && PVBOX.isConnected && !PVFLOAT && PVBOX.querySelector('#webidle'), sz = chat ? el : idl; // idle: the same monitor, same size, so starting or stopping never jumps the chat
+  if (sz && !PVFLOAT) { const [w0, ml] = pvFit(), w = sz.closest('.phone') ? 0 : w0, h = Math.round((w - 24) / 1.6) + 'px';
+    if (w && (sz.style.height !== h || PVBOX.style.width !== w + 'px' || PVBOX.style.marginLeft !== ml)) { const end = atEnd(); PVBOX.style.width = w + 'px'; PVBOX.style.marginLeft = ml; sz.style.height = h; if (end) toEnd(true); return; } }
   if (chat && PVFLOAT) { const s = $('pvsize'); if (s && r) s.textContent = `${Math.round(r.width)} × ${Math.round(r.height)}`; }
   const cover = [...document.querySelectorAll('dialog[open], :popover-open')].some(e => e.id !== 'tip') || chat && !PVFLOAT && (!webSeen() || [$('side'), $('right')].some(x => !x.classList.contains('rail') && !x.classList.contains('dock') && lap(x)));
   el?.classList.toggle('away', !!chat && cover);

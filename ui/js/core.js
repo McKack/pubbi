@@ -73,7 +73,7 @@ const mList = () => CMODELS?.length ? CMODELS.map(x => [x.value === 'default' ? 
 const mName = k => mList().find(x => x[0] === (k || ''))?.[1] || MODELS[k] || k;
 // the model an account pins (local, OpenRouter…: model/effort picks don't apply there), short name; else null
 // OpenCode accounts: tokens used instead of limit windows (Rust usage: day_k, week_k)
-const localUse = u => u.day_k == null ? '' : `${u.day_k}k tokens in 24 h | ${u.week_k}k in 7 days`;
+const localUse = u => u.day_k == null ? '' : `${kt(u.day_k * 1e3)} tokens today, ${kt(u.week_k * 1e3)} this week`;
 const OCDEF = 'opencode/big-pickle', effName = k => EFFORTS[k] || k.replace(/^./, c => c.toUpperCase());
 const ownModel = p => { const a = S.accounts.find(a => a.id === p.account), m = a?.model || (a?.provider === 'opencode' ? OCDEF : '');
   return m ? m.split('/').pop() + (a.effort ? ' | ' + (EFF_S[a.effort] || effName(a.effort)) : '') : null; };
