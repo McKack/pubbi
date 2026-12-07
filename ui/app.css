@@ -1058,3 +1058,5 @@ body.pvside.simple #log:has(#botrow.spk) > .col:first-child > .crow.claude:last-
 body.pvside.simple #botrow:not(.onpv) #botsvg { position:absolute; left:-10px; bottom:-6px; margin:0; transform:scale(.74); transform-origin:50% 100%; }
 body.pvside.simple #botrow:not(.onpv):not(.spk) #botbub:not(.float) { position:absolute; left:94px; bottom:14px; margin:0; max-width:calc(100% - 104px); z-index:22; }
 #log .msg.part.nextp .btnrow.nend { display:flex; flex-direction:row; flex-wrap:nowrap; margin-top:10px; } #log .msg.part.nextp .btnrow.nend > .btn { flex:1 1 0; min-width:0; width:auto; } /* Not now and Confirm side by side, also in a narrow chat */
+/* the cut at the top of a long chat: older entries load on demand */
+#log .logmore{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 16px;color:var(--dim);font-size:12px}

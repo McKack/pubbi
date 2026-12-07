@@ -66,11 +66,20 @@ function readyFit() { const r = $('readytext'); if (!r.querySelector('.btn') || 
 { new ResizeObserver(() => readyFit()).observe($('readytext')); }
 // DH = last visible dock height → --dh keeps the floating side panels clear of the composer
 let DH = 0; new ResizeObserver(() => { const h = $('dock').offsetHeight; if (h) { DH = h; document.body.style.setProperty('--dh', h + 'px'); } }).observe($('dock'));
+// only the newest LOGSTEP entries are drawn (a long chat got slow); "Show earlier messages" at the top adds LOGSTEP more each time
+const LOGSTEP = 200, LOGN = {};
+function logFrom(l) { let i = Math.max(0, l.length - (LOGN[cur] || LOGSTEP)); if (!i) return 0;
+  const u = l.findIndex((e, j) => j >= i && e.kind === 'user'); return u >= 0 && u - i < 40 ? u : i; } /* start on a message of yours when one is near: a whole turn, not half a tool card */
+function logMore() { const lg = $('log'), b = lg.scrollHeight - lg.scrollTop; LOGN[cur] = (LOGN[cur] || LOGSTEP) + LOGSTEP; drawLog(); lg.scrollTop = lg.scrollHeight - b; } /* what you were reading stays put */
 function drawLog() {
   const box = document.createElement('div'), l = logs[cur] || [];
   box.className = 'col';
+  if (drawLog.pid !== cur) delete LOGN[cur];
   if (!l.length) box.innerHTML = `<div id="empty" style="margin-top:16vh">${crew()}<p>What should we work on in <b>${esc(P().name)}</b>?</p></div>`;
-  l.forEach(e => put(box, e));
+  const from = box._from = logFrom(l);
+  if (from) box.insertAdjacentHTML('beforeend', `<div class="logmore"><button class="btn sm" onclick="logMore()">${icon('up')}Show earlier messages</button><span>${from} earlier ${from === 1 ? 'entry' : 'entries'} not shown</span></div>`);
+  for (let i = from; i < l.length; i++) put(box, l[i]);
+  { const pv = l.findIndex(e => e.part === 'preview'); if (pv >= 0 && pv < from && pvLive(cur) === l[pv]) put(box, l[pv]); } /* a running preview above the cut still shows */
   if (live[cur]) box.appendChild(liveEl(cur));
   // manual clear-continue: questions show only after the Continue (spec), never next to a waiting Continue; N? pill opens them any time
   if (P().questions.length && !hiddenQs[cur] && (qsOpen[cur] || P().cont === 'auto' || P().cont === 'off')) box.appendChild(qsKeep(cur));
@@ -390,7 +399,9 @@ const mid = (ts, kind) => { let h = 2166136261; for (const c of ts + kind) h = M
 const midEntry = (pid, id) => (logs[pid] || []).findLast(e => e.ts && mid(e.ts, e.kind === 'user' ? 'user' : 'claude') === id); // ≠ user → 'claude' ∵ a .thead row's ts = its first tool entry's
 function midRef(id) { const el = $('prompt'), v = el.value, s = el.selectionStart ?? v.length, e = el.selectionEnd ?? s, r = `#[${id}]`; // reply ref, like attRef; #427 #[id] (was @[^id]: ^ read as "the one above"; #N alone = task)
   el.setRangeText((s && !/\s/.test(v[s - 1]) ? ' ' : '') + r + (e < v.length && /\s/.test(v[e]) ? '' : ' '), s, e, 'end'); el._pv = el.value; el.focus(); grow(); keepDraft(); }
-function midJump(id) { const el = $('log').querySelector(`.crow[data-mid="${id}"]`); if (!el) return toast('That message is no longer in the history', 'info');
+function midJump(id) { let el = $('log').querySelector(`.crow[data-mid="${id}"]`);
+  if (!el) { const l = logs[cur] || [], e = midEntry(cur, id), i = l.indexOf(e); if (i >= 0) { LOGN[cur] = l.length - i + 20; drawLog(); el = $('log').querySelector(`.crow[data-mid="${id}"]`); } } /* above the cut: draw down to it */
+  if (!el) return toast('That message is no longer in the history', 'info');
   el.scrollIntoView({behavior: 'smooth', block: 'center'}); el.classList.remove('jumphl'); void el.offsetWidth; el.classList.add('jumphl'); }
 // sent text: "@[^id]" alone means nothing to Claude → quote what it points at (first 400 chars)
 const midTxt = (pid, t) => [...new Set([...t.matchAll(/(?:#|@\[\^)\[?(\w{4})\]/g)].map(m => m[1]))].map(id => { const e = midEntry(pid, id);
@@ -601,6 +612,7 @@ function addEntry(pid, e) {
   box._swap = !!lv && e.kind === 'claude'; put(box, e); box._swap = false; // final text replacing the streamed one: hatched already
   if (live[pid]) box.appendChild(liveEl(pid));
   pvPin(box); toEnd(stick, 1);
+  if (stick && logs[pid].length - (box._from || 0) > LOGSTEP + 100) { delete LOGN[pid]; drawLog(); } /* at the end and grown well past the limit: drop the oldest again */
 }
 // the running preview is the newest thing in the chat until it stops (then it stays where it is and the chat goes on below it)
 const pvPinned = pid => { const l = logs[pid] || []; return l.at(-1)?.part === 'preview' && !!webUrl[pid]; };
