@@ -356,7 +356,7 @@ const PLAIN = [[/^Resumed session$/, 'Picking up where we left off'], [/^Fresh s
   [/^Auto-push failed: /, 'Could not save to GitHub: '], [/^Smart build: no build\/run step set yet.*/, 'I do not know how to build this yet, set it up in the project settings'], [/^Smart build: .*…$/, 'Building…']];
 const plainNote = t => { if (!document.body.classList.contains('simple')) return t; const r = PLAIN.find(([x]) => x.test(t)); return r ? t.replace(r[0], r[1]) : t; };
 // a file of the project named in a message = a coloured chip that opens it
-const CHIPC = {image: '#e0679b', doc: '#d9a13b', code: '#5b9bf0'};
+const CHIPC = {image: '#e0679b', doc: 'var(--you)', code: '#5b9bf0'}; // doc = the theme's second colour
 const FILE_RE = /^(?:[a-z]:[\\/])?(?:[\w.@ -]+[\\/])*[\w@-][\w.@-]*\.(?:png|jpe?g|gif|webp|bmp|svg|ico|md|txt|pdf|docx?|csv|log|js|mjs|cjs|ts|tsx|jsx|rs|py|go|java|c|cpp|h|cs|rb|php|html?|css|scss|json|toml|ya?ml|sh|ps1|kt|swift|vue|svelte|astro|sql|gd|tscn|lua|xml)(?::\d+(?:-\d+)?)?$/i;
 function fileChip(c) { const t = (c.dataset.f || c.textContent).trim(); if (!FILE_RE.test(t) || /^(node|next|nuxt|vue|three|react|express|d3)\.js$/i.test(t)) return;
   const n = t.replace(/:\d+(-\d+)?$/, '').replace(/\\/g, '/'), k = /\.(png|jpe?g|gif|webp|bmp|svg|ico)$/i.test(n) ? 'image' : /\.(md|txt|pdf|docx?|csv|log)$/i.test(n) ? 'doc' : 'code', pid = cur;

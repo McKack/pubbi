@@ -1003,7 +1003,10 @@ function applyLook() {
   for (const [k, v] of Object.entries(LOOK.accent === 'Pubbi' || !a ? {} : {'--accent': a, '--accent2': `color-mix(in srgb, ${a} 85%, ${dark ? '#fff' : '#000'})`,
     '--soft': `color-mix(in srgb, ${a} ${dark ? 22 : 10}%, var(--bg))`})) h.style.setProperty(k, v);
   if (LOOK.accent === 'Pubbi') ['--accent', '--accent2', '--soft'].forEach(k => h.style.removeProperty(k));
-  const ok = OKS[LOOK.accent]?.[dark ? 1 : 0]; ok ? h.style.setProperty('--ok', ok) : h.style.removeProperty('--ok');
+  // the second colour: done/ok, and you (your messages, your avatar ring, document chips)
+  const ok = OKS[LOOK.accent]?.[dark ? 1 : 0];
+  if (ok) { h.style.setProperty('--ok', ok); h.style.setProperty('--you', ok); h.style.setProperty('--ysoft', `color-mix(in srgb, ${ok} ${dark ? 20 : 14}%, var(--card))`); }
+  else ['--ok', '--you', '--ysoft'].forEach(k => h.style.removeProperty(k));
   const mono = LOOK.accent === 'Mono'; h.classList.toggle('mono', mono);
   ['square', 'round'].forEach(c => h.classList.toggle('c-' + c, LOOK.corners === c));
   h.classList.toggle('f-serif', LOOK.font === 'serif'); h.classList.toggle('f-mono', LOOK.font === 'monospace');
