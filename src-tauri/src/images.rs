@@ -334,8 +334,11 @@ pub(crate) async fn run(app: &AppHandle, st: &Arc<crate::State>, pid: &str, a: &
         "stop" => { for (_, f) in STOP.lock().unwrap().iter() { f.store(true, SeqCst); } "Stopped what was being made.".into() }
         "status" => {
             let k2 = known.clone();
-            let r = tokio::task::spawn_blocking(move || find(&k2).map(|(k, u)| { let m = models(&k, &u); (k, u, m) })).await.ok().flatten();
-            match r { Some((k, u, m)) => format!("{k} answers at {u}.{}\n{m}", if known.start.is_empty() { " Pubbi has no start command for it yet: register it with action engine." } else { "" }),
+            let r = tokio::task::spawn_blocking(move || find(&k2).map(|(k, u)| { let m = models(&k, &u); let how = if k2.start.is_empty() && k == "swarmui" { learn(&u) } else { None }; (k, u, m, how) })).await.ok().flatten();
+            if let Some((k, u, _, how)) = &r { let mut c = st.cfg.lock().unwrap(); if c.img.url.is_empty() { c.img.url = u.clone(); c.img.kind = k.clone(); }
+                if let Some((s, d)) = how { if c.img.url == *u && c.img.start.is_empty() { c.img.start = s.clone(); c.img.dir = d.clone(); } } store::save(&c); }
+            let has_start = !st.cfg.lock().unwrap().img.start.is_empty();
+            match r { Some((k, u, m, _)) => format!("{k} answers at {u}.{}\n{m}", if has_start { "" } else { " Pubbi has no start command for it yet: register it with action engine." }),
                 None if !known.start.is_empty() => format!("{} is off; Pubbi starts it with the next picture (`{}`).", known.kind, known.start),
                 None => NONE_YET.into() }
         }
@@ -364,12 +367,16 @@ pub(crate) async fn run(app: &AppHandle, st: &Arc<crate::State>, pid: &str, a: &
                 let r = (|| {
                     let (kind, url) = match find(&known) { Some(f) => f, None => start(&known, &|t| say(json!({"state": "run", "note": t}))).map_err(|e| if e == "none" { NONE_YET.to_string() } else { format!("The image engine didn't come up: {e}") })? };
                     say(json!({"state": "run", "note": "", "engine": if kind == "swarmui" { "SwarmUI" } else { "ComfyUI" }}));
+                    // the first engine found is the one Pubbi keeps (and SwarmUI's launcher, so it can start it later)
+                    if known.url.is_empty() || known.start.is_empty() && kind == "swarmui" {
+                        let how = if kind == "swarmui" { learn(&url) } else { None };
+                        let mut c = st2.cfg.lock().unwrap(); if c.img.url.is_empty() { c.img.url = url.clone(); c.img.kind = kind.clone(); }
+                        if let Some((s, d)) = how { if c.img.url == url && c.img.start.is_empty() { c.img.start = s; c.img.dir = d; } }
+                        store::save(&c);
+                    }
                     let mut eng = known.clone();
                     let r = if kind == "swarmui" { swarm(&url, &ask, &mut eng, &stop, &say) } else { comfy(&url, &ask, &mut eng, &stop, &say) };
-                    if r.is_ok() { let how = if known.start.is_empty() && kind == "swarmui" { learn(&url) } else { None };
-                        let mut c = st2.cfg.lock().unwrap(); if c.img.url.is_empty() { c.img.url = url.clone(); c.img.kind = kind.clone(); }
-                        if let Some((s, d)) = how { if c.img.url == url { c.img.start = s; c.img.dir = d; } }
-                        c.img.model = eng.model.clone(); store::save(&c); }
+                    if r.is_ok() { let mut c = st2.cfg.lock().unwrap(); c.img.model = eng.model.clone(); store::save(&c); }
                     r
                 })();
                 match &r { Ok(f) => say(json!({"state": "done", "files": f, "preview": ""})), Err(e) if e == "stop" => say(json!({"state": "stop", "preview": ""})), Err(e) => say(json!({"state": "err", "err": e, "preview": ""})) }
