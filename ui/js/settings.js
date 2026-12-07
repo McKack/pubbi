@@ -326,10 +326,10 @@ function ccAgents() {
   const xs = [...(CCAG || []).filter(a => !own.has(a.name)), ...off.filter(n => !AGHIDE.test(n) && !known.has(n) && !(CCAG || []).some(a => a.name === n)).map(name => ({name}))];
   return sec('Pubbi agents' + infoI('The fixed agents your AI provider brings (built-in, its agents folder, plugins). These are the defaults a new project starts with; each project keeps its own in Settings > Projects > Agents. Switched off = Pubbi can\'t start it.'),
     optRow('Auto-deploy agents' + infoI('While Pubbi works on its task, later tasks that touch other files go to the agent that fits them, up to two at a time.'), '', sw(S.agents_auto, "call('set_agents', {agents: AGENTS, auto: this.checked}).then(() => openSettings())"))
-    + optRow(`<span class="row" style="gap:8px">${face('The Manager', 24)}<b>The Manager</b></span>`, QUOTE['The Manager'],
+    + optRow(`<span class="row" style="gap:8px">${face('The Manager', 24)}<b>The Manager</b>${faceBtn('The Manager')}</span>`, QUOTE['The Manager'],
         agPickCard('manager'))
     + agRows(xs, g => { const a = g[0], names = esc(JSON.stringify(g.map(x => x.name))); // one row per role name; its switch covers every agent behind it
-      return optRow(`<span class="row" style="gap:8px">${face(a.name, 24)}<b>${esc(roleOf(a))}</b></span>`, esc(QUOTE[roleOf(a)] || agBrief(g.find(x => x.description)?.description)),
+      return optRow(`<span class="row" style="gap:8px">${face(a.name, 24)}<b>${esc(roleOf(a))}</b>${faceBtn(roleOf(a))}</span>`, esc(QUOTE[roleOf(a)] || agBrief(g.find(x => x.description)?.description)),
         agModelBtn(g) + sw(g.some(x => !off.includes(x.name)), `agentsSet(${names}, this.checked)`)); })
       || empty('Listed once a project\'s session has started', `<button class="btn sm" onclick="closeDlg()">Back to the project</button>`));
 }
@@ -849,9 +849,9 @@ const agListed = () => { const l = (CCAG || []).filter(a => !AGHIDE.test(a.name)
 function projAgents(p) {
   if (!AGENTS || !SET) { projAgents.p ||= Promise.all([AGENTS || call('agents'), SET || call('settings')]).then(([a, s]) => { AGENTS = a; SET = s; projAgents.p = null; $('onb') ? onbDraw() : page === 'projects' && $('dlg').open && openSettings('projects'); }); return skel(60, 'b100', 60); }
   const off = agOffOf(p);
-  return `<div class="box">${optRow(`<span class="row" style="gap:8px">${face('The Manager', 24)}<b>The Manager</b></span>`, QUOTE['The Manager'], agPickCard('manager', p.id))}`
+  return `<div class="box">${optRow(`<span class="row" style="gap:8px">${face('The Manager', 24)}<b>The Manager</b>${faceBtn('The Manager')}</span>`, QUOTE['The Manager'], agPickCard('manager', p.id))}`
     + agRows(agListed(), g => { const a = g[0], names = esc(JSON.stringify(g.map(x => x.name)));
-      return optRow(`<span class="row" style="gap:8px">${face(a.name, 24)}<b>${esc(roleOf(a))}</b></span>`, esc(QUOTE[roleOf(a)] || agBrief(g.find(x => x.description)?.description)),
+      return optRow(`<span class="row" style="gap:8px">${face(a.name, 24)}<b>${esc(roleOf(a))}</b>${faceBtn(roleOf(a))}</span>`, esc(QUOTE[roleOf(a)] || agBrief(g.find(x => x.description)?.description)),
         agModelBtn(g, p.id) + sw(g.some(x => !off.includes(x.name)), `agentsSetP('${p.id}', ${names}, this.checked)`)); }) + '</div>'; }
 async function agentsSetP(pid, names, on) { const o = new Set(agOffOf(P(pid))); names.forEach(n => on ? o.delete(n) : o.add(n));
   await call('update_project', {pid, changes: {agents_off: [...o]}}); await refresh(); agRedraw(); }

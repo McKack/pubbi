@@ -136,22 +136,41 @@ const ROLEKW = [[/secur|vuln|audit/i, 'The Security Expert'], [/fix|debug|bug/i,
   [/build|deploy|\bci\b|pipeline|install/i, 'The Plumber'], [/research|search|explor/i, 'The Researcher'], [/plan|architect/i, 'The Architect'],
   [/design|\bui\b|css|style/i, 'The Designer'], [/\bdocs?\b|writ/i, 'The Writer'], [/data|sql/i, 'The Librarian'], [/fetch|web|url/i, 'The Courier']];
 const roleOf = a => ROLES[a.name] || ROLEKW.find(([r]) => r.test(a.name + ' ' + (a.description || '')))?.[1] || 'The ' + a.name.replace(/[-_]+/g, ' ').replace(/^\w/, c => c.toUpperCase());
-// face from the name's hash: Pubbi's round body in the agent's own colour, with its own kind of eyes; same name → same face
+// an agent's look: made at random the first time its name shows (kept per computer, FACES), the same from then on; New look draws
+// another. Pubbi's round body in its own colour with its own kind of eyes, and maybe glasses and something in its hands
+// (a keyboard or a notepad), each in a few styles and colours.
+const FACES = (() => { try { return JSON.parse(localStorage.faces || '{}'); } catch { return {}; } })();
+const faceSeed = name => { if (FACES[name] == null) { FACES[name] = Math.random() * 2 ** 31 | 0; try { localStorage.faces = JSON.stringify(FACES); } catch {} } return FACES[name]; };
+function faceNew(name) { name = ROLES[name] || name; delete FACES[name]; faceSeed(name);
+  if ($('dlg')?.open) openSettings(); drawRight(); toast(`${name} has a new look.`, 'ok', 0, false); }
+const faceBtn = name => `<button class="ib fnew" data-tip="New look" aria-label="New look for ${esc(ROLES[name] || name)}" onclick="event.stopPropagation(); event.preventDefault(); faceNew('${esc(name)}')">${icon('refresh')}</button>`;
 function face(name, px = 32) { name = ROLES[name] || name; // one face per surface name
-  let h = 2166136261; for (const c of name) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  let h = faceSeed(name);
   const r = n => { h = Math.imul(h ^ h >>> 15, 2246822519) + 0x6D2B79F5 | 0; return ((h ^ h >>> 13) >>> 0) % n; };
   const hue = r(360), kind = r(5), gap = 1.9 + r(3) * .4, d = r(40) / 10; // eye gap varies a little; a random delay so faces don't blink in step
-  const cx = 10, cy = 10.6; // eyes sit a little above the middle, like Pubbi's
+  const cx = 10, cy = 10.6, ey = cy - 1.8, xl = cx - gap - .2, xr = cx + gap + .2; // eyes sit a little above the middle, like Pubbi's
   const eye = x => [ // Pubbi's rounded pills, round, square, wide, tall
     `<rect x="${x - 1.3}" y="${cy - 3.8}" width="2.6" height="4" rx=".8"/>`,
-    `<circle cx="${x}" cy="${cy - 1.8}" r="1.7"/>`,
+    `<circle cx="${x}" cy="${ey}" r="1.7"/>`,
     `<rect x="${x - 1.5}" y="${cy - 3.3}" width="3" height="3" rx=".45"/>`,
-    `<ellipse cx="${x}" cy="${cy - 1.8}" rx="2" ry="1.25"/>`,
-    `<ellipse cx="${x}" cy="${cy - 1.8}" rx="1.1" ry="2.2"/>`][kind];
+    `<ellipse cx="${x}" cy="${ey}" rx="2" ry="1.25"/>`,
+    `<ellipse cx="${x}" cy="${ey}" rx="1.1" ry="2.2"/>`][kind];
+  // glasses (4 in 10): round, square or dark sunglasses, the frame in its own colour
+  const gl = r(10) < 4 ? r(3) : -1, gh = r(360), gc = gl === 2 ? 'hsl(0 0% 12%)' : `hsl(${gh} 45% 30%)`;
+  const lens = x => gl === 1 ? `<rect x="${x - 2.1}" y="${ey - 1.8}" width="4.2" height="3.6" rx=".7"/>` : `<circle cx="${x}" cy="${ey}" r="2.1"/>`;
+  const glasses = gl < 0 ? '' : `<g fill="${gl === 2 ? 'hsl(0 0% 10% / .88)' : 'none'}" stroke="${gc}" stroke-width=".55">${lens(xl)}${lens(xr)}<path d="M${xl + 2.1} ${ey - .3}h${xr - xl - 4.2}" fill="none"/></g>`;
+  // in its hands (6 in 10): a keyboard (light or dark, in a colour) or a notepad (spiral or sticky)
+  const it = r(10), ih = r(360), st = r(2);
+  const keyboard = () => { const kb = st ? `hsl(${ih} 25% 22%)` : `hsl(${ih} 30% 88%)`, key = st ? `hsl(${ih} 20% 60%)` : `hsl(${ih} 20% 55%)`;
+    let k = ''; for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) k += `<rect x="${4.4 + i * 1.95}" y="${14.8 + j * 1.15}" width="1.35" height=".75" rx=".2"/>`;
+    return `<g><rect x="3.6" y="14.1" width="12.8" height="4.1" rx=".8" fill="${kb}"/><g fill="${key}">${k}<rect x="7" y="17.1" width="6" height=".6" rx=".25"/></g></g>`; };
+  const notepad = () => { const pa = st ? `hsl(${ih} 80% 78%)` : 'hsl(40 30% 96%)', ln = `hsl(${ih} 25% 55%)`;
+    return `<g transform="rotate(-9 14.4 14.8)"><rect x="11.7" y="11.6" width="5.6" height="6.8" rx=".5" fill="${pa}"/>${st ? `<rect x="11.7" y="11.6" width="5.6" height="1.2" rx=".4" fill="hsl(${ih} 70% 64%)"/>` : [12.7, 14.5, 16.3].map(x => `<circle cx="${x}" cy="11.7" r=".45" fill="hsl(0 0% 25%)"/>`).join('')}<path d="M12.4 13.8h4.2M12.4 15.2h4.2M12.4 16.6h3" stroke="${ln}" stroke-width=".35"/></g>`; };
+  const hands = it < 3 ? keyboard() : it < 6 ? notepad() : '';
   const sz = px * 20 / 16; // same outer size as before: the round background shows as a ring (CSS: .pxf)
   return `<svg class="pxf" width="${sz}" height="${sz}" viewBox="0 0 20 20" aria-hidden="true" style="--d:-${d}s">
     <g class="bod" fill="hsl(${hue} 65% 66%)"><circle cx="10" cy="10.4" r="7.4"/>
-    <g class="eyes" fill="hsl(${hue} 30% 22%)">${eye(cx - gap - .2)}${eye(cx + gap + .2)}</g></g></svg>`;
+    <g class="eyes" fill="hsl(${hue} 30% 22%)">${eye(xl)}${eye(xr)}</g>${glasses}${hands}</g></svg>`;
 }
 // Agents tab: every enabled agent (own helpers + Claude Code's) with its state this session; ran-but-disabled ones too
 // an agent's description cut to its first clause: provider texts can run to a whole paragraph
