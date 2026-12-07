@@ -167,7 +167,9 @@ function drawGbar() {
   const put = (el, h) => { if (el && el._h !== h) el.innerHTML = el._h = h; }, d = new Date();
   put($('clock'), d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})); const dt = d.toLocaleDateString([], {weekday: 'long', day: 'numeric', month: 'long'}); if ($('clock').dataset.tip !== dt) $('clock').dataset.tip = dt; // locale picks 24h / AM-PM
   const p = cur && P(), bd = gbuilds(), bb = $('rmenu'), pc = bd.length ? bPct(bd[0].id) : null;
-  bb.classList.toggle('bld', !!bd.length); const bt = bd.length ? `Building ${bd.map(x => x.name).join(', ')}${pc == null ? '' : `, about ${pc}%`}` : ''; bb.dataset.bt = bt; const ti = bt || 'More: Build, Agents, GitHub, Code, Browser, Settings'; if (bb.dataset.tip !== ti) bb.dataset.tip = ti;
+  const bsw = document.querySelector('#rsw [data-t=build]'); // a running build shows on the switch's Build button
+  const bt = bd.length ? `Building ${bd.map(x => x.name).join(', ')}${pc == null ? '' : `, about ${pc}%`}` : ''; bb.dataset.bt = bt; if (bsw) { bsw.classList.toggle('bld', !!bd.length); const t = bt || 'Build'; if (bsw.dataset.tip !== t) bsw.dataset.tip = t; }
+  const ti = 'More: ' + panelItems().filter(i => i.label).map(i => i.label).join(', '); if (bb.dataset.tip !== ti) bb.dataset.tip = ti; // what the menu really lists
   put($('gbell'), NUNREAD ? icon(snoozed() ? 'bell-off' : 'bell') + `<i class="gnum">${Math.min(NUNREAD, 99)}</i>` : ''); $('gbell').hidden = !NUNREAD || !p || botOn(); // only where Pubbi isn't
   if (!p) return;
   const u = S.usage[p.account] || {}, l = localUse(u), m = (k, v, t) => v == null ? '' : `<i class="um1 ${k}"><i style="width:${Math.max(4, Math.min(100, v))}%"></i></i>`;
