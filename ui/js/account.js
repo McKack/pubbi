@@ -45,6 +45,8 @@ const urgent = n => /^(warn|err)$/.test(n.kind) || !!n.act;
 const NURG = () => NOTES.filter(n => !n.seen && urgent(n)).length;
 const nRecount = () => { NUNREAD = NOTES.filter(n => !n.seen).length; notesSave(); try { drawGbar(); } catch {} };
 // doing what a notice asks clears it: seen, gone from Pubbi's bubble
+// Dismiss: fixed some other way, so the notice goes (from the bell and from Pubbi)
+const noteDrop = n => { const i = NOTES.indexOf(n); if (i >= 0) NOTES.splice(i, 1); if (typeof BOTN !== 'undefined') for (let j = BOTN.length; j--;) if (BOTN[j].text === n.text) BOTN.splice(j, 1); nRecount(); };
 const noteDone = text => { NOTES.forEach(n => { if (n.text === text) n.seen = 1; }); if (typeof BOTN !== 'undefined') for (let i = BOTN.length; i--;) if (BOTN[i].text === text) BOTN.splice(i, 1); nRecount(); };
 // #402 snooze = S.notify.snooze unix secs (Rust notify() skips desktop/phone too); ∞ = 9999999999
 const snoozed = () => Date.now() / 1000 < (S.notify?.snooze || 0);
@@ -231,8 +233,8 @@ function gCard(btn, kind) {
       + `${NOTES.length ? act('Clear all', `NOTES = []; notesSave(); drawGbar(); ${close}`, 'ghost') : ''}</div>`
       + (snoozed() ? `<div class="row dim" style="gap:6px;font-size:var(--fs-sm)">${icon('bell-off')}<span class="grow">Snoozed${S.notify.snooze < 9e9 ? ' until ' + new Date(S.notify.snooze * 1000).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : ''}: no popups</span></div>` : '') /* #431 own full-width row */
       + (NOTES.map((n, i) => { const [ic, c] = TOASTK[n.kind] || TOASTK.info;
-        return `<div class="row" style="gap:8px;align-items:flex-start;font-size:12px${n.go || P(n.pid) ? ';cursor:pointer' : ''}"${n.go || P(n.pid) ? ` onclick="${n.go ? `NSNAP[${i}].go()` : `toProj('${esc(n.pid)}')`}; ${close}"` : ''}><span style="color:${c};flex:none;display:inline-flex">${icon(ic)}</span><span class="grow sel">${esc(n.text)}</span><span class="dim" style="white-space:nowrap">${gago(n.ts)}</span></div>`
-          + (n.act ? `<div class="gact">${act(esc(n.act[0]), `NSNAP[${i}].act[1](); ${close}`, 'primary')}</div>` : ''); }).join('') || '<p class="dim">No notifications yet: toasts (builds, limits, errors…) land here.</p>');
+        return `<div class="gnote"><div class="row" style="gap:8px;align-items:flex-start;font-size:12px${n.go || P(n.pid) ? ';cursor:pointer' : ''}"${n.go || P(n.pid) ? ` onclick="${n.go ? `NSNAP[${i}].go()` : `toProj('${esc(n.pid)}')`}; ${close}"` : ''}><span style="color:${c};flex:none;display:inline-flex">${icon(ic)}</span><span class="grow sel">${esc(n.text)}</span><span class="dim" style="white-space:nowrap">${gago(n.ts)}</span></div>`
+          + (n.act ? `<div class="gact">${act(esc(n.act[0]), `NSNAP[${i}].act[1](); ${close}`, 'primary')}${act('Dismiss', `noteDrop(NSNAP[${i}]); this.closest('.gnote').remove()`, 'ghost')}</div>` : '') + '</div>'; }).join('') || '<p class="dim">No notifications yet: toasts (builds, limits, errors…) land here.</p>');
     card.style.maxHeight = '60vh'; card.style.overflowY = 'auto';
   } else {
     // #262 busy row: output file names (last build's, GHI cache) + last 3 output lines, live (1s); Output → Build tab log, flashed

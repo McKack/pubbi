@@ -206,7 +206,7 @@ function botNotes() {
   const show = [...fresh, ...old.slice(0, BOTOLD)]; window.BOTSHOW = show;
   if (!BOTLIST && !fresh.length) return '<b>All caught up.</b> I tell you when something comes in.';
   const row = (n, i) => { const [ic, c] = TOASTK[n.kind] || TOASTK.info, go = n.act || n.go || n.pid && n.pid !== cur && P(n.pid);
-    return `<div class="bn${fresh.includes(n) ? '' : ' seen'}"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}<small class="dim bts">${[n.pid && P(n.pid) && n.pid !== cur ? esc(P(n.pid).name) : '', botWhen(n.ts)].filter(Boolean).join(' | ')}</small></span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}</div>`; };
+    return `<div class="bn${fresh.includes(n) ? '' : ' seen'}"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}<small class="dim bts">${[n.pid && P(n.pid) && n.pid !== cur ? esc(P(n.pid).name) : '', botWhen(n.ts)].filter(Boolean).join(' | ')}</small></span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}${n.act ? `<button class="btn ghost sm" data-b="d${i}" data-tip="Already sorted: take it away">Dismiss</button>` : ''}</div>`; };
   const left = old.length - BOTOLD;
   return (BOTLIST ? head : '') + (BOTLIST && !fresh.length ? `<div class="bn dim"><span>${icon('check')}</span><span class="grow">${BOTCLR || 'Nothing new.'}</span></div>` : '') + `<div class="bnl">${fresh.map(row).join('')}${BOTOLD && old.length ? '<div class="bnold">Seen before</div>' + old.slice(0, BOTOLD).map((n, k) => row(n, fresh.length + k)).join('') : ''}</div>`
     + (() => { const opt = (left > 0 ? `<button class="btn ghost sm bnopt" data-b="old">Older ones… (${left})</button>` : '') + (more > 0 ? `<button class="btn ghost sm bnopt" data-b="list">${more} more…</button>` : '')
@@ -279,9 +279,13 @@ $('botrow').addEventListener('click', e => { const b = e.target.closest('[data-b
   if (b[0] === 'e') { const e = botTrouble(); if (e) b === 'efix' ? fixGo(fixOf(e.text).url) : b === 'eshow' ? textView('What happened', e.text) : (e.seen = 1, BOTERR = 0, saveLog(cur)); return botTick(); }
   if (b === 'x') BOTLIST = false; else if (b === 'old') BOTOLD += 10; else if (b === 'list') return botBell(); else if (b === 'all') { BOTLIST = false; botTick(); return gCard($('gbell'), 'notes'); } else if (b === 'snz') return snoozeMenu(e.target.closest('[data-b]'));
   else if (b === 'clr') { const n = NOTES.length; NOTES = []; BOTN.length = 0; notesSave(); drawGbar(); BOTNEW = []; BOTOLD = 0; BOTCLR = `Cleared ${n} notification${n === 1 ? '' : 's'}.`; } // said in the list itself: a toast would be one more notification
+  else if (b[0] === 'd') { const n = BOTSHOW[+b.slice(1)]; if (n) noteDrop(n); }
   else if (b === 'qs') { hiddenQs[cur] = false; qsOpen[cur] = true; drawLog(); requestAnimationFrame(() => seeEl($('log').querySelector('.card.qpin'))); }
   else { const n = BOTSHOW[+b], i = BOTN.indexOf(n); if (i >= 0) BOTN.splice(i, 1); BOTLIST = false; noteDone(n.text); n.act ? n.act[1]() : n.go ? n.go() : toProj(n.pid); }
   botTick(); });
+// his list closes on any click outside it (and when the window loses focus: a click in the Browser tab's own view)
+addEventListener('pointerdown', e => { if (BOTLIST && !e.target.closest('#botrow, .menu, [popover]')) { BOTLIST = false; botTick(); } }, true);
+addEventListener('blur', () => { if (BOTLIST) { BOTLIST = false; botTick(); } document.querySelectorAll('.acard:popover-open').forEach(c => c.hidePopover()); });
 $('botbub').addEventListener('pointerenter', () => BOTHOV = true);
 $('botbub').addEventListener('pointerleave', () => { BOTHOV = false; BOTN.forEach(n => n.end = Math.max(n.end, Date.now() + 2500)); });
 $('log').addEventListener('scroll', () => BOTEND = atEnd());
