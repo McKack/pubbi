@@ -175,9 +175,11 @@ function cmdOpts(name, t) { const o = [], rows = [], add = (v, cur) => { if (v &
     + (rows.length ? `<div class="cmdo rows">${rows.map(([k, vs]) => `<span>${esc(k)}</span><span>${vs.map(v => b(v, k + '=' + v)).join('')}</span>`).join('')}</div>` : ''); }
 function cmdRun(text) { if (!cur) return; if (busy[cur] || RESTARTING) return toast('Wait for the current reply, then pick again', 'info'); sendNow(cur, {text, atts: []}); }
 // /commands: list from the session's initialize answer; typing "/x" filters, ↑↓ moves, Tab/Enter fills in, Esc hides
-const cmds = {}; let slashSel = 0;
+// the CLI's commands per project (events.js commands, kept across page reloads) after Pubbi's own, which are always there
+const OWNCMDS = [{name: 'ask', argumentHint: '<question>', description: 'Pubbi: ask a question; answered, never filed as a task'}, {name: 'build', argumentHint: '[windows|linux|macos|ios|android|all]', description: 'Pubbi: build a local copy and run it; or build one target / all'}, {name: 'image', argumentHint: '<what to make>', description: 'Pubbi: make a picture on this computer, whatever the words say (attach pictures to use as references)'}, {name: 'janitor', description: 'Pubbi: run the Storage Janitor now (old build caches, Claude Code versions and temp files)'}];
+const cmds = (() => { try { return JSON.parse(localStorage.cmds || '{}') || {}; } catch { return {}; } })(); let slashSel = 0;
 const slashMatches = () => { const m = /^\/(\S*)$/.exec($('prompt').value);
-  return m && cur ? (cmds[cur] || []).filter(c => c.name.toLowerCase().startsWith(m[1].toLowerCase())).slice(0, 8) : []; };
+  return m && cur ? [...OWNCMDS, ...(cmds[cur] || []).filter(c => !OWNCMDS.some(o => o.name === c.name))].filter(c => c.name.toLowerCase().startsWith(m[1].toLowerCase())).slice(0, 8) : []; };
 // #270 "@x" before the caret → project files (HEAT list = git ls-files, shared w/ the Hot tab cache); name-prefix hits first, then shorter paths
 let atLoading = 0;
 const atMatches = () => { const p = $('prompt'), q = /(?:^|\s)@([^\s@[\]]*)$/.exec(p.value.slice(0, p.selectionStart))?.[1]?.toLowerCase(); if (q == null || !cur) return [];
