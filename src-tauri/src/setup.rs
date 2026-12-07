@@ -576,7 +576,37 @@ pub(crate) async fn serves(url: String) -> bool {
 
 /// New (id "") or edited account. Empty values remove that key from the account.
 #[tauri::command(async)] // the keychain
-pub(crate) fn dev_save(st: St, id: String, kind: String, name: String, keys: Vec<(String, String)>) -> R<store::DevAcct> { dev_put(&st, id, kind, name, keys) }
+pub(crate) fn dev_save(st: St, id: String, kind: String, name: String, keys: Vec<(String, String)>) -> R<store::DevAcct> {
+    let mut d = dev_put(&st, id, kind, name, keys)?;
+    if d.kind == "supabase" { if let Some(n) = supabase_orgs(&st, &d.id)? { d.name = n; } }
+    Ok(d)
+}
+
+/// A Supabase master key (SUPABASE_API_KEY) reaches every organization of its account: one connection per organization,
+/// the same key in each, tied to it with SUPABASE_ORG_ID and named after it. This one takes its own organization (or the
+/// first); the others get connections of their own when they have none yet. → the new name of this one.
+pub(crate) fn supabase_orgs(st: &State, id: &str) -> R<Option<String>> {
+    let Some(key) = connect::vault_get(id, "SUPABASE_API_KEY") else { return Ok(None) };
+    let orgs: Value = ureq::get("https://api.supabase.com/v1/organizations").timeout(std::time::Duration::from_secs(20)).set("Authorization", &format!("Bearer {key}")).call()
+        .map_err(|e| match e { ureq::Error::Status(401 | 403, _) => "Supabase refused this key: make a new one".to_string(), e => e.to_string() })?
+        .into_string().map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))?;
+    let orgs: Vec<(String, String)> = orgs.as_array().into_iter().flatten()
+        .filter_map(|o| Some((o["id"].as_str()?.to_string(), o["name"].as_str().unwrap_or("Supabase").to_string()))).collect();
+    if orgs.is_empty() { return Err("this Supabase account has no organization yet: make one at supabase.com/dashboard".into()) }
+    let org_of = |d: &str| dev_file_keys(d).into_iter().find(|(k, v)| k == "SUPABASE_ORG_ID" && !v.is_empty()).map(|x| x.1);
+    let mine = org_of(id).filter(|o| orgs.iter().any(|x| &x.0 == o)).unwrap_or_else(|| orgs[0].0.clone());
+    let others: Vec<(String, Option<String>)> = st.cfg.lock().unwrap().devs.iter().filter(|d| d.kind == "supabase" && d.id != id).map(|d| (d.id.clone(), org_of(&d.id))).collect();
+    let mut name = None;
+    for (oid, oname) in &orgs {
+        if *oid == mine {
+            dev_put(st, id.into(), "supabase".into(), oname.clone(), vec![("SUPABASE_API_KEY".into(), connect::KEPT.into()), ("SUPABASE_ORG_ID".into(), oid.clone())])?;
+            name = Some(oname.clone());
+        } else if !others.iter().any(|(_, o)| o.as_deref() == Some(oid.as_str())) {
+            dev_put(st, String::new(), "supabase".into(), oname.clone(), vec![("SUPABASE_API_KEY".into(), key.clone()), ("SUPABASE_ORG_ID".into(), oid.clone())])?;
+        }
+    }
+    Ok(name)
+}
 pub(crate) fn dev_put(st: &State, id: String, kind: String, name: String, keys: Vec<(String, String)>) -> R<store::DevAcct> {
     let mut cfg = st.cfg.lock().unwrap();
     let id = if id.is_empty() {
@@ -700,9 +730,10 @@ pub(crate) fn dev_check(kind: String, keys: Vec<(String, String)>) -> R<String> 
             .into_string().map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
     };
     match kind.as_str() {
-        "supabase" => { let v = api("https://api.supabase.com/v1/projects", "SUPABASE_ACCESS_TOKEN")?;
-            let n: Vec<&str> = v.as_array().map(|a| a.iter().filter_map(|p| p["name"].as_str()).collect()).unwrap_or_default();
-            Ok(if n.is_empty() { "Works. No projects yet: make one at supabase.com/dashboard".into() } else { format!("Works. Projects: {}", n.join(", ")) }) }
+        "supabase" => { let v = api("https://api.supabase.com/v1/organizations", "SUPABASE_API_KEY")?;
+            let n: Vec<&str> = v.as_array().map(|a| a.iter().filter_map(|o| o["name"].as_str()).collect()).unwrap_or_default();
+            Ok(if n.is_empty() { "Works, but this account has no organization yet: make one at supabase.com/dashboard".into() }
+               else { format!("Works. Organizations: {} (each becomes its own connection)", n.join(", ")) }) }
         "resend" => { let v = api("https://api.resend.com/domains", "RESEND_AGENT_KEY").map_err(|e| if e.contains("refused") { "Resend refused this key: it must be a new one with Full access".into() } else { e })?;
             let n: Vec<&str> = v["data"].as_array().into_iter().flatten().filter_map(|d| d["name"].as_str()).collect();
             Ok(if n.is_empty() { "Works. No domain yet: emails can only go to yourself".into() } else { format!("Works. Domains: {}", n.join(", ")) }) }

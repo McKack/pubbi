@@ -44,7 +44,7 @@ const doOf = (e, pid) => P(pid) && Object.hasOwn(DOS, e.action) ? DOS[e.action](
 const DOGIT = new Map(), DOBUSY = new Set(); // entry → [branch, how much] for a push; entries being done now
 // connecting a service's account (Rust connect.rs): pid → {kind, step, have} while it runs; account → {agent, live}
 const CONNECTS = {stripe: {name: 'Stripe', keys: {STRIPE_PUBLISHABLE_KEY: 'Publishable key', STRIPE_SECRET_KEY: 'Secret key', STRIPE_AGENT_KEY: 'Agent key'}, agent: 'STRIPE_AGENT_KEY', can: 'make products, prices and links'},
-  supabase: {name: 'Supabase', keys: {SUPABASE_ACCESS_TOKEN: 'Access token'}, agent: 'SUPABASE_ACCESS_TOKEN', can: 'make the database and its tables'},
+  supabase: {name: 'Supabase', keys: {SUPABASE_API_KEY: 'Master API key'}, agent: 'SUPABASE_API_KEY', can: 'make the database and its tables'},
   vercel: {name: 'Vercel', keys: {VERCEL_TOKEN: 'Token'}, agent: 'VERCEL_TOKEN', can: 'put the site online'},
   cloudflare: {name: 'Cloudflare', keys: {CLOUDFLARE_API_TOKEN: 'API token'}, agent: 'CLOUDFLARE_API_TOKEN', can: 'set up DNS and hosting'},
   resend: {name: 'Resend', keys: {RESEND_AGENT_KEY: 'Key for Pubbi'}, agent: 'RESEND_AGENT_KEY', can: 'set up domains and emails'}};

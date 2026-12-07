@@ -266,7 +266,7 @@ pub(crate) fn supabase_fill(p: &store::Project, tok: &str, want: Option<&str>) -
 /// The whole database setup when Supabase is connected to a project: its Supabase project (made, named after the folder, when the
 /// account has none that fits and the code uses Supabase), the keys in .env, the repo's supabase/migrations applied (recorded like
 /// the Supabase CLI does, so `supabase db push` agrees later) and its supabase/functions deployed. `say` = progress for the card.
-pub(crate) fn supabase_setup(p: &store::Project, tok: &str, say: &dyn Fn(&str)) -> R<String> {
+pub(crate) fn supabase_setup(p: &store::Project, tok: &str, org: Option<&str>, say: &dyn Fn(&str)) -> R<String> {
     let root = std::path::Path::new(&p.path);
     let sb = root.join("supabase");
     let uses = sb.is_dir() || !supabase_public_names(&p.path).is_empty();
@@ -287,7 +287,8 @@ pub(crate) fn supabase_setup(p: &store::Project, tok: &str, say: &dyn Fn(&str)) 
     let env = |k: &str| store::env_parse(&store::env_text(&root.join(".env")).unwrap_or_default()).into_iter().find(|(x, v)| x == k && !v.is_empty()).map(|x| x.1);
     if env("SUPABASE_URL").is_none() {
         let name = root.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
-        let org = js(api("GET", "organizations").call())?[0]["id"].as_str().ok_or("this Supabase account has no organization")?.to_string();
+        // the organization the project's Supabase connection is tied to; an old connection without one: its first
+        let org = match org { Some(o) => o.to_string(), None => js(api("GET", "organizations").call())?[0]["id"].as_str().ok_or("this Supabase account has no organization")?.to_string() };
         say(&format!("Making the database \"{name}\" in Supabase (about two minutes)"));
         let mut b = [0u8; 24];
         getrandom::getrandom(&mut b).map_err(|e| e.to_string())?;
@@ -443,7 +444,7 @@ pub(crate) fn site_auto(st: St, pid: String, host: String) -> R<String> {
             let name = std::path::Path::new(&p.path).file_name().unwrap_or_default().to_string_lossy().to_string();
             store::deploy_key(&envp, &format!("clauracle-deploy-{name}"))
         }
-        "supabase" => supabase_fill(&p, &connect::key_for(&st, &pid, "supabase").map_or_else(|| get("SUPABASE_ACCESS_TOKEN"), Ok)?, Some("")),
+        "supabase" => supabase_fill(&p, &connect::key_for(&st, &pid, "supabase").map_or_else(|| get("SUPABASE_API_KEY"), Ok)?, Some("")),
         "firebase" => { // #164 Firebase Management API w/ the project's gcloud account: addFirebase if needed → web app → its config
             if p.gcp.is_empty() { return Err("pick the Google Cloud project under the Google service first".into()); }
             let g = p.gcp.clone();

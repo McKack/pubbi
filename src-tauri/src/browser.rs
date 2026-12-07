@@ -632,7 +632,7 @@ const KEYS: &[Key] = &[
     key("STRIPE_WEBHOOK_SECRET", "dashboard.stripe.com", "/(webhooks|workbench)", r"whsec_[A-Za-z0-9+/=]{20,}", How::Seen, ""),
     key("CLERK_SECRET_KEY", "dashboard.clerk.com", "/api-keys", r"sk_test_[A-Za-z0-9]{20,}", How::Seen, ""),
     key("CLERK_PUBLISHABLE_KEY", "dashboard.clerk.com", "/api-keys", r"pk_test_[A-Za-z0-9+/=$]{20,}", How::Public, ""),
-    key("SUPABASE_ACCESS_TOKEN", "supabase.com", "^/dashboard/account/tokens", r"sbp_[A-Za-z0-9_]{20,}", How::Seen, "supabase"),
+    key("SUPABASE_API_KEY", "supabase.com", "^/dashboard/account/tokens", r"sbp_[A-Za-z0-9_]{20,}", How::Seen, "supabase"),
     key("RESEND_AGENT_KEY", "resend.com", "^/api-keys", r"re_[A-Za-z0-9_]{20,}", How::Seen, ""),
     key("RESEND_API_KEY", "resend.com", "^/api-keys", r"re_[A-Za-z0-9_]{20,}", How::Seen, ""),
     key("NETLIFY_AUTH_TOKEN", "app.netlify.com", "^/user/applications", r"nfp_[A-Za-z0-9]{20,}", How::Seen, ""),
@@ -653,12 +653,12 @@ const KEYS: &[Key] = &[
 impl Key {
     fn from(&self, host: &str, path: &str) -> bool { (self.host == "*" || self.host == host) && regex::Regex::new(self.path).unwrap().is_match(path) }
     /// What its row says on the page: STRIPE_SECRET_KEY → secret key (service name first, any spacing).
-    fn words(&self) -> String { match self.name { "SUPABASE_ACCESS_TOKEN" => return r"generate new token|new token".into(), "VERCEL_TOKEN" => return r"create( token)?\b".into(), "CLOUDFLARE_API_TOKEN" => return r"create token".into(), "RESEND_AGENT_KEY" => return r"create api key|add api key".into(), _ => {} }
+    fn words(&self) -> String { match self.name { "SUPABASE_API_KEY" => return r"generate new token|new token".into(), "VERCEL_TOKEN" => return r"create( token)?\b".into(), "CLOUDFLARE_API_TOKEN" => return r"create token".into(), "RESEND_AGENT_KEY" => return r"create api key|add api key".into(), _ => {} }
         if self.made() { return r"restricted[\s_-]*key".into() } self.name.split('_').skip(1).collect::<Vec<_>>().join(r"[\s_-]*").to_lowercase() }
     /// The fixed start of its shape, shown even when the rest is masked.
     fn start(&self) -> &str { let n = self.rx.find(|c: char| !c.is_ascii_alphanumeric() && c != '_').unwrap_or(0); if n > 2 { &self.rx[..n] } else { "" } }
     /// The user makes this one: its create button comes before any key shown.
-    fn made(&self) -> bool { self.name.ends_with("_AGENT_KEY") || matches!(self.name, "SUPABASE_ACCESS_TOKEN" | "VERCEL_TOKEN" | "CLOUDFLARE_API_TOKEN") }
+    fn made(&self) -> bool { self.name.ends_with("_AGENT_KEY") || matches!(self.name, "SUPABASE_API_KEY" | "VERCEL_TOKEN" | "CLOUDFLARE_API_TOKEN") }
     pub(crate) fn at(&self, u: &tauri::Url) -> bool { self.from(u.host_str().unwrap_or(""), u.path()) }
     /// The one value for this key on the page: the last copied one that fits, else the only one shown.
     pub(crate) fn pick(&self, copied: &[String], text: &str) -> Result<Option<String>, String> {

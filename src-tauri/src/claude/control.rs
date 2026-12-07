@@ -340,7 +340,7 @@ fn env_tool(st: &Arc<State>, pid: &str, a: &Value) -> String {
 }
 /// `secret`: .env values → the repo's GitHub Actions secrets with the project's gh account; the AI never sees a value.
 async fn secret_tool(st: &Arc<State>, pid: &str, keys: Vec<String>) -> String {
-    if keys.is_empty() { return "keys: the .env names to send, like [\"SUPABASE_ACCESS_TOKEN\"]".into() }
+    if keys.is_empty() { return "keys: the .env names to send, like [\"SUPABASE_API_KEY\"]".into() }
     let Some(p) = st.project(pid) else { return "no such project".into() };
     let text = store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default();
     let have: Vec<String> = store::env_parse(&text).into_iter().filter(|(_, v)| !v.is_empty()).map(|(k, _)| k).collect();

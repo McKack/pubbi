@@ -564,7 +564,7 @@ const DEVK = {
   steam: {name: 'Steam', ic: 'monitor', svc: ['steam'], url: 'https://partner.steamgames.com/', keys: ['STEAM_WEB_API_KEY', 'STEAM_BUILD_USER', 'STEAM_BUILD_PASSWORD']},
   // shared services: one account's keys serve many projects (per-app keys like a webhook secret stay in the project)
   vercel: {name: 'Vercel', ic: 'cloud', svc: ['vercel'], url: 'https://vercel.com/account/tokens', keys: ['VERCEL_TOKEN'], hint: 'Hosting'},
-  supabase: {name: 'Supabase', ic: 'layers', svc: ['supabase'], url: 'https://supabase.com/dashboard/account/tokens', keys: ['SUPABASE_ACCESS_TOKEN'], hint: 'Database'},
+  supabase: {name: 'Supabase', ic: 'layers', svc: ['supabase'], url: 'https://supabase.com/dashboard/account/tokens', keys: ['SUPABASE_API_KEY'], hint: 'Database'},
   stripe: {name: 'Stripe', ic: 'shield', svc: ['stripe'], url: 'https://dashboard.stripe.com/apikeys', keys: ['STRIPE_PUBLISHABLE_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_AGENT_KEY'], hint: 'Payments'},
   resend: {name: 'Resend', ic: 'chat', svc: ['resend'], url: 'https://resend.com/api-keys', keys: ['RESEND_AGENT_KEY'], hint: 'Email'},
   // web hosting over the DirectAdmin API (Login Key); DNS on Cloudflare is its own service (#602)
@@ -594,8 +594,8 @@ const DEVGUIDE = {
   steam: [{t: 'Make a Web API key', how: 'In Users &amp; Permissions › <b>Manage Groups</b>, open your group and click <b>Create WebAPI Key</b>, then copy it.', url: 'https://partner.steamgames.com/pub/groups/', keys: ['STEAM_WEB_API_KEY']},
     {t: 'Add a build account', how: 'Builds go up through a Steam account of their own: make one, add it in Users &amp; Permissions with <b>Edit App Metadata</b> and <b>Publish App Changes To Steam</b>, then type its login here. Steam asks for a Steam Guard code once.', url: 'https://partner.steamgames.com/pub/groups/', keys: ['STEAM_BUILD_USER', 'STEAM_BUILD_PASSWORD']}],
   vercel: [{t: 'Make a token', how: 'Click <b>Create Token</b>, name it Pubbi, pick your team as scope and <b>No expiration</b>, then copy the token (shown once).', url: 'https://vercel.com/account/tokens', keys: ['VERCEL_TOKEN'], check: 1}],
-  supabase: [{t: 'Sign in to Supabase', how: 'Sign in, or make a free account. Your projects are linked later, per project, with this token.', url: 'https://supabase.com/dashboard/sign-in'},
-    {t: 'Make an access token', how: 'Click <b>Generate new token</b>, name it Pubbi, then copy the token that starts with <span class="mono">sbp_</span> (shown once).', url: 'https://supabase.com/dashboard/account/tokens', keys: ['SUPABASE_ACCESS_TOKEN'], check: 1}],
+  supabase: [{t: 'Sign in to Supabase', how: 'Sign in, or make a free account.', url: 'https://supabase.com/dashboard/sign-in'},
+    {t: 'Make the master API key', how: 'Click <b>Generate new token</b>, name it Pubbi, then copy the token that starts with <span class="mono">sbp_</span> (shown once). It reaches every organization you are in: Pubbi makes one connection per organization, and each project picks one of them, where Pubbi then makes its database.', url: 'https://supabase.com/dashboard/account/tokens', keys: ['SUPABASE_API_KEY'], check: 1}],
   stripe: [{t: 'Open your API keys', how: 'Sign in to the Stripe dashboard. The <b>Test mode</b> switch at the top picks test or live keys.', url: 'https://dashboard.stripe.com/apikeys'},
     {t: 'Copy both keys', how: 'Copy the <b>Publishable key</b> (<span class="mono">pk_</span>), then click Reveal on the <b>Secret key</b> (<span class="mono">sk_</span>) and copy it.', keys: ['STRIPE_PUBLISHABLE_KEY', 'STRIPE_SECRET_KEY'], check: 1},
     {t: 'Agent key (optional)', how: 'Lets the AI make products, prices and links. <b>Create restricted key</b>, choose access for an AI agent, then copy the key that starts with <span class="mono">rk_</span>. Kept in the keychain, never in a project.', keys: ['STRIPE_AGENT_KEY']}],

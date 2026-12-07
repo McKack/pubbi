@@ -27,7 +27,7 @@ pub(crate) const SVCS: &[Svc] = &[Svc { kind: "stripe", name: "Stripe", host: "d
     reads: &["stripe_api_search", "stripe_api_details", "stripe_api_read", "get_stripe_account_info", "search_stripe_documentation", "stripe_implementation_planner", "stripe_analytics", "get_balance_summary"],
     writes: &["stripe_api_write"], make: "Make a restricted key named Pubbi: Create restricted key, then choose access for an AI agent. Copy it when it shows", mcp: "https://mcp.stripe.com", mreads: &[] },
   Svc { kind: "supabase", name: "Supabase", host: "supabase.com", signup: "https://supabase.com/dashboard/sign-up", keys: "https://supabase.com/dashboard/account/tokens",
-    want: &["SUPABASE_ACCESS_TOKEN"], agent: "SUPABASE_ACCESS_TOKEN", api: "https://mcp.supabase.com/mcp", rest: false,
+    want: &["SUPABASE_API_KEY"], agent: "SUPABASE_API_KEY", api: "https://mcp.supabase.com/mcp", rest: false,
     reads: &["list_", "search_docs", "query_logs", "get_advisors", "get_project", "get_project_url", "get_publishable_keys", "get_organization", "get_cost", "get_edge_function", "get_storage_config", "generate_typescript_types"],
     writes: &[], make: "Make a token named Pubbi: Generate new token. Copy it when it shows", mcp: "https://mcp.supabase.com/mcp", mreads: &[] },
   Svc { kind: "vercel", name: "Vercel", host: "vercel.com", signup: "https://vercel.com/signup", keys: "https://vercel.com/account/tokens",
@@ -44,7 +44,7 @@ pub(crate) const SVCS: &[Svc] = &[Svc { kind: "stripe", name: "Stripe", host: "d
 pub(crate) fn svc(kind: &str) -> Option<&'static Svc> { SVCS.iter().find(|s| s.kind == kind) }
 
 /// Keys kept in the keychain instead of the account's file; the page only ever sees KEPT.
-const VAULT: &[&str] = &["STRIPE_AGENT_KEY", "SUPABASE_ACCESS_TOKEN", "RESEND_AGENT_KEY"];
+const VAULT: &[&str] = &["STRIPE_AGENT_KEY", "SUPABASE_API_KEY", "RESEND_AGENT_KEY"];
 pub(crate) const KEPT: &str = "(in the keychain)";
 pub(crate) fn vaulted(key: &str) -> bool { VAULT.contains(&key) }
 fn slot(id: &str, key: &str) -> String { format!("dev:{id}:{key}") }
@@ -62,7 +62,7 @@ pub(crate) fn vault_kept(id: &str, kind: &str) -> Vec<(String, String)> {
 
 /// What the AI's tool works with: the keychain, or the account's file for keys the app uses too (and older accounts).
 fn agent_key(id: &str, s: &Svc) -> Option<String> {
-    oauth::token(id).or_else(|| vault_get(id, s.agent)).or_else(|| setup::dev_file_keys(id).into_iter().find(|(k, v)| k == s.agent && !v.is_empty()).map(|x| x.1))
+    oauth::token(id).or_else(|| vault_get(id, s.agent)).or_else(|| (s.kind == "supabase").then(|| vault_get(id, "SUPABASE_ACCESS_TOKEN")).flatten()) // the old name, before the master key.or_else(|| setup::dev_file_keys(id).into_iter().find(|(k, v)| k == s.agent && !v.is_empty()).map(|x| x.1))
 }
 /// The picked account's key for Pubbi's own setup steps.
 pub(crate) fn key_for(st: &State, pid: &str, kind: &str) -> Option<String> { agent_key(&picked(st, pid, kind)?.id, svc(kind)?) }
@@ -211,7 +211,8 @@ fn save(app: &AppHandle, st: &Arc<State>, pid: &str, s: &'static Svc, got: Vec<(
     // an account that has an agent key keeps it when this round skipped it
     let mut all = kv.clone();
     if !id.is_empty() && vaulted(s.agent) && !all.iter().any(|(k, _)| k == s.agent) { all.push((s.agent.into(), KEPT.into())); }
-    let d = setup::dev_put(st, id, s.kind.into(), name, all)?;
+    let mut d = setup::dev_put(st, id, s.kind.into(), name, all)?;
+    if s.kind == "supabase" { if let Some(n) = setup::supabase_orgs(st, &d.id)? { d.name = n; } }
     pick(st, pid, s, &d.id);
     let mut note = app_keys(app, &p, &kv);
     let agent = agent_key(&d.id, s);
@@ -292,10 +293,11 @@ fn prepare(app: &AppHandle, p: &store::Project, s: &Svc, key: &str) -> R<String>
             browser::taken(k);
             app_keys(app, p, &[("RESEND_API_KEY".into(), k.into())]).map(|_| String::new())
         }
-        "supabase" => { // the database too: made when none fits, migrations applied, server functions deployed
+        "supabase" => { // the database too: made in the connection's organization when none fits, migrations applied, server functions deployed
             ignored(app, p)?;
             let say = |t: &str| emit(app, "svccon", json!({"pid": p.id, "kind": "supabase", "step": t, "have": []}));
-            release::supabase_setup(p, key, &say).map(|done| format!("The database is ready: {done}"))
+            let org = p.devs.iter().find_map(|id| setup::dev_file_keys(id).into_iter().find(|(k, v)| k == "SUPABASE_ORG_ID" && !v.is_empty()).map(|x| x.1));
+            release::supabase_setup(p, key, org.as_deref(), &say).map(|done| format!("The database is ready: {done}"))
         }
         _ => Ok(String::new()),
     }
@@ -631,7 +633,7 @@ fn supabase_state_live() {
     let r = env.iter().find(|(k, _)| k == "SUPABASE_URL").and_then(|(_, u)| u.split("//").nth(1)?.split('.').next().map(String::from)).expect("no SUPABASE_URL");
     let get = |m: &str, path: &str, body: Option<Value>| -> String { let q = ureq::request(m, &format!("https://api.supabase.com/v1/{path}")).set("Authorization", &format!("Bearer {tok}"));
         match body { Some(b) => q.set("Content-Type", "application/json").send_string(&b.to_string()), None => q.call() }.map(|r| r.into_string().unwrap_or_default()).unwrap_or_else(|e| match e { ureq::Error::Status(c, r) => format!("ERR {c} {}", r.into_string().unwrap_or_default()), e => format!("ERR {e}") }) };
-    if std::env::var("PUBBI_SUPA_SETUP").is_ok() { println!("SETUP {:?}", release::supabase_setup(p, &tok, &|t| println!("SAY {t}"))); }
+    if std::env::var("PUBBI_SUPA_SETUP").is_ok() { println!("SETUP {:?}", release::supabase_setup(p, &tok, None, &|t| println!("SAY {t}"))); }
     if let Ok(q) = std::env::var("PUBBI_SUPA_SQL") { println!("SQL {}", get("POST", &format!("projects/{r}/database/query"), Some(json!({"query": q}))).chars().take(400).collect::<String>()); }
     let proj: Value = serde_json::from_str(&get("GET", &format!("projects/{r}"), None)).unwrap_or_default();
     println!("PROJECT {} | {} | {}", proj["name"].as_str().unwrap_or(""), proj["region"].as_str().unwrap_or(""), proj["status"].as_str().unwrap_or(""));
