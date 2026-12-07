@@ -41,7 +41,7 @@ let UI = {lw: 252, rw: 380, lc: false, rc: true, st: 'files'};
 try { Object.assign(UI, JSON.parse(localStorage.ui || '{}')); } catch {}
 if (UI.tk !== 2) { UI.tk = 2; if (UI.full) UI.full.rc = false; UI.rc = false; UI.tab = 'gh'; } // Tasks panel open by default (header list icon)
 UI.ew ??= true; // #386 Edit view word wrap on by default
-if (UI.tab) tab = {tasks: 'gh', env: 'svc'}[UI.tab] || UI.tab; // old Plan tab → Tasks, old .env tab → Secrets
+if (UI.tab) tab = {tasks: 'gh', env: 'svc', code: 'gh'}[UI.tab] || UI.tab; // old Plan tab → Tasks, old .env tab → Secrets
 applyLook();
 let KEEP = 'r'; // #387 panel the user opened last: the other one rails first
 function layout(keep) {
@@ -371,13 +371,14 @@ async function queueToTeam(btn) {
 function drawRails() {
   drawAtp();
   $('tasksBtn').classList.toggle('on', !RC() && tab === 'gh');
-  document.querySelectorAll('#stabs button').forEach(b => b.classList.toggle('on', !LC() && b.dataset.s === sideTab())); // #421 every layout() (grip drag/dblclick too)
+  document.querySelectorAll('#stabs button').forEach(b => b.classList.toggle('on', b.dataset.s === (LC() ? 'none' : sideTab()))); // #421 every layout() (grip drag/dblclick too)
 }
 function expandRight(t) { if (t === 'web' && webSimple()) return webShow(); tab = t; UI.rc = false; layout('r'); drawRight(); }
 function openFile(abs) {
   const base = P().path.replace(/\\/g, '/').replace(/\/$/, ''), f = abs.replace(/\\/g, '/');
   if (!f.toLowerCase().startsWith(base.toLowerCase() + '/')) return;
   const rel = f.slice(base.length + 1); // #427 files → always the File viewer (was Code tab)
+  if (/\.(png|jpe?g|gif|webp|bmp|ico)$/i.test(rel)) return shotUrl(f).then(url => openViewer([{path: f, name: rel.split('/').pop(), url}], 0, null), e => toast(String(e), 'err'));
   call('read_file', {pid: cur, rel}).then(text => fileView({name: rel.split('/').pop(), rel, path: f, text, html: docHtml(text, rel, !!UI.ew)}), e => toast(String(e), 'err'));
 }
 setTimeout(() => { if (draftsLoaded || S.projects.length) return; try { const c = JSON.parse(localStorage.state); if (c?.projects?.length) { S = c; drawProjects(); } } catch {} }, 200); // a slow start: last time's list meanwhile

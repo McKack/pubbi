@@ -332,7 +332,7 @@ let envAt = null;
 function previewFile(rel) {
   if (/\.pdf$/i.test(rel)) return openPdf(P().path.replace(/[\\/]+$/, '') + '/' + rel); // #247 File viewer
   if (/^\.env(\.|$)/.test(rel.split('/').pop())) { envAt = rel; svcOpen('svc-secrets'); return; } // the project's Secrets
-  codeAt[cur] = {file: rel}; expandRight('code'); drawFiles();
+  codeAt[cur] = {file: rel}; drawFiles(); openFile(P().path.replace(/[\\/]+$/, '') + '/' + rel); // the File viewer (the Code tab is gone)
 }
 /* #248 syntax colour, regex per line (no parser, no dep): block comments carry across lines; # comments only in hash langs.
    ponytail: one keyword set for all langs; > 2 MB → plain. 5k lines ≈ a few ms */
@@ -373,54 +373,11 @@ const docHtml = (text, file, wrap) => { if (fmtOn(file)) { if (isMd(file)) retur
   return codeHtml(text, file.split('.').pop().toLowerCase(), wrap); };
 // #410 --lw = fixed CSS on .code: 4ch digits (≤9999 lines) + 14px pad/margin + 1px border + 15px lint icon ∴ gutter never jumps (lint, formatted toggle, file length)
 const codeHtml = (text, ext, wrap) => { const h = hiCode(text, ext); return `<div class="code${wrap ? ' wrap' : ''}${hlOn() ? '' : ' plain'}"><pre class="sel">${h.map(l => `<div><span>${l}</span></div>`).join('')}</pre></div>`; };
-// #248 recent files: newest first from this project's chat log (tool file_path) then git heat; ≤ 8, inside the project only
-function recentFiles() {
-  const out = [], add = f => { if (!f) return; const r = relOf(cur, f); if (r && !/^[a-z]:|^\//i.test(r) && !out.includes(r)) out.push(r); };
-  for (let k = (logs[cur] || []).length - 1; k >= 0 && out.length < 8; k--) add(logs[cur][k].detail?.file_path);
-  (HEAT[cur]?.d.files || []).forEach(f => out.length < 8 && add(f[0]));
-  return out;
-}
-async function drawCode() {
-  const file = codeAt[cur]?.file, box = $('rbody');
-  if (!file) { const r = recentFiles();
-    box.innerHTML = r.length ? `<p class="faint" style="margin:0 0 6px 8px;font-size:var(--fs-sm)">Recently worked on</p><div class="tree">${r.map(f => `<div data-p="${esc(f)}" title="${esc(f)}" onclick="previewFile(this.dataset.p, true)">${ftIcon(f)}${esc(f.split('/').pop())}<small class="faint">${esc(f.split('/').slice(0, -1).join('/'))}</small></div>`).join('')}</div>`
-      : empty('No file open', `<button class="btn sm" onclick="setSide('files')">${icon('folder')}Show files</button>`);
-    if (UI.lc || UI.st !== 'files') { UI.lc = false; setSide('files'); } return; }
-  const wrap = !!UI.ew, ext = file.split('.').pop().toLowerCase(), img = /\.(png|jpe?g|gif|webp|bmp)$/i.test(file), fm = fmtOn(file), pv = fmtKind(file); // #392 same toggles + state as the Edit view bar (evSet redraws both)
-  /* #443 light File viewer: plain name header (tab-label layout, no tab look) + .vctx context bar (= evBar layout: mode name, toggles, zoom right) + .cvs scroller */
-  const head = `<div class="cview"><div class="cvh" title="${esc(file)}">${ftIcon(file)}<span class="vname">${esc(file.split('/').pop())}</span><button class="ib x" title="Close" onclick="codeClose()">${icon('x')}</button><span class="grow"></span>${img ? '' : `<button class="ib" title="Open in file viewer" onclick="codeView()">${icon('expand')}</button>`}</div>
-    <div class="vctx">${fm && isMd(file) ? `<button class="ib" title="Formatting" onmousedown="event.preventDefault()" onclick="codeFmt(this)">${icon('fbold')}</button><span class="sep"></span>${['undo', 'redo'].map(c => `<button class="ib" title="${c[0].toUpperCase() + c.slice(1)} (Ctrl+${c === 'undo' ? 'Z' : 'Y'})" onmousedown="event.preventDefault()" onclick="mdCmd(mdEd(this), '${c}')">${icon(c)}</button>`).join('')}` : ''}<span class="vur">${pv ? `<button class="ib${fm ? ' on' : ''}" title="Formatted view" onclick="fmtFlip(codeAt[cur].file); evSet()">${icon('eye')}</button>` : ''}${hlBtn('', fm && isMd(file))}${LINTX.test(ext) ? `<button class="ib${UI.nl ? '' : ' on'}" title="Lint: errors/warnings in the gutter" onclick="evSet('nl', !UI.nl)">${icon('bug')}</button>` : ''}<button class="ib${wrap ? ' on' : ''}" title="Word wrap" onclick="evSet('ew', !UI.ew)">${icon('wrap')}</button><span class="sep"></span>${zoomCtl('Math.round((UI.cz || 1) * 100)', 'czp(p)', ', Ctrl+wheel')}</span></div>`; // toggles beside the zoom, right (= Editor bar)
-  if (img) { // #446 image = read-only view: name row + image, no context/tool bar; Ctrl+wheel zoom (UI.cz)
-    const b = await call('read_image', {path: P().path.replace(/[\/\\]+$/, '') + '/' + file}).catch(e => e); if (codeAt[cur]?.file !== file) return;
-    if (typeof b === 'string') { box.innerHTML = head.replace(/<div class="vctx">[^]*$/, '') + `<p class="dim" style="padding:12px 14px">${esc(b)}</p></div>`; return; }
-    URL.revokeObjectURL(drawCode.u || ''); drawCode.u = URL.createObjectURL(new Blob([b]));
-    box.innerHTML = head.replace(/<div class="vctx">[^]*$/, '') + `<div class="cvs cimg" style="zoom:${UI.cz || 1}"><img src="${drawCode.u}" alt="${esc(file)}"></div></div>`;
-    box.querySelector('.cvs').onwheel = e => { if (!e.ctrlKey) return; e.preventDefault(); e.stopPropagation(); czp(zStep(Math.round((UI.cz || 1) * 100), e.deltaY < 0 ? 1 : -1)); }; return; }
-  let text;
-  try { text = await call('read_file', {pid: cur, rel: file}); } catch (e) { box.innerHTML = head + `<p class="dim" style="padding:12px 14px">${esc(e)}</p></div>`; return; }
-  codeAt[cur].text = text;
-  box.innerHTML = head + `<div class="cvs" style="zoom:${UI.cz || 1}">${docHtml(text, file, wrap)}</div></div>`;
-  box.querySelector('.cvs').onwheel = e => { if (!e.ctrlKey) return; e.preventDefault(); e.stopPropagation(); czp(zStep(Math.round((UI.cz || 1) * 100), e.deltaY < 0 ? 1 : -1)); };
-  if (fm && isMd(file)) { const pid = cur, c = codeAt[pid], w = () => { clearTimeout(c.st); c.st = 0; return call('write_file', {pid, rel: file, text: c.text}).catch(e => toast('Not saved: ' + e, 'err')); };
-    document.execCommand('defaultParagraphSeparator', false, 'p'); // edits autosave like Notes (0.8 s), Ctrl+S at once
-    mdEdit(box.querySelector('.cvs .mdoc'), v => { c.text = v; clearTimeout(c.st); c.st = setTimeout(w, 800); }, () => w().then(() => toast('Saved ' + file.split('/').pop(), 'ok'))); }
-  if (UI.nl || fm || !LINTX.test(ext)) return; const r = await lintOf(file, text), rows = box.querySelector('.code pre')?.children; // #392 lint marks, message = row tip
-  if (codeAt[cur]?.file === file && rows) for (const x of r) { const d = rows[x.l - 1]; if (d) { d.classList.add(x.s === 'e' ? 'le' : 'lw'); d.dataset.tip = (d.dataset.tip ? d.dataset.tip + '\n' : '') + (x.s === 'e' ? 'Error: ' : 'Warning: ') + x.m; } }
-}
-// Code tab formatted .md: the Notes/Editor formatting buttons as one menu (the narrow bar has no room for nine)
-const codeFmt = btn => menuAt(btn, NFMT.map(([ic, l, c, k, v], i) => ({icon: ic, label: l, hint: k, ...(c ? {run: () => mdCmd(mdEd(btn), c, v)} : {items: NHEAD.map(([tag, label]) => ({label, run: () => mdCmd(mdEd(btn), 'formatBlock', tag)}))})})));
-// #443 Code tab zoom (own UI.cz, 50–300%): restyle only, no re-read
-function czp(p) { UI.cz = Math.min(300, Math.max(50, p)) / 100; try { localStorage.ui = JSON.stringify(UI); } catch {} const s = $('rbody').querySelector('.cvs'), z = $('rbody').querySelector('.zctl .zp');
-  if (s) s.style.zoom = UI.cz; if (z) z.textContent = Math.round(UI.cz * 100) + '%'; }
-// #458 header X: close the Code tab file → recent list
-function codeClose() { delete codeAt[cur]; drawCode(); drawFiles(); }
-// #248 Code tab file → File viewer (same colouring; Save as… copies the file)
-function codeView() { const c = codeAt[cur]; if (!c?.text) return;
-  fileView({name: c.file.split('/').pop(), rel: c.file, path: P().path.replace(/[\/]+$/, '') + '/' + c.file, text: c.text, html: docHtml(c.text, c.file, !!UI.ew)}); }
 function setSide(t) { UI.st = t; layout('l'); drawSide(); }
 function toggleLeft() { UI.lc = !UI.lc; layout('l'); }
 // #421 icon bar click: active icon of an open panel → collapse, else open on it
-function barL(s) { if (!LC() && s === sideTab()) return toggleLeft(); UI.lc = false; setSide(s); }
+// the switch beside the project name: Hidden | Files | Notes, one always on
+function barL(s) { if (s === 'none') { if (!LC()) toggleLeft(); return; } if (!LC() && s === sideTab()) return; UI.lc = false; setSide(s); }
 function barR(t) { if (t === 'web' && webSimple()) return webUp() && webSeen() ? prevClose() : webShow(); if (!RC() && t === tab) return toggleRight(); UI.tab = t; expandRight(t); }
 const sideTab = () => UI.st === 'notes' ? 'notes' : 'files';
 // open project's name in the window title; nothing at Home
@@ -430,7 +387,7 @@ function brandProj() { const n = (cur && P()?.name) || '', t = (S.check ? 'TEST 
 function drawSide() {
   brandProj();
   const t = sideTab();
-  document.querySelectorAll('#stabs button').forEach(b => b.classList.toggle('on', !LC() && b.dataset.s === t));
+  document.querySelectorAll('#stabs button').forEach(b => b.classList.toggle('on', b.dataset.s === (LC() ? 'none' : t)));
   tabHead($('lhead'), document.querySelector(`#stabs [data-s="${t}"] span`).textContent, 'sideMenu(this)',
     t === 'files' && cur && ['New file', 'askFile()']);
   $('files').hidden = t !== 'files'; $('notes').hidden = t !== 'notes';

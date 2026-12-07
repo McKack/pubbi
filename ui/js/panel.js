@@ -76,7 +76,7 @@ const taskItems = () => { if (!cur || issueQ(cur)) return []; const pl = S.plans
     ...(P().gh && q.length ? [{icon: 'gh', label: 'File the tasks as GitHub issues', run: () => queueToTeam()}] : [])]; }; // #404 tab btn + empty tab body
 $('rmenu').oncontextmenu = e => { e.preventDefault(); if (cur && !RC()) menuAt($('rmenu'), tabItems(tab)); };
 // the panels, behind one button in the header; the open one is ticked
-const panelItems = () => !cur ? [{label: 'Settings', icon: 'gear', run: () => openSettings()}] : [...(document.body.classList.contains('simple') ? [{label: 'Files', icon: 'doc', run: () => barL('files')}, {label: 'Notes', icon: 'notepad', run: () => barL('notes')}, '-'] : []), ...[...$('rtabs').children].map(b => b.tagName !== 'BUTTON' ? '-' : {label: b.textContent.trim(), icon: b.querySelector('use').getAttribute('href').slice(3), check: b.classList.contains('on'),
+const panelItems = () => !cur ? [{label: 'Settings', icon: 'gear', run: () => openSettings()}] : [...[...$('rtabs').children].map(b => b.tagName !== 'BUTTON' ? '-' : {label: b.textContent.trim(), icon: b.querySelector('use').getAttribute('href').slice(3), check: b.classList.contains('on'),
   hint: b.dataset.t === 'build' && gbuilds().length ? $('rmenu').dataset.bt : '', run: () => barR(b.dataset.t)}), '-', {label: 'Settings', icon: 'gear', run: () => openSettings()}];
 // #586 no build steps yet: the AI reads the project's files (buildAi, settings.js), or the user types them in; no guessing
 const MAC = {}; // pid → ships for macOS (ships_mac), once per app run
@@ -532,9 +532,8 @@ async function drawRight(force) {
   tabDots();
   tabHead($('rhead'), document.querySelector(`#rtabs [data-t="${tab}"] span`).textContent, 'menuAt(this, tabItems(tab))', TABADD[tab]);
   const box = $('rbody'), p = P();
-  if (box.dataset.t !== tab + cur) { box.dataset.t = tab + cur; if (['code', 'web'].includes(tab)) box.innerHTML = sec('', skel(60, 'b100', 90, 75, 'b100')); } // #105: async tabs paint a skeleton on switch
+  if (box.dataset.t !== tab + cur) { box.dataset.t = tab + cur; if (tab === 'web') box.innerHTML = sec('', skel(60, 'b100', 90, 75, 'b100')); } // #105: async tabs paint a skeleton on switch
   if (tab === 'agents') { box.innerHTML = '<div id="atp"></div>'; return drawAtp(); }
-  if (tab === 'code') return drawCode();
   if (tab === 'svc') { // Accounts: the project's Settings view of services and .env, split in two tabs
     if (!box.querySelector('#svcBox')) box.innerHTML = `<div class="acctab" data-s="${ACCSUB}"><div class="ftabs" role="tablist">${[['con', 'Connections'], ['sec', 'Secrets']].map(([k, l]) => `<button role="tab" data-k="${k}" aria-selected="${k === ACCSUB}" onclick="accSub('${k}')">${l}</button>`).join('')}</div><div class="fsheet"><div id="svcBox">${skel(60, 'b100')}</div><div id="envBox"></div></div></div>`;
     return drawServices(); }

@@ -131,12 +131,12 @@
   <div id="head">
     <button class="ib vhome" title="Home" onclick="goHome()"><svg><use href="#i-logo"/></svg></button>
     <button class="title" id="pname" title="Switch project" onclick="projMenu()"></button><span id="branch" hidden title="Branches: switch, new, push" onclick="branchMenu(this)"></span>
-    <span id="stabs"><button data-s="files" onclick="barL('files')" title="Files"><svg class="i"><use href="#i-doc"/></svg><span>Files</span></button><button data-s="notes" onclick="barL('notes')" title="Notes"><svg class="i"><use href="#i-notepad"/></svg><span>Notes</span></button></span>
+    <span id="stabs" role="group" aria-label="Side panel"><button data-s="none" onclick="barL('none')" title="Hide the side panel"><svg class="i"><use href="#i-panelL"/></svg><span>Hidden</span></button><button data-s="files" onclick="barL('files')" title="Files"><svg class="i"><use href="#i-doc"/></svg><span>Files</span></button><button data-s="notes" onclick="barL('notes')" title="Notes"><svg class="i"><use href="#i-notepad"/></svg><span>Notes</span></button></span>
     <span class="grow"></span>
     
     <button class="ib" id="tasksBtn" title="Tasks" aria-label="Tasks" onclick="barR('gh')"><svg class="i"><use href="#i-list"/></svg></button>
     <button class="ib" id="themeBtn" title="Dark mode" aria-label="Dark or light mode" onclick="themeFlip()"><svg class="i"><use href="#i-moon"/></svg></button>
-    <button class="ib" id="rmenu" title="More: Build, Accounts, Agents, GitHub, Code, Browser, Settings" aria-label="More" onclick="menuAt(this, panelItems())"><svg class="i"><use href="#i-more"/></svg></button>
+    <button class="ib" id="rmenu" title="More: Build, Accounts, Agents, GitHub, Browser, Settings" aria-label="More" onclick="menuAt(this, panelItems())"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="rtabs" hidden><!-- what the menu lists -->
       <button data-t="gh" onclick="barR('gh')" title="Tasks"><svg class="i"><use href="#i-list"/></svg><span>Tasks</span></button>
       <button data-t="build" onclick="barR('build')" title="Build"><svg class="i"><use href="#i-hammer"/></svg><span>Build</span></button>
@@ -144,7 +144,6 @@
       <i class="rsep"></i><!-- workspace group (Agents, Code, Browser) always behind this line -->
       <button data-t="agents" onclick="barR('agents')" title="Agents"><svg class="i"><use href="#i-bot"/></svg><span>Agents</span></button>
       <button data-t="github" onclick="barR('github')" title="GitHub: repository, issues, collaborators, pull requests"><svg class="i"><use href="#i-gh"/></svg><span>GitHub</span></button>
-      <button data-t="code" onclick="barR('code')" title="Code"><svg class="i"><use href="#i-code"/></svg><span>Code</span></button>
       <button data-t="web" onclick="barR('web')" title="Browser"><svg class="i"><use href="#i-globe"/></svg><span>Browser</span></button>
   </div>
     <button class="ib" id="gbell" hidden title="Notifications" onclick="gCard(this, 'notes')"></button>

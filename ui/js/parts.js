@@ -224,7 +224,7 @@ const RULES = [
     return `Here it is: ${h.l}, under ${PAGES[h.k][1].replace('&amp;', '&')}.`; }, 'set'],
   // the header panels and side lists: opened, never toggled shut
   [/^(?:open |show |show me |go to |see )?(?:the |my )?(tasks?|task list|to-?dos?|builds?|build status|agents|helpers|github|repo(?:sitory)?|issues|pull requests|code|browser|preview|files|notes)(?: list| panel| tab)?$/, m => {
-    const w = m[1], r = /^(?:tasks?|task list|to-?dos?)$/.test(w) ? 'gh' : /^build/.test(w) ? 'build' : /^(?:agents|helpers)$/.test(w) ? 'agents' : /^(?:github|repo|issues|pull)/.test(w) ? 'github' : w === 'code' ? 'code' : /^(?:browser|preview)$/.test(w) ? 'web' : '';
+    const w = m[1], r = /^(?:tasks?|task list|to-?dos?)$/.test(w) ? 'gh' : /^build/.test(w) ? 'build' : /^(?:agents|helpers)$/.test(w) ? 'agents' : /^(?:github|repo|issues|pull)/.test(w) ? 'github' : /^(?:browser|preview)$/.test(w) ? 'web' : '';
     if (r) { if (r === 'web' ? !(webSimple() && webUp()) : RC() || tab !== r) barR(r); } else if (LC() || sideTab() !== w) barL(w);
     return ''; }]];
 const rulesNorm = t => t.toLowerCase().replace(/^(?:hey |hi )?(?:pubbi[,!]?\s*)?(?:(?:can|could|would) you |please )?/, '').replace(/\s*(?:please|for me|thanks)?\s*[?.!]*\s*$/, '').trim();
