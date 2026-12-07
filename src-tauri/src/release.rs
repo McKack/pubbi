@@ -1029,7 +1029,7 @@ pub(crate) async fn release_check(st: St<'_>, pid: String) -> R<Value> {
             && git(&["status", "--porcelain", "--", "README*", "docs/README*", ".github/README*"]).stdout.trim().is_empty();
         let deps = lic_deps(&root, &p.license); // #412
         let cmiss = credits_miss(&root, &deps);
-        json!({"expo": crate::expo::is_expo(&p.path), "deps": deps, "credits_miss": cmiss, "readme": readme, "readme_old": readme_old, "credits": has(&["CREDITS"]), "ci_os": ci_os, "license": has(&["LICENSE", "LICENCE", "COPYING"]), "lic_id": lic_id, "lic_file": lic_file,"changelog": store::change_file(&p.path).is_file() || has(&["CHANGELOG", "HISTORY", "RELEASES"]),
+        json!({"expo": crate::expo::is_expo(&p.path), "rn": crate::expo::is_rn(&p.path), "deps": deps, "credits_miss": cmiss, "readme": readme, "readme_old": readme_old, "credits": has(&["CREDITS"]), "ci_os": ci_os, "license": has(&["LICENSE", "LICENCE", "COPYING"]), "lic_id": lic_id, "lic_file": lic_file,"changelog": store::change_file(&p.path).is_file() || has(&["CHANGELOG", "HISTORY", "RELEASES"]),
                "version": ver.as_ref().map(|v| &v.0), "vfile": ver.as_ref().map(|v| v.1), "tag": if tag.ok { tag.stdout.trim() } else { "" },
                "clean": git(&["status", "--porcelain"]).stdout.trim().is_empty(), "icon": icon.map(|i| i.0), "icon_px": icon.and_then(|i| i.1), "remote": remote, "code_t": code_t,
                "ci": ci, "sign": store::sign_env(&p.path).into_iter().map(|(k, _)| k).collect::<Vec<_>>()})

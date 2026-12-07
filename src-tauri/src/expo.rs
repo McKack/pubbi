@@ -13,6 +13,14 @@ pub fn is_expo(dir: &str) -> bool {
         || ["app.config.ts", "app.config.js"].iter().any(|f| d.join(f).is_file()) && j("package.json").is_some_and(|v| v["dependencies"]["expo"].is_string())
 }
 
+/// Any React Native app (Expo or bare): its iPhone build runs on the Network Mac like an Expo one, without the prebuild
+/// when it isn't Expo (it keeps its own ios/ folder).
+pub fn is_rn(dir: &str) -> bool {
+    let pkg = std::fs::read_to_string(Path::new(dir).join("package.json")).ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(t.trim_start_matches('\u{feff}')).ok());
+    is_expo(dir) || pkg.is_some_and(|v| v["dependencies"]["react-native"].is_string())
+}
+
 /// Runs around `expo prebuild` in the app's folder. `before` keeps package.json (prebuild rewrites its scripts, and the
 /// project isn't ours to change); `after` puts it back, then gives the build a new number: minutes since 2020, so every
 /// build is higher than the one before (stores refuse a number they have seen; Play's limit is 2.1 billion).
@@ -133,7 +141,12 @@ if [ "$free" -lt 12000000 ]; then echo "Only $((free / 1048576)) GB free on the 
 for k in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${(P)k}" ] || { echo "$k isn't in the project's .env yet: add the Apple account in Settings › Accounts."; exit 1; }; done
 command -v pod >/dev/null || { echo "Installing CocoaPods (once)"; brew install cocoapods </dev/null; }
 # </dev/null on each: this script arrives on stdin (ssh), and a command that reads stdin would eat the rest of it
-npx expo prebuild --platform ios </dev/null
+if grep -q '"expo"' package.json 2>/dev/null && { [ -f app.json ] && grep -q '"expo"' app.json || [ -f app.config.ts ] || [ -f app.config.js ]; }; then
+  npx expo prebuild --platform ios </dev/null
+else # bare React Native: its own ios/ folder, pods installed here
+  [ -d ios ] || { echo "This React Native app has no iPhone project (an ios/ folder) yet: ask the AI to add it (React Native's template for this version), then build again."; exit 1; }
+  (cd ios && pod install </dev/null) || { echo "pod install failed: see above."; exit 1; }
+fi
 ws=$(ls -d ios/*.xcworkspace | head -1); s=$(basename "$ws" .xcworkspace)
 n=$(( ($(date +%s) - 1577836800) / 60 ))
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $n" "ios/$s/Info.plist" && echo "build number $n"

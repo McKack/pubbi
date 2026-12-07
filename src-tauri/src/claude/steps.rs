@@ -72,7 +72,8 @@ pub async fn run_step(app: &AppHandle, st: &Arc<State>, pid: &str, step: &str) -
     let mut cmd = step_cmd(&p, step);
     if fast { cmd = if p.build.local.trim().is_empty() { fast_cmd(&cmd) } else { p.build.local.clone() }; }
     // Expo apps: Android here, signed with the app's upload key; iPhone on the Network Mac (crate::expo)
-    let expo = only.is_some_and(|t| t == "ios" || t == "android") && mobile_cmd(&cmd, only.unwrap()).is_none() && crate::expo::is_expo(&p.path);
+    let expo = only.is_some_and(|t| t == "ios" || t == "android") && mobile_cmd(&cmd, only.unwrap()).is_none()
+        && (crate::expo::is_expo(&p.path) || only == Some("ios") && crate::expo::is_rn(&p.path)); // bare React Native: its iPhone build goes the same way
     let mut extra: Vec<(String, String)> = vec![];
     if expo && only == Some("android") {
         match crate::expo::android(&p.path) { Ok((c, e)) => { cmd = c; extra = e; }
@@ -127,7 +128,7 @@ pub async fn run_step(app: &AppHandle, st: &Arc<State>, pid: &str, step: &str) -
             &if mac.user.trim().is_empty() { mac.host.trim().to_string() } else { format!("{}@{}", mac.user.trim(), mac.host.trim()) }, "zsh -l -s"]);
         #[cfg(windows)]
         c.creation_flags(0x0800_0000);
-        cmds.push((format!("ssh {}: Expo iPhone build", mac.host.trim()), c, Some(store::mac_script(&mac, pid, &crate::expo::IOS.replace('\r', ""), &keys)))); // a CRLF checkout must not reach zsh
+        cmds.push((format!("ssh {}: iPhone build", mac.host.trim()), c, Some(store::mac_script(&mac, pid, &crate::expo::IOS.replace('\r', ""), &keys)))); // a CRLF checkout must not reach zsh
     }
     if remote {
         let mut c = tokio::process::Command::new("ssh");
