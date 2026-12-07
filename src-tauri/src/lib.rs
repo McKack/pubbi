@@ -31,6 +31,7 @@ mod apis;
 mod phones;
 mod downloads;
 mod images;
+mod images_watch;
 mod oauth;
 mod details;
 use browser::*;

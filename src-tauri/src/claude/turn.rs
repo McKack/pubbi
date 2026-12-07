@@ -302,7 +302,7 @@ pub(crate) async fn connect_and_serve(app: &AppHandle, st: &Arc<State>, pid: &st
 
     let p = st.project(pid).unwrap();
     let (_, skills) = store::restrictions(&st.cfg.lock().unwrap(), &p);
-    let mut init = json!({"subtype": "initialize", "hooks": null});
+    let mut init = json!({"subtype": "initialize", "hooks": {"PreToolUse": [{"matcher": "Bash|PowerShell", "hookCallbackIds": ["pubbi_pre"]}]}}); // control::pre_tool
     if let Some(mut s) = skills {
         // the bundled plugin's skills are not in the catalog but always on
         s.extend(std::fs::read_dir(st.plugin_dir.join("skills")).into_iter().flatten().flatten().map(|e| format!("clauracle:{}", e.file_name().to_string_lossy())));

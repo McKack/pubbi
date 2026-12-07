@@ -84,9 +84,10 @@ fn learn(url: &str) -> Option<(String, String)> {
 }
 
 // ---- a minimal WebSocket client: both engines report progress (and SwarmUI takes the job) over one --------------------------
-struct Ws { s: TcpStream, buf: Vec<u8> }
+pub(crate) struct Ws { s: TcpStream, buf: Vec<u8> }
 impl Ws {
-    fn open(http: &str, path: &str) -> R<Ws> {
+    pub(crate) fn timeout(&self, d: Duration) -> std::io::Result<()> { self.s.set_read_timeout(Some(d)) }
+    pub(crate) fn open(http: &str, path: &str) -> R<Ws> {
         let hp = http.split("://").nth(1).unwrap_or(http).trim_end_matches('/').to_string();
         let mut s = TcpStream::connect(&hp).map_err(|e| e.to_string())?;
         s.set_read_timeout(Some(Duration::from_secs(900))).ok();
@@ -110,7 +111,7 @@ impl Ws {
         self.s.write_all(&f).map_err(|e| e.to_string())
     }
     /// The next whole message: (1 text | 2 binary, data); None = closed.
-    fn recv(&mut self) -> R<Option<(u8, Vec<u8>)>> {
+    pub(crate) fn recv(&mut self) -> R<Option<(u8, Vec<u8>)>> {
         let mut msg: Option<(u8, Vec<u8>)> = None;
         loop {
             self.need(2)?;
@@ -150,7 +151,7 @@ fn slug(s: &str) -> String {
 fn stamp() -> String { let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis(); format!("{t}") }
 
 /// What the chat card shows: state = start | run | done | err | stop, pct 0..100, a live preview, the saved files.
-fn ev(app: &AppHandle, pid: &str, id: &str, v: Value) {
+pub(crate) fn ev(app: &AppHandle, pid: &str, id: &str, v: Value) {
     let mut d = json!({"pid": pid, "id": id}); if let (Some(o), Some(x)) = (d.as_object_mut(), v.as_object()) { o.extend(x.clone()); }
     crate::claude::emit(app, "img", d);
 }
@@ -254,6 +255,7 @@ fn comfy(url: &str, a: &Ask, eng: &mut Engine, stop: &AtomicBool, say: &dyn Fn(V
     let cid = format!("pubbi{}", stamp());
     let mut ws = Ws::open(url, &format!("/ws?clientId={cid}"))?;
     let r = jpost(&format!("{url}/prompt"), &json!({"prompt": wf, "client_id": cid}))?;
+    if let Some(p) = r["prompt_id"].as_str() { crate::images_watch::OWN.lock().unwrap().push(p.to_string()); } // the watcher leaves it to this card
     let Some(pr) = r["prompt_id"].as_str().map(String::from) else { return Err(format!("ComfyUI refused the job: {}", r["node_errors"].to_string().chars().take(400).collect::<String>())) };
     let mut last = Instant::now() - Duration::from_secs(5);
     loop {
@@ -289,7 +291,7 @@ fn comfy(url: &str, a: &Ask, eng: &mut Engine, stop: &AtomicBool, say: &dyn Fn(V
     if files.is_empty() { return Err("ComfyUI finished without a saved picture (the workflow needs a SaveImage node)".into()) }
     Ok(files)
 }
-fn enc(s: &str) -> String { s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect() }
+pub(crate) fn enc(s: &str) -> String { s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect() }
 
 /// The engine's models (and LoRAs), for `status`.
 fn models(kind: &str, url: &str) -> String {
@@ -316,6 +318,7 @@ stopped, start it and register it. Then call image again.";
 
 /// The tool. action: generate (default) | status | engine | stop.
 pub(crate) async fn run(app: &AppHandle, st: &Arc<crate::State>, pid: &str, a: &Value) -> String {
+    crate::images_watch::watch(app, pid); // anything else made on the engine meanwhile shows too
     let act = a["action"].as_str().unwrap_or("generate");
     let known = st.cfg.lock().unwrap().img.clone();
     let proj = st.project(pid).map(|p| p.path).unwrap_or_default();
@@ -375,7 +378,7 @@ pub(crate) async fn run(app: &AppHandle, st: &Arc<crate::State>, pid: &str, a: &
                         store::save(&c);
                     }
                     let mut eng = known.clone();
-                    let r = if kind == "swarmui" { swarm(&url, &ask, &mut eng, &stop, &say) } else { comfy(&url, &ask, &mut eng, &stop, &say) };
+                    let r = if kind == "swarmui" && ask.params.get("workflow").is_some() { comfy(&format!("{url}/ComfyBackendDirect"), &ask, &mut eng, &stop, &say) } else if kind == "swarmui" { swarm(&url, &ask, &mut eng, &stop, &say) } else { comfy(&url, &ask, &mut eng, &stop, &say) };
                     if r.is_ok() { let mut c = st2.cfg.lock().unwrap(); c.img.model = eng.model.clone(); store::save(&c); }
                     r
                 })();

@@ -7,7 +7,7 @@ pub(crate) async fn control(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
     let resp = match req["subtype"].as_str() {
         Some("can_use_tool") => Ok(permission(app, st, pid, req).await),
         Some("mcp_message") => Ok(json!({"mcp_response": mcp_any(app, st, pid, live, &req["message"]).await})),
-        Some("hook_callback") => Ok(json!({})),
+        Some("hook_callback") => Ok(pre_tool(app, pid, &req["input"])),
         s => Err(format!("unsupported control request {s:?}")),
     };
     let out = match resp {
@@ -15,6 +15,26 @@ pub(crate) async fn control(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
         Err(e) => json!({"type": "control_response", "response": {"subtype": "error", "request_id": id, "error": e}}),
     };
     let _ = conn.write(&out).await;
+}
+
+/// Before each shell command (PreToolUse hook, turn.rs): a model file fetched by hand is refused (the download tool shows it
+/// with a bar), and work on the image engine makes Pubbi watch it, so whatever it makes shows in the chat.
+pub(crate) fn pre_tool(app: &AppHandle, pid: &str, input: &Value) -> Value {
+    let cmd = input["tool_input"]["command"].as_str().unwrap_or("");
+    if crate::images_watch::touches_engine(cmd) { crate::images_watch::watch(app, pid); }
+    match model_fetch(cmd) {
+        Some(why) => json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": why}}),
+        None => json!({}),
+    }
+}
+/// Why a command must go through the download tool instead (a model file or hub download by hand), or None.
+pub(crate) fn model_fetch(cmd: &str) -> Option<String> {
+    static GET: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)\b(curl|wget|aria2c|invoke-webrequest|iwr|start-bitstransfer)\b").unwrap());
+    static MODEL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)(huggingface\.co/|hf\.co/|civitai\.com/|\.safetensors\b|\.gguf\b|\.ckpt\b|\.pth\b|\.onnx\b)").unwrap());
+    static HUB: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)\b(hf|huggingface-cli)\s+download\b").unwrap());
+    static PEEK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"(\s-[A-Za-z]*I[A-Za-z]*\b|\s--head\b|\s-r\s|\s--range\b|/api/)").unwrap());
+    let hit = HUB.is_match(cmd) || GET.is_match(cmd) && MODEL.is_match(cmd) && !PEEK.is_match(cmd);
+    hit.then(|| "Pubbi: model files go through mcp__clauracle__download (load it with ToolSearch select:mcp__clauracle__download), never curl, wget or a hub CLI: the chat then shows each file with a progress bar, it resumes, and Hugging Face/Civitai keys are used for you. Call it with files [{url, to}] (to = a folder ending in / or a file path).".into())
 }
 
 /// One MCP message: `ui` waits on the page's reply (async), the rest is answered by the sync `mcp`.
@@ -77,6 +97,12 @@ pub(crate) async fn permission(app: &AppHandle, st: &Arc<State>, pid: &str, req:
     // ui acts in the app as the user: it asks like any other tool (allow rules and bypass mode still apply)
     if tool.starts_with("mcp__clauracle__") && tool != "mcp__clauracle__ui" {
         return json!({"behavior": "allow", "updatedInput": input});
+    }
+    // OpenCode asks here for shell commands (the CLI's hook covers Claude): the same model-file and engine checks
+    if matches!(tool, "Bash" | "PowerShell") {
+        let cmd = input["command"].as_str().unwrap_or("");
+        if crate::images_watch::touches_engine(cmd) { crate::images_watch::watch(app, pid); }
+        if let Some(why) = model_fetch(cmd) { return json!({"behavior": "deny", "message": why}); }
     }
     let (cont, mode, allow) = st.project(pid).map(|p| (p.cont, p.mode, p.allow)).unwrap_or_default();
     if tool != "AskUserQuestion" && allowed(&allow, tool, &input, store::now() as u64) {
@@ -635,6 +661,14 @@ pub(crate) fn mcp(app: &AppHandle, st: &Arc<State>, pid: &str, live: &Arc<Live>,
 // ---- build / run / deploy: plain commands, output streamed to the Build panel ------------------------
 
 #[cfg(test)]
+#[test]
+fn model_files_go_through_download() {
+    assert!(model_fetch("curl -L -o x.safetensors https://huggingface.co/a/b/resolve/main/x.safetensors").is_some());
+    assert!(model_fetch("hf download Comfy-Org/MOSS-Image").is_some());
+    assert!(model_fetch("curl -sI https://huggingface.co/a/b/resolve/main/x.safetensors").is_none());
+    assert!(model_fetch("curl -s https://huggingface.co/api/models/a/b").is_none());
+    assert!(model_fetch("curl -s http://127.0.0.1:7821/queue").is_none());
+}
 #[test]
 fn reactions_are_one_emoji() {
     for e in ["👍", "❤️", "👍🏽", "👩‍💻"] { assert!(one_emoji(e), "{e}"); }
