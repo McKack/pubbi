@@ -258,8 +258,13 @@ pub(crate) fn supabase_fill(p: &store::Project, tok: &str, want: Option<&str>) -
     let url = format!("https://{r}.supabase.co");
     let mut put = vec![("SUPABASE_URL".to_string(), url.clone()), ("SUPABASE_ANON_KEY".into(), anon.clone()), ("SUPABASE_SERVICE_ROLE_KEY".into(), svc)];
     // the app's own public names (EXPO_PUBLIC_, NEXT_PUBLIC_, VITE_…), which its build bakes in: the url and the public key only
-    for n in supabase_public_names(&p.path) { let v = if n.ends_with("_URL") { url.clone() } else { anon.clone() }; put.push((n, v)); }
-    store::env_put(&envp, &put.iter().map(|(k, v)| (k.as_str(), Some(v.as_str()))).collect::<Vec<_>>())?;
+    let names = supabase_public_names(&p.path);
+    for n in &names { let v = if n.ends_with("_URL") { url.clone() } else { anon.clone() }; put.push((n.clone(), v)); }
+    let mut kv: Vec<(&str, Option<&str>)> = put.iter().map(|(k, v)| (k.as_str(), Some(v.as_str()))).collect();
+    // copies under a framework's prefix the code no longer reads (EXPO_PUBLIC_SUPABASE_URL after Expo left): gone, SUPABASE_* stays
+    let stale: Vec<String> = env.iter().map(|(k, _)| k.clone()).filter(|k| SB_PREFIXES.iter().any(|x| k.starts_with(x) && k[x.len()..].starts_with("SUPABASE_")) && !names.contains(k)).collect();
+    kv.extend(stale.iter().map(|k| (k.as_str(), None)));
+    store::env_put(&envp, &kv)?;
     Ok(format!("SUPABASE_URL + keys ({})", pr["name"].as_str().unwrap_or(r)))
 }
 
@@ -391,6 +396,8 @@ pub(crate) fn supabase_secrets(p: &store::Project, tok: &str) -> R<String> {
 }
 
 /// Names like EXPO_PUBLIC_SUPABASE_URL or VITE_SUPABASE_ANON_KEY that the project's code or .env.example uses.
+/// The prefixes a framework's build bakes into the app (public values only).
+const SB_PREFIXES: [&str; 6] = ["EXPO_PUBLIC_", "NEXT_PUBLIC_", "VITE_", "PUBLIC_", "NUXT_PUBLIC_", "REACT_APP_"];
 fn supabase_public_names(dir: &str) -> Vec<String> {
     fn walk(p: &std::path::Path, depth: u8, left: &mut u32, out: &mut Vec<String>) {
         let Ok(rd) = std::fs::read_dir(p) else { return };
@@ -405,7 +412,7 @@ fn supabase_public_names(dir: &str) -> Vec<String> {
                 let s = t[..i].rfind(|c: char| !(c.is_ascii_uppercase() || c == '_')).map_or(0, |j| j + 1);
                 let e = i + t[i..].find(|c: char| !(c.is_ascii_uppercase() || c == '_')).unwrap_or(t.len() - i);
                 let n = &t[s..e];
-                if ["EXPO_PUBLIC_", "NEXT_PUBLIC_", "VITE_", "PUBLIC_", "NUXT_PUBLIC_", "REACT_APP_"].iter().any(|x| n.starts_with(x))
+                if SB_PREFIXES.iter().any(|x| n.starts_with(x))
                     && ["_URL", "_ANON_KEY", "_PUBLISHABLE_KEY"].iter().any(|x| n.ends_with(x)) && !out.iter().any(|o| o == n) { out.push(n.to_string()); }
             }
         }

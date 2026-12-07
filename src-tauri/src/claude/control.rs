@@ -261,7 +261,8 @@ pub(crate) fn tool_list() -> Value {
           plain line above it, saying what to do.", "inputSchema": {"type": "object", "required": ["part"], "properties": {
             "part": {"type": "string", "enum": PARTS}, "action": {"type": "string", "enum": DOS}, "service": {"type": "string"}, "text": {"type": "string"},
             "name": {"type": "string"}, "keys": {"type": "array", "items": {"type": "string"}}, "url": {"type": "string"}}}},
-        {"name": "env", "description": "The project's .env files, managed by Pubbi: use this instead of reading or editing them.           list = every .env file with its names; public settings (addresses, ids, publishable/anon keys) with their values, secrets as (set).           set = write values (`values` {NAME: value}, `file` default .env, e.g. .env.local); the file is kept out of git.           ask = a value only the user has (a key they made, a password): `key` + `text` (one line why) puts a field for it right in the chat;           you never see it. Use this instead of telling the user to paste anything into Settings, a panel or a file.", "inputSchema": {"type": "object",
+        {"name": "env", "description": "The project's .env files, managed by Pubbi: use this instead of reading or editing them.           list = every .env file with its names; public settings (addresses, ids, publishable/anon keys) with their values, secrets as (set).           set = write values (`values` {NAME: value}, `file` default .env, e.g. .env.local; a value null removes that name); the file is kept out of git. \
+          Reuse what is already set: never copy a key under a second name (a framework prefix the app no longer uses); point the code at the name that has it, and remove the copy.           ask = a value only the user has (a key they made, a password): `key` + `text` (one line why) puts a field for it right in the chat;           you never see it. Use this instead of telling the user to paste anything into Settings, a panel or a file.", "inputSchema": {"type": "object",
           "properties": {"action": {"type": "string", "enum": ["list", "set", "ask"]}, "file": {"type": "string"}, "values": {"type": "object"}, "key": {"type": "string"}, "text": {"type": "string"}}}},
         {"name": "secret", "description": "Put keys from the project's .env into the GitHub repo's Actions secrets (same names), with the project's           GitHub account. You never see the values. Use it whenever a workflow or deploy needs a secret, instead of asking the user to add it on GitHub.           A key not in .env yet: get it with the browser tool's `take` first.", "inputSchema": {"type": "object", "required": ["keys"],
           "properties": {"keys": {"type": "array", "items": {"type": "string"}}}}},
@@ -322,15 +323,18 @@ fn env_tool(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> String {
         }
         "set" => {
             let Some(vals) = a["values"].as_object().filter(|v| !v.is_empty()) else { return "values: {NAME: value}".into() };
-            let kv: Vec<(String, String)> = vals.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
+            // a value null (or "") removes the name: a leftover copy, a key the code no longer reads
+            let kv: Vec<(String, Option<String>)> = vals.iter().map(|(k, v)| (k.clone(), v.as_str().filter(|v| !v.is_empty()).map(String::from))).collect();
             if kv.iter().any(|(k, _)| !k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) { return "names: letters, digits and _ only".into() }
-            let put: Vec<(&str, Option<&str>)> = kv.iter().map(|(k, v)| (k.as_str(), Some(v.as_str()))).collect();
+            let put: Vec<(&str, Option<&str>)> = kv.iter().map(|(k, v)| (k.as_str(), v.as_deref())).collect();
             if let Err(e) = store::env_put(&path, &put) { return format!("couldn't write {file}: {e}") }
             if file.starts_with(".env") && store::git_ignored(&p.path, file) == Some(false) {
                 let _ = crate::build::ignore_env(&p.path, file);
             }
             emit(app, "envchanged", json!({"pid": pid}));
-            format!("Set in {file}: {}.", kv.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(", "))
+            { let (set, gone): (Vec<_>, Vec<_>) = kv.iter().partition(|(_, v)| v.is_some());
+              let n = |l: &[&(String, Option<String>)]| l.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(", ");
+              [(!set.is_empty()).then(|| format!("Set in {file}: {}.", n(&set))), (!gone.is_empty()).then(|| format!("Removed from {file}: {}.", n(&gone)))].into_iter().flatten().collect::<Vec<_>>().join(" ") }
         }
         _ => {
             let dir = std::path::Path::new(&p.path);
