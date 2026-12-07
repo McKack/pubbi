@@ -19,6 +19,7 @@
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></symbol>
   <symbol id="i-gh" viewBox="0 0 24 24"><path d="M9 19c-4 1.5-4-2-6-2.5m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
   <symbol id="i-panelL" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+  <symbol id="i-panelLx" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m16 15-3-3 3-3"/></symbol>
   <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
@@ -131,7 +132,7 @@
   <div id="head">
     <button class="ib vhome" title="Home" onclick="goHome()"><svg><use href="#i-logo"/></svg></button>
     <button class="title" id="pname" title="Switch project" onclick="projMenu()"></button><span id="branch" hidden title="Branches: switch, new, push" onclick="branchMenu(this)"></span>
-    <span id="stabs" role="group" aria-label="Side panel"><button data-s="none" onclick="barL('none')" title="Hide the side panel"><svg class="i"><use href="#i-panelL"/></svg><span>Hidden</span></button><button data-s="files" onclick="barL('files')" title="Files"><svg class="i"><use href="#i-doc"/></svg><span>Files</span></button><button data-s="notes" onclick="barL('notes')" title="Notes"><svg class="i"><use href="#i-notepad"/></svg><span>Notes</span></button></span>
+    <span id="stabs" role="group" aria-label="Side panel"><button data-s="none" onclick="barL('none')" title="Hide the side panel"><svg class="i"><use href="#i-panelLx"/></svg><span>Hidden</span></button><button data-s="files" onclick="barL('files')" title="Files"><svg class="i"><use href="#i-doc"/></svg><span>Files</span></button><button data-s="notes" onclick="barL('notes')" title="Notes"><svg class="i"><use href="#i-notepad"/></svg><span>Notes</span></button></span>
     <span class="grow"></span>
     
     <button class="ib" id="tasksBtn" title="Tasks" aria-label="Tasks" onclick="barR('gh')"><svg class="i"><use href="#i-list"/></svg></button>
