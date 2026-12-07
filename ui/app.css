@@ -1036,7 +1036,8 @@ body.pvside #head > #stabs { display:none; } /* preview mode: the chat is the le
 .simple #head > #stabs { order:2; margin-left:6px; border:1.5px solid var(--line); border-radius:999px; padding:3px; gap:2px; } .simple #stabs button { width:36px; height:30px; border-radius:999px; } .simple #stabs .i { width:18px; height:18px; } /* the side panel switch beside the project name: Hidden | Files | Notes as icons (names in the tips), the one on filled */
 .fnew { width:26px; height:26px; padding:0; opacity:.55; flex:none; } .fnew:hover, .fnew:focus-visible { opacity:1; } .fnew .i { width:14px; height:14px; } /* an agent's New look button, beside its name */
 body.pvside.simple #log:not(.term) .col > .tools.tools.termcard { margin-left:4px; } .step > b { overflow-wrap:anywhere; } /* the narrow chat beside the preview: steps start near the edge; a long command wraps instead of running under the scrollbar */
-/* the chat beside the preview: Pubbi stands in one spot over the bottom of the log, idle or talking, and his bubble floats beside him; nothing in the chat moves */
-body.pvside.simple #botrow:not(.onpv) { position:relative; height:0; margin:0; }
+/* the chat beside the preview: Pubbi has his own row under the log, idle or talking; his bubble floats beside him (a tall one grows upward), so nothing in the chat moves */
+body.pvside.simple #botrow:not(.onpv) { position:relative; height:84px; margin:6px 0 0; } /* his own row at the end of the log, the same height idle or talking */
+body.pvside.simple #log:has(#botrow.spk) > .col:first-child > .crow.claude:last-child { min-height:0; } body.pvside.simple #log:has(#botrow.spk) > .col:first-child > .crow.claude:last-child > .av { visibility:visible; height:auto; }
 body.pvside.simple #botrow:not(.onpv) #botsvg { position:absolute; left:-10px; bottom:-6px; margin:0; transform:scale(.74); transform-origin:50% 100%; }
 body.pvside.simple #botrow:not(.onpv):not(.spk) #botbub:not(.float) { position:absolute; left:94px; bottom:14px; margin:0; max-width:calc(100% - 104px); z-index:22; }
