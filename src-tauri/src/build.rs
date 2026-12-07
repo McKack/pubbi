@@ -63,6 +63,27 @@ pub(crate) fn stop_build(pid: String) -> bool {
 
 // ---- .env ----
 
+/// The in-app services the code already uses, read from its dependency files (package.json, pubspec.yaml, Cargo.toml,
+/// requirements.txt) and Supabase's own folder: those need no "integrate" step.
+#[tauri::command(async)]
+pub(crate) fn svc_used(st: St, pid: String) -> R<Vec<String>> {
+    let p = st.project(&pid).ok_or("no such project")?;
+    let dir = std::path::Path::new(&p.path);
+    let deps: String = ["package.json", "pubspec.yaml", "Cargo.toml", "requirements.txt", "pyproject.toml", "app/package.json"].iter()
+        .filter_map(|f| std::fs::read_to_string(dir.join(f)).ok()).collect::<Vec<_>>().join("\n").to_lowercase();
+    let has = |n: &[&str]| n.iter().any(|x| deps.contains(x));
+    let mut v = vec![];
+    if has(&["@supabase/", "supabase_flutter", "supabase-py", "\"supabase\"", "supabase ="]) || dir.join("supabase").is_dir() { v.push("supabase") }
+    if has(&["\"stripe\"", "@stripe/", "stripe =", "flutter_stripe"]) { v.push("stripe") }
+    if has(&["\"resend\"", "resend ="]) { v.push("resend") }
+    if has(&["\"firebase\"", "@react-native-firebase/", "firebase_core", "firebase-admin"]) { v.push("firebase") }
+    if has(&["@sentry/", "sentry_flutter", "sentry ="]) { v.push("sentry") }
+    if has(&["@clerk/", "clerk_flutter"]) { v.push("clerk") }
+    if has(&["auth0"]) { v.push("auth0") }
+    if has(&["expo-apple-authentication", "sign_in_with_apple"]) { v.push("apple") }
+    if has(&["google-signin", "google_sign_in"]) { v.push("google") }
+    Ok(v.into_iter().map(String::from).collect())
+}
 #[tauri::command(async)] // git check-ignore per file
 pub(crate) fn env_list(st: St, pid: String) -> R<Value> {
     let p = st.project(&pid).ok_or("no such project")?;

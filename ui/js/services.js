@@ -207,7 +207,9 @@ const SVCTYPE = {'Sign-in': {Google: ['google', 'firebase'], Apple: ['apple'], G
 // #247 services that are features inside the app (≠ hosting/stores/cloud) → svcWire: AI checks the code, files `needs-user` tasks for unused ones
 const svcFeats = ids => ids.filter(id => ['Sign-in', 'Database', 'Payments', 'Email', 'Monitoring'].some(t => Object.values(SVCTYPE[t]).flat().includes(id)));
 // #259 not integrated yet = in-app services not yet handed off (p.wired); ponytail: handed off ≠ verified in code, Claude's check decides per service
-const svcUnwired = p => svcFeats(svcOf(p)).filter(id => !(p.wired || []).includes(id));
+const SVCUSED = {}; // pid → in-app services the code already uses (Rust svc_used: its dependency files), read once per app run
+const svcUsed = pid => { if (!SVCUSED[pid]) { SVCUSED[pid] = []; call('svc_used', {pid}).then(v => { SVCUSED[pid] = v; if (v.length && pid === cur && $('svcBox')) drawServices(); }, () => {}); } return SVCUSED[pid]; };
+const svcUnwired = p => svcFeats(svcOf(p)).filter(id => !(p.wired || []).includes(id) && !svcUsed(p.id).includes(id));
 async function svcWire() {
   const p = P(), ids = svcUnwired(p), n = ids.map(id => SERVICES[id].name); if (!n.length) return;
   if (!await sure(`Integrate ${n.join(', ')} into the app?\n\nClaude checks the code for each one (a sign-in screen or button, a checkout, sent emails…) and adds a task to wire in each one the app doesn't use yet. They show on the GitHub tab.\n${estTok()}`)) return;
@@ -252,13 +254,13 @@ async function drawServices() {
       + (guideOf(id, miss) ? `<button class="btn${CONNECTS[id] ? '' : ' primary'} block" onclick="svcGet('${id}')">${icon('key')}Get the keys step by step</button>` : '')
       + (miss.length && CONNECTS[id] ? (conAcct(id, cur) ? `<button class="btn primary block" onclick="svcReady(this, '${id}')" data-tip="Pubbi gets them from ${esc(x.name)} with your connected account">${icon('sparkle')}Fill keys</button>`
         : `<button class="btn primary block" onclick="chatConnect('${id}')" data-tip="Connect ${esc(x.name)} in the chat: Pubbi then fills in the keys">${icon('sparkle')}Fill keys</button>`) : '')
-      + (miss.length ? `<button class="btn${guideOf(id, miss) || CONNECTS[id] ? '' : ' primary'} block" onclick="fillKeys('${id}')">${icon('key')}${CONNECTS[id] ? 'Paste keys' : `Fill in ${miss.length} key${miss.length > 1 ? 's' : ''}`}</button>` : ''),
+      + (miss.length ? `<button class="btn${guideOf(id, miss) || CONNECTS[id] ? '' : ' primary'} block" onclick="fillKeys('${id}')">${icon('key')}${CONNECTS[id] ? 'Paste keys' : `Fill in ${miss.length} key${miss.length > 1 ? 's' : ''}`}</button>` : ''), 0,
       (id === 'website' && !siteReady() || id === 'dns' && !siteOf().dns ? '<span class="pill dim">set up</span>'
         : `<span class="pill${miss.length ? ' dim' : ''}">${miss.length ? `${x.keys.length - miss.length}/${x.keys.length}` : 'ready'}</span>`)
       + `<button class="ib" title="Remove from this project" onclick="svcRemove('${id}')">${icon('trash')}</button>`, false); }).join('') // each folded until opened (remembered)
     // level up: every service set → next step is Build & Release
     + (ids.every(svcDone) ? `<div class="nextstep"><p><span class="nw">All services and secrets set up.</span><span class="nn">Next step:</span></p><button class="btn sm primary block" onclick="closeDlg(); rightTab('build')"><span class="nw">Next step:&nbsp;</span>Build &amp; Release ${icon('go')}</button>
-      ${(u => u.length ? `<button class="btn sm block" onclick="svcWire()" title="${esc(u.map(id => SERVICES[id].name).join(', '))}: Claude checks the code and adds a task on the GitHub tab to wire in each one the app doesn't use yet">${icon('back')}Go back: Integrate ${u.length} service${u.length > 1 ? 's' : ''}</button>` : '')(svcUnwired(p))}</div>` : '');
+      ${(u => u.length ? `<button class="btn sm block" onclick="svcWire()" data-tip="Optional. The app's code doesn't use ${esc(u.map(id => SERVICES[id].name).join(', '))} yet: Pubbi checks it and puts a task on the task list for each one to add">${icon('sparkle')}Use ${esc(u.length > 2 ? u.length + ' services' : u.map(id => SERVICES[id].name).join(' and '))} in the app</button>` : '')(svcUnwired(p))}</div>` : '');
   if (ids.includes('google')) drawCloud();
   SVCDOT[cur] = svcNext(); tabDots();
   envJump(files);

@@ -78,7 +78,14 @@ pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> 
 }
 
 /// .env keys set from a FRESH read right before writing (callers used text read before a slow network call → lost edits)
+/// Told after every .env write (set once at startup: the page then shows the new keys without a refresh).
+pub static ENV_HOOK: std::sync::OnceLock<Box<dyn Fn(&Path) + Send + Sync>> = std::sync::OnceLock::new();
 pub fn env_put(path: &std::path::Path, kv: &[(&str, Option<&str>)]) -> Result<(), String> {
+    let r = env_put_now(path, kv);
+    if r.is_ok() { if let Some(h) = ENV_HOOK.get() { h(path) } }
+    r
+}
+fn env_put_now(path: &std::path::Path, kv: &[(&str, Option<&str>)]) -> Result<(), String> {
     let mut t = match env_text(path) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
