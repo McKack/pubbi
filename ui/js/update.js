@@ -191,7 +191,7 @@ async function acctMenu(b, p = P(), set = setP, hot, side = b.id === 'aisel') { 
     const at = anchorOf(b), go = () => set({account: ai}).then(refresh).then(() => (pin(ai) || S.accounts.find(x => x.id === ai)?.provider === 'opencode') && acctMenu(at, P(p.id), set, true, side)); mo ? ollamaReady(S.accounts.find(x => x.id === ai).provider, mo).then(() => call('update_account', {id: ai, changes: {model: mo, ...(S.accounts.find(x => x.id === ai).provider === 'opencode' ? {effort: ''} : {})}})).then(go, e => sure(String(e), 'OK', '')) : go(); },
     {side, solo: true, only: only.length ? only : undefined, mx: v => pin(v.slice(5)) ? {m, e: ef} : undefined, tail: [...tail, ...(side ? ['-', {icon: 'shield', label: 'Permissions', hint: PERM_S[p.mode] || p.mode, items: permItems().slice(1)}] : []), '-', {icon: 'gear', label: 'Choose this project\'s AIs…', run: () => { openManager(p.id); jumpTo('[data-f=p-acct]'); }}]}); }
 const permItems = () => [{title: 'Permissions (level)'}, ...Object.entries(PERMS).map(([k, l], i) => ({check: P().mode === k, label: `${i + 1}  ${l}`, run: () => setP({mode: k})}))];
-const usageText = id => { const u = S.usage[id] || {}; return localUse(u) || [u.five_hour != null && `5h ${u.five_hour}%`, u.seven_day != null && `week ${u.seven_day}%`].filter(Boolean).join(' | ') || 'usage not seen yet'; };
+const usageText = id => { const u = S.usage[id] || {}; return localUse(u) || [u.five_hour != null && `5h ${u.five_hour}%`, u.seven_day != null && `7d ${u.seven_day}%`].filter(Boolean).join(' | ') || 'usage not seen yet'; };
 
 const LOADED = new Set(); // pids whose transcript is in logs[]
 /* #243 the page's log on disk (log_save → open_project `saved`) ∵ transcripts lack UI-only notes (task reports…) + only 2 sessions.

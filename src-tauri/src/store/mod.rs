@@ -176,6 +176,8 @@ pub struct Window {
     pub utilization: f64, // 0..1
     #[serde(rename = "resetsAt")]
     pub resets_at: Option<f64>,
+    /// when the provider last told this number (unix secs; 0 = before this was kept)
+    pub seen: f64,
 }
 
 /// #256 Accounts › You: nick → prompt name everywhere; tags/prefs → ~/.clauracle/you.md, read by the AI only when it matters (token use)
@@ -682,7 +684,7 @@ pub fn record_usage(cfg: &mut Config, account: &str, raw: &serde_json::Value) {
         entry.clear(); // full report: nothing older (e.g. another account's numbers) survives it
     }
     for (k, u, r) in windows {
-        entry.insert(k, Window { utilization: u, resets_at: r });
+        entry.insert(k, Window { utilization: u, resets_at: r, seen: now() });
     }
 }
 
@@ -786,7 +788,7 @@ pub fn mark_limit_hit(cfg: &mut Config, account: &str, text: &str) {
     let w = if text.to_lowercase().contains("week") { "seven_day" } else { "five_hour" };
     let t = now();
     let reset = cfg.usage.get(account).and_then(|u| u.get(w)).and_then(|v| v.resets_at).filter(|r| *r > t).unwrap_or(t + 3600.0);
-    cfg.usage.entry(account.into()).or_default().insert(w.into(), Window { utilization: 1.0, resets_at: Some(reset) });
+    cfg.usage.entry(account.into()).or_default().insert(w.into(), Window { utilization: 1.0, resets_at: Some(reset), seen: t });
 }
 
 /// Another account of the same relay that's under its limits: the first in the relay's order (its priority).

@@ -20,14 +20,21 @@ function resetIn(id, k) {
   const h = Math.floor(ms / 36e5), m = Math.floor(ms % 36e5 / 6e4);
   return `Reset: ${h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h ${m}m` : `${m}m`} | ${tm(new Date(r * 1000).toISOString())}`;
 }
-// a usage window that reset in the last 10 min → one toast (seen keys kept per page load)
-// #366 any passed reset → S.usage 0% locally (no provider call; Rust usage() does the same on state()), redraw once
-const RESEEN = new Set();
-setInterval(() => { let z = 0; for (const [id, w] of Object.entries(S.resets || {})) for (const [k, r] of Object.entries(w)) {
-  const key = id + k + r, ago = Date.now() - r * 1000;
+// a bar's number is the last one the provider told (when the account last ran), counted down by the clock: a window whose reset
+// has passed is 0% without asking anyone. The tip says where the number comes from.
+const useTip = (id, k) => { const [pc, at] = S.seen?.[id]?.[k] || [], r = S.resets?.[id]?.[k], name = k === 'five_hour' ? '5-hour' : '7-day';
+  if (!at) return `${name} window: no number from the provider yet`;
+  return `${name} window: ${pc}% when last seen, ${useAgo(at)}` + (r && r * 1000 < Date.now() ? '. It has reset since, so it is empty now' : r ? `. ${resetIn(id, k)}` : '') + '. Use outside Pubbi shows up the next time Pubbi runs this account.'; };
+const useAgo = t => { const m = Math.round((Date.now() / 1000 - t) / 60); return m < 2 ? 'just now' : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+// #366 any passed reset → S.usage 0% locally (no provider call; Rust usage() does the same on state()), redraw once.
+// A reset of a window that was well used (half or more when last seen) is a notice, once (remembered over restarts), whenever it is noticed.
+let RESEEN; try { RESEEN = new Set(JSON.parse(localStorage.reseen || '[]')); } catch { RESEEN = new Set(); }
+setInterval(() => { let z = 0, add = 0; for (const [id, w] of Object.entries(S.resets || {})) for (const [k, r] of Object.entries(w)) {
+  const key = id + k + r, ago = Date.now() - r * 1000, pc = S.seen?.[id]?.[k]?.[0] ?? 0;
   if (ago > 0 && S.usage?.[id]?.[k]) { S.usage[id][k] = 0; z = 1; }
-  if (ago > 0 && ago < 6e5 && !RESEEN.has(key)) { RESEEN.add(key); toast(`${k === 'five_hour' ? '5-hour' : 'Weekly'} limit reset for ${nick(id)}: fresh quota`, 'ok', 0, true, () => openSettings('ai')); }
-} if (z && P()) drawChrome(); }, 30000);
+  if (ago > 0 && !RESEEN.has(key) && S.accounts?.some(a => a.id === id)) { RESEEN.add(key); add = 1;
+    if (pc >= 50 && ago < 7 * 864e5) toast(`${nick(id)} has fresh room: its ${k === 'five_hour' ? '5-hour' : '7-day'} limit reset (it was at ${pc}%).`, 'ok', 0, true, () => openSettings('ai')); }
+} if (add) try { localStorage.reseen = JSON.stringify([...RESEEN].slice(-200)); } catch {} if (z && P()) drawChrome(); }, 30000);
 // #39 kind → [icon, colour]: info | ok | warn | err
 const TOASTK = {info: ['info', 'var(--accent)'], ok: ['check', 'var(--ok)'], warn: ['warn', 'var(--warn)'], err: ['x', 'var(--err)']};
 // #284 notification center: every toast → NOTES (newest first, ≤50, localStorage.notes; act fn kept this run only) → the bell Pubbi holds
@@ -164,7 +171,7 @@ function drawGbar() {
   put($('gbell'), NUNREAD ? icon(snoozed() ? 'bell-off' : 'bell') + `<i class="gnum">${Math.min(NUNREAD, 99)}</i>` : ''); $('gbell').hidden = !NUNREAD || !p || botOn(); // only where Pubbi isn't
   if (!p) return;
   const u = S.usage[p.account] || {}, l = localUse(u), m = (k, v, t) => v == null ? '' : `<i class="um1 ${k}"><i style="width:${Math.max(4, Math.min(100, v))}%"></i></i>`;
-  const tips = [ctx[cur] != null && `Chat memory ${ctx[cur]}%`, l ? `Used ${l}` : '', u.five_hour != null && `5 hours ${u.five_hour}%`, u.seven_day != null && `Week ${u.seven_day}%`].filter(Boolean).join(' | ');
+  const tips = [ctx[cur] != null && `Chat memory ${ctx[cur]}%`, l ? `Used ${l}` : '', u.five_hour != null && `5 hours ${u.five_hour}%`, u.seven_day != null && `7 days ${u.seven_day}%`].filter(Boolean).join(' | ');
   if (!$('use')) return; put($('use'), ctx[cur] == null && (l || u.five_hour == null && u.seven_day == null) ? '' : upie(ctx[cur], l ? 0 : u.five_hour, l ? 0 : u.seven_day)); $('use').hidden = !$('use').innerHTML; if ($('use').dataset.tip !== tips) $('use').dataset.tip = tips;
   drawTimes();
 }

@@ -15,9 +15,12 @@ pub(crate) fn state(st: St) -> Value {
         // when each usage window resets (unix secs), per account: shown in the usage cards, toast when one passes
         let resets: serde_json::Map<String, Value> = cfg.usage.iter().map(|(id, w)|
             (id.clone(), json!(w.iter().filter_map(|(k, v)| v.resets_at.map(|r| (k.clone(), r))).collect::<std::collections::HashMap<_, _>>()))).collect();
+        // what each window was when the provider last told it: {five_hour: [percent, when], …}, for the bars' "last seen" and the reset notices
+        let seen: serde_json::Map<String, Value> = cfg.usage.iter().map(|(id, w)|
+            (id.clone(), json!(w.iter().map(|(k, v)| (k.clone(), json!([(v.utilization * 100.0).round(), v.seen]))).collect::<std::collections::HashMap<_, _>>()))).collect();
         let busy: Vec<String> = st.live.lock().unwrap().iter().filter(|(_, l)| l.busy.load(SeqCst)).map(|(k, _)| k.clone()).collect();
         let paths: Vec<(String, String)> = cfg.projects.iter().map(|p| (p.id.clone(), p.path.clone())).collect();
-        (json!({"projects": cfg.projects, "accounts": cfg.accounts, "usage": usage, "resets": resets, "active": cfg.active, "busy": busy,
+        (json!({"projects": cfg.projects, "accounts": cfg.accounts, "usage": usage, "resets": resets, "seen": seen, "active": cfg.active, "busy": busy,
            "default_account": cfg.default_account, "agents_on": cfg.agents_on, "agents_auto": cfg.agents_auto, "ci_builds": cfg.ci_builds, "mac": cfg.mac, "web": !cfg.off.iter().any(|x| x == "web"), "lessons": cfg.lessons, "devs": cfg.devs, "you": cfg.you, "habits": cfg.habits, "notify": cfg.notify,
            "check": crate::check_run(), "own": own, "update_every": cfg.update_every.unwrap_or(24), "update_at": cfg.update_at,
            "projects_dir": store::projects_root(&cfg).to_string_lossy(), "local_dir": local::dir(&cfg), "agent_models": cfg.agent_models, "agent_effort": cfg.agent_effort}), paths)

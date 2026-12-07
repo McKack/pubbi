@@ -476,11 +476,11 @@ const relaySort = () => $('dlg').querySelectorAll('.rl').forEach(l => Sortable.c
       .then(() => call('order_accounts', {ids})).then(() => openSettings()); }}));
 function aiPage() {
   RLS = relays();
-  const meter = (v, l) => v == null ? '' : `<small class="dim">${l} <span class="bar"><i style="width:${v}%"></i></span> ${v}%</small>`;
+  const meter = (v, l, id, k) => v == null ? '' : `<small class="dim" data-tip="${esc(useTip(id, k))}">${l} <span class="bar"><i style="width:${v}%"></i></span> ${v}%</small>`;
   const row = (a, n) => { const u = S.usage[a.id] || {}, sub = [a.id === 'Main' ? 'Claude Code login' : a.base_url ? esc(prov(a) === PROVS.claude ? a.base_url : prov(a).l + (a.model ? ' | ' + a.model : '')) : 'setup-token', !n && a.id === S.default_account && 'default'].filter(Boolean).join(' | ');
     return `<details class="acct" data-id="${esc(a.id)}"><summary>${n ? `<span class="ord" title="Order in this group">#${n}</span>` : ''}
       ${icon(prov(a).i)}<span class="who"><small>${sub}</small><b>${esc(a.nick)}</b></span>
-      <span class="um">${localUse(u) ? `<small class="dim tk" title="Tokens used in the last 24 hours and the last 7 days">${icon('clock')} 24h <b>${kt(u.day_k * 1e3)}</b></small><small class="dim tk">7d <b>${kt(u.week_k * 1e3)}</b></small>` : meter(u.five_hour, '5h') + meter(u.seven_day, 'week') || '<small class="dim">No usage yet</small>'}</span></summary>
+      <span class="um">${localUse(u) ? `<small class="dim tk" title="Tokens used in the last 24 hours and the last 7 days">${icon('clock')} 24h <b>${kt(u.day_k * 1e3)}</b></small><small class="dim tk">7d <b>${kt(u.week_k * 1e3)}</b></small>` : meter(u.five_hour, '5h', a.id, 'five_hour') + meter(u.seven_day, '7d', a.id, 'seven_day') || '<small class="dim">No usage yet</small>'}</span></summary>
       <div><div class="grid2">
         <span>Name</span><input value="${esc(a.nick)}" onchange="this.value.trim() && acct('${esc(a.id)}', {nick:this.value.trim()})">
         <span>Limits</span><span class="row wrap">5-hour <input type="number" min="1" max="100" value="${a.limits.five_hour}" style="width:70px" onchange="acct('${esc(a.id)}', {limits:{...limitsOf('${esc(a.id)}'), five_hour:+this.value}})">%
