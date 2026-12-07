@@ -3,12 +3,12 @@
 :root { --bg:#faf2e5; --side:#f4eadb; --card:#fffdf8; --line:#e6dccb; --line2:#d6cab6; --hover:#f1e7d6; --code:#f4ebdd; --text:#1a1a1a; --dim:#6d6460; --faint:#a39a92;
   --accent:#c93f74; --accent2:#b0325f; --soft:#f7d3e8; --primary:#1a1a1a; --primary2:#3a3434; --ink:#faf2e5; --pubbi:#f66994; --you:#e8894a; --pie:#2563eb; --ysoft:#f6dfcb; --chip:#f1e7d6;
   --pbody:#1c1920; --peye:#faf2e5; /* Pubbi: the other theme's colours */
-  --err:#c4281c; --danger:#c4281c; --danger-ink:#fff; --ok:#5d7d1f; --crab:#d77757; --shadow:0 1px 2px #3a2a1a0d, 0 2px 12px #3a2a1a0a; color-scheme:light;
+  --err:#c4281c; --danger:#c4281c; --danger-ink:#fff; --ok:#0e7c6b; --crab:#d77757; --shadow:0 1px 2px #3a2a1a0d, 0 2px 12px #3a2a1a0a; color-scheme:light;
   --on-accent:#fff; --warn:#b7791f; --shadow-pop:0 8px 24px #3a2a1a30; --shadow-lg:0 18px 50px #3a2a1a38; --shadow-sm:0 1px 4px rgb(58 42 26 / .25); --head:'Rubik',system-ui,sans-serif; }
 :root[data-theme=dark] { --bg:#1c1920; --side:#211d25; --card:#26222b; --line:#3a3440; --line2:#4a4350; --hover:#2f2a35; --code:#211d25; --text:#f3ece2; --dim:#b5aba2; --faint:#7d746e;
   --accent:#f66994; --accent2:#f88bb0; --soft:#4a2a3c; --primary:#f3ece2; --primary2:#ffffff; --ink:#1c1920; --ysoft:#45332a; --pie:#5b9dff; --chip:#2f2a35;
   --pbody:#faf2e5; --peye:#1c1920;
-  --err:#ff7b6e; --danger:#e5484d; --danger-ink:#fff; --ok:#c5dc7a; --shadow:0 1px 2px #00000040, 0 4px 16px #00000030; color-scheme:dark; --on-accent:#1c1920; --warn:#d9a21b; }
+  --err:#ff7b6e; --danger:#e5484d; --danger-ink:#fff; --ok:#5ccfb8; --shadow:0 1px 2px #00000040, 0 4px 16px #00000030; color-scheme:dark; --on-accent:#1c1920; --warn:#d9a21b; }
 /* Mono accent: pure black/white, high contrast (utilitarian); keep surfaces in sync with MONO in JS */
 :root.mono { --bg:#fff; --side:#fff; --card:#fff; --line:#bbb; --line2:#000; --text:#000; --dim:#222; --faint:#555; --hover:#e8e8e8; --code:#f2f2f2;
   --primary:#000; --primary2:#333; --ink:#fff; --shadow:none; --danger:#000; --danger-ink:#fff; --on-accent:#fff; }
