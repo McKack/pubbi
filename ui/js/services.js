@@ -191,6 +191,10 @@ const macSigned = (p = P()) => !!appleOf(p) || (RELC[p.id]?.c?.sign || []).inclu
 const macPick = () => { openManager(cur); jumpTo('[data-f=p-acct]'); };
 // services live in Settings > Projects for the open project; the Build tab reads them too
 const svcOpen = (f = 'p-svc') => openManager(cur).then(() => jumpTo(`[data-f=${f}]`));
+// the project's own keys, made by Pubbi with the connected account (Rust svc_ready): Supabase finds or makes the database
+async function svcReady(b, id) { const h = b.innerHTML; b.disabled = true; b.innerHTML = `<span class="spin"></span>Filling…`;
+  try { const t = await call('svc_ready', {pid: cur, kind: id}); toast(`${t}.`.replace(/\.\.$/, '.'), 'ok'); delete SVCDOT[cur]; await refresh(); drawServices(); }
+  catch (e) { b.disabled = false; b.innerHTML = h; toast(`Pubbi couldn't fill in the keys: ${e}`, 'err'); } }
 const svcRedraw = () => { if ($('svcBox')) drawServices(); drawRight(); };
 const svcOf = p => [...new Set([...(p.gcp ? ['google'] : []), ...(p.services || [])])].filter(id => SERVICES[id]);
 async function svcAdd(id) { await setP({services: [...svcOf(P()), ...(id === 'firebase' ? ['google'] : []), id]}); /* firebase needs the Google card's account+project */ await refresh(); if ($('svcBox')) openSettings(); drawRight(); }
@@ -245,8 +249,10 @@ async function drawServices() {
       + (x.links ? `<div class="btnrow">${x.links.map(([l, u]) => `<button class="btn sm" data-url="${esc(u)}">${esc(l)}</button>`).join('')}</div>` : '')
       + (id === 'appstore' ? bundleRow() : '')
       + `<div class="keys">${x.keys.map(k => `<div><span>${k}</span>${envKeys.have.has(k) ? '<small class="ok">set</small>' : '<small class="faint">missing</small>'}</div>`).join('')}</div>`
-      + (guideOf(id, miss) ? `<button class="btn primary block" onclick="svcGet('${id}')">${icon('key')}Get the keys step by step</button>` : '')
-      + (miss.length ? `<button class="btn${guideOf(id, miss) ? '' : ' primary'} block" onclick="fillKeys('${id}')">${icon('key')}Fill in ${miss.length} key${miss.length > 1 ? 's' : ''}</button>` : ''),
+      + (guideOf(id, miss) ? `<button class="btn${CONNECTS[id] ? '' : ' primary'} block" onclick="svcGet('${id}')">${icon('key')}Get the keys step by step</button>` : '')
+      + (miss.length && CONNECTS[id] ? (conAcct(id, cur) ? `<button class="btn primary block" onclick="svcReady(this, '${id}')" data-tip="Pubbi gets them from ${esc(x.name)} with your connected account">${icon('sparkle')}Fill keys</button>`
+        : `<button class="btn primary block" onclick="chatConnect('${id}')" data-tip="Connect ${esc(x.name)} in the chat: Pubbi then fills in the keys">${icon('sparkle')}Fill keys</button>`) : '')
+      + (miss.length ? `<button class="btn${guideOf(id, miss) || CONNECTS[id] ? '' : ' primary'} block" onclick="fillKeys('${id}')">${icon('key')}${CONNECTS[id] ? 'Paste keys' : `Fill in ${miss.length} key${miss.length > 1 ? 's' : ''}`}</button>` : ''),
       (id === 'website' && !siteReady() || id === 'dns' && !siteOf().dns ? '<span class="pill dim">set up</span>'
         : `<span class="pill${miss.length ? ' dim' : ''}">${miss.length ? `${x.keys.length - miss.length}/${x.keys.length}` : 'ready'}</span>`)
       + `<button class="ib" title="Remove from this project" onclick="svcRemove('${id}')">${icon('trash')}</button>`, false); }).join('') // each folded until opened (remembered)

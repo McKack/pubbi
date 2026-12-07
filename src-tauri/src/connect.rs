@@ -124,6 +124,18 @@ pub(crate) fn svc_live(id: String) -> bool { live_keys(&id) }
 /// The AI can work in this account: an agent key, or approved in the browser.
 #[tauri::command(async)]
 pub(crate) fn svc_agent(id: String, kind: String) -> bool { svc(&kind).is_some_and(|s| agent_key(&id, s).is_some()) }
+/// The project's own keys of a service, made by Pubbi with the connected account (Supabase: its database found or made, its
+/// URL and keys into .env). Err when no account is connected: the page then puts the connect step in the chat.
+#[tauri::command(async)]
+pub(crate) fn svc_ready(app: AppHandle, st: St, pid: String, kind: String) -> R<String> {
+    let s = svc(&kind).ok_or("not a service Pubbi connects")?;
+    let p = st.project(&pid).ok_or("no such project")?;
+    let d = picked(&st, &pid, s.kind).ok_or(format!("no {} account is connected to this project", s.name))?;
+    let k = agent_key(&d.id, s).ok_or(format!("{} can't be reached with this account's keys: connect it again", d.name))?;
+    let r = prepare(&app, &p, s, &k)?;
+    emit(&app, "envchanged", json!({"pid": pid}));
+    Ok(if r.is_empty() { format!("{} keys are in .env", s.name) } else { r })
+}
 
 // ---- connecting ----
 
