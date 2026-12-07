@@ -136,11 +136,11 @@
     
     <button class="ib" id="tasksBtn" title="Tasks" aria-label="Tasks" onclick="barR('gh')"><svg class="i"><use href="#i-list"/></svg></button>
     <button class="ib" id="themeBtn" title="Dark mode" aria-label="Dark or light mode" onclick="themeFlip()"><svg class="i"><use href="#i-moon"/></svg></button>
-    <button class="ib" id="rmenu" title="More: Build, Secrets, Agents, GitHub, Code, Browser, Settings" aria-label="More" onclick="menuAt(this, panelItems())"><svg class="i"><use href="#i-more"/></svg></button>
+    <button class="ib" id="rmenu" title="More: Build, Accounts, Agents, GitHub, Code, Browser, Settings" aria-label="More" onclick="menuAt(this, panelItems())"><svg class="i"><use href="#i-more"/></svg></button>
     <div id="rtabs" hidden><!-- what the menu lists -->
       <button data-t="gh" onclick="barR('gh')" title="Tasks"><svg class="i"><use href="#i-list"/></svg><span>Tasks</span></button>
       <button data-t="build" onclick="barR('build')" title="Build"><svg class="i"><use href="#i-hammer"/></svg><span>Build</span></button>
-      <button data-t="svc" onclick="barR('svc')" title="Services and secrets: keys, .env files"><svg class="i"><use href="#i-key"/></svg><span>Secrets</span></button>
+      <button data-t="svc" onclick="barR('svc')" title="Accounts: connections and secrets"><svg class="i"><use href="#i-key"/></svg><span>Accounts</span></button>
       <i class="rsep"></i><!-- workspace group (Agents, Code, Browser) always behind this line -->
       <button data-t="agents" onclick="barR('agents')" title="Agents"><svg class="i"><use href="#i-bot"/></svg><span>Agents</span></button>
       <button data-t="github" onclick="barR('github')" title="GitHub: repository, issues, collaborators, pull requests"><svg class="i"><use href="#i-gh"/></svg><span>GitHub</span></button>

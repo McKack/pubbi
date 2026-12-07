@@ -214,14 +214,14 @@ async function drawServices() {
   if ((ids.includes('appstore') || ids.includes('website')) && !(cur in BUNDLE)) BUNDLE[cur] = await call('bundle_id', {pid: cur}).catch(() => null);
   // Settings (a dialog) or the Secrets tab: whichever is open, the dialog first
   const root = document.querySelector('dialog[open] #svcBox')?.closest('dialog') || $('rbody'), box = root.querySelector('#svcBox'); if (!box) return;
-  root.querySelector('#envBox').innerHTML = secretsFold(files);
+  root.querySelector('#envBox').innerHTML = secretsFold(files, root.id === 'rbody');
   if (!ids.length) {
     box.innerHTML = empty('No services yet', `<button class="btn sm" onclick="svcMenu(this)">${icon('plus')}Add a service</button>`);
     SVCDOT[cur] = ''; tabDots();
     return envJump(files);
   }
   box.innerHTML = ids.map(id => { const x = SERVICES[id], miss = x.keys.filter(k => !envKeys.have.has(k));
-    return sec(esc(x.name), (id === 'google' ? '<div id="gcloud" class="sc" style="padding:0;border:0;gap:10px">' + skel(60, 'b100') + '</div>' : '')
+    return fold('svc-' + id, esc(x.name), (id === 'google' ? '<div id="gcloud" class="sc" style="padding:0;border:0;gap:10px">' + skel(60, 'b100') + '</div>' : '')
       + (id === 'website' ? siteHtml() : id === 'dns' ? dnsHtml() : '')
       + (x.steps ? stepper(id, x.steps) : '')
       + (x.links ? `<div class="btnrow">${x.links.map(([l, u]) => `<button class="btn sm" data-url="${esc(u)}">${esc(l)}</button>`).join('')}</div>` : '')
@@ -231,7 +231,7 @@ async function drawServices() {
       + (miss.length ? `<button class="btn${guideOf(id, miss) ? '' : ' primary'} block" onclick="fillKeys('${id}')">${icon('key')}Fill in ${miss.length} key${miss.length > 1 ? 's' : ''}</button>` : ''),
       (id === 'website' && !siteReady() || id === 'dns' && !siteOf().dns ? '<span class="pill dim">set up</span>'
         : `<span class="pill${miss.length ? ' dim' : ''}">${miss.length ? `${x.keys.length - miss.length}/${x.keys.length}` : 'ready'}</span>`)
-      + `<button class="ib" title="Remove from this project" onclick="svcRemove('${id}')">${icon('trash')}</button>`); }).join('')
+      + `<button class="ib" title="Remove from this project" onclick="svcRemove('${id}')">${icon('trash')}</button>`, false); }).join('') // each folded until opened (remembered)
     // level up: every service set → next step is Build & Release
     + (ids.every(svcDone) ? `<div class="nextstep"><p><span class="nw">All services and secrets set up.</span><span class="nn">Next step:</span></p><button class="btn sm primary block" onclick="closeDlg(); rightTab('build')"><span class="nw">Next step:&nbsp;</span>Build &amp; Release ${icon('go')}</button>
       ${(u => u.length ? `<button class="btn sm block" onclick="svcWire()" title="${esc(u.map(id => SERVICES[id].name).join(', '))}: Claude checks the code and adds a task on the GitHub tab to wire in each one the app doesn't use yet">${icon('back')}Go back: Integrate ${u.length} service${u.length > 1 ? 's' : ''}</button>` : '')(svcUnwired(p))}</div>` : '');
@@ -429,7 +429,7 @@ const PRESETS = {
 const shown = {};
 // .env lives beside the project's services as the "Secrets" fold (closed by default); redraw = both
 const drawEnv = () => drawServices();
-const secretsFold = files => fold('svc-secrets', 'Secrets' + infoI('.env files. Values stay hidden until you show them.'), envHtml(files), 0,
+const secretsFold = (files, tabbed) => tabbed ? envHtml(files) /* the Accounts tab's Secrets: no fold around it */ : fold('svc-secrets', 'Secrets' + infoI('.env files. Values stay hidden until you show them.'), envHtml(files), 0,
   `<span class="pill dim">${files.length} file${files.length === 1 ? '' : 's'}</span>`);
 // .env values into the system keychain or back into the file; the switch goes back if that fails
 async function envVault(el) { el.disabled = true; try { await call('env_vault', {pid: cur, on: el.checked}); toast(el.checked ? 'The values are in the keychain now. The file keeps only the names.' : 'The values are back in the .env file.', 'ok'); } catch (e) { el.checked = !el.checked; toast(String(e), 'err'); } el.disabled = false; drawEnv(); }

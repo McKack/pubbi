@@ -522,6 +522,8 @@ function thenMenu(el, w) { // w: 'm' = Settings project (mp), else the open proj
     {and: 'and'}, ...Object.entries(THEN).map(([k, l]) => ({label: l, check: t === k, run: () => put(b || 'build', t === k ? '' : k)}))]);
 }
 const thenRow = p => `${stHead('Then', '', 'Runs in plain code when Pubbi finishes a task' + (S.own?.includes(p.id) ? '. Pubbi itself: a good build restarts into it' : ''))}${thenBtn(p).replace('"selbtn"', '"selbtn qw"')}`; // #192 under the NEXT list, styled as its label
+let ACCSUB = 'con'; // the Accounts tab's own tab: Connections or Secrets
+function accSub(k) { ACCSUB = k; const w = document.querySelector('#rbody .acctab'); if (!w) return; w.dataset.s = k; w.querySelectorAll('.acseg button').forEach(b => b.classList.toggle('on', b.dataset.k === k)); }
 async function drawRight(force) {
   if ($('right').hidden || !cur) return;
   document.querySelectorAll('#rtabs button').forEach(b => b.classList.toggle('on', !RC() && b.dataset.t === tab)); $('rmenu').classList.toggle('on', !RC() && tab !== 'gh'); $('tasksBtn').classList.toggle('on', !RC() && tab === 'gh'); // Tasks has its own header icon; #421 collapsed → no active icon
@@ -533,7 +535,9 @@ async function drawRight(force) {
   if (box.dataset.t !== tab + cur) { box.dataset.t = tab + cur; if (['code', 'web'].includes(tab)) box.innerHTML = sec('', skel(60, 'b100', 90, 75, 'b100')); } // #105: async tabs paint a skeleton on switch
   if (tab === 'agents') { box.innerHTML = '<div id="atp"></div>'; return drawAtp(); }
   if (tab === 'code') return drawCode();
-  if (tab === 'svc') { if (!box.querySelector('#svcBox')) box.innerHTML = `<div id="svcBox">${skel(60, 'b100')}</div><div id="envBox"></div>`; return drawServices(); } // Secrets: the same services and .env view as the project's Settings
+  if (tab === 'svc') { // Accounts: the project's Settings view of services and .env, split in two tabs
+    if (!box.querySelector('#svcBox')) box.innerHTML = `<div class="acctab" data-s="${ACCSUB}"><div class="seg acseg">${[['con', 'Connections'], ['sec', 'Secrets']].map(([k, l]) => `<button data-k="${k}" class="${k === ACCSUB ? 'on' : ''}" onclick="accSub('${k}')">${l}</button>`).join('')}</div><div id="svcBox">${skel(60, 'b100')}</div><div id="envBox"></div></div>`;
+    return drawServices(); }
   if (tab === 'web') { if (webSimple()) { tab = 'gh'; return drawRight(); } return drawWeb(); }
   if (tab === 'build') {
     /* 2 passes like GHI: cached-only render at once (stale ok, missing → "Checking…"), then fetch what's stale

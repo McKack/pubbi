@@ -496,8 +496,9 @@ pre.diff .ctx { color:var(--faint); }
 .fl { display:flex; flex-direction:column; gap:4px; font-size:var(--fs-sm); color:var(--dim); } .fl > input, .fl > select, .fl > textarea { width:100%; color:var(--text); font-size:var(--fs-md); }
 .btn.block { width:100%; justify-content:center; } .chk { display:flex; gap:8px; align-items:center; font-size:var(--fs); }
 .empty { text-align:center; color:var(--faint); font-size:var(--fs); margin:0; padding:4px 0; }
-.btnrow { display:grid; grid-template-columns:repeat(auto-fit, minmax(84px, 1fr)); gap:8px; } .btnrow .btn { justify-content:center; padding:2px 8px; }
-.btnrow.col { grid-template-columns:1fr; } /* col = stacked */
+.btnrow { display:flex; flex-wrap:wrap; gap:8px; } .btnrow > * { flex:1 1 auto; min-width:min-content; } .btnrow .btn { justify-content:center; padding:2px 12px; white-space:nowrap; } /* one line each; the buttons wrap and stretch to fill the row, like the Build tab's platforms */
+.acctab .acseg { display:flex; margin:0 0 12px; } .acctab .acseg button { flex:1; } .acctab[data-s=con] #envBox, .acctab[data-s=sec] #svcBox { display:none; } /* Accounts tab: Connections | Secrets */
+.btnrow.col { flex-direction:column; } /* col = stacked */
 .keys > div { display:flex; justify-content:space-between; gap:8px; font:12.5px ui-monospace,Consolas,monospace; padding:2px 0; } .keys span:first-child { overflow:hidden; text-overflow:ellipsis; }
 /* account cards (Accounts page, first-run setup, project palette) */
 .idcards { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:8px; }
