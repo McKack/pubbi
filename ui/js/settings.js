@@ -184,6 +184,7 @@ function buildPage() {
     ${fold('g-deps', 'Dependencies (this computer, WSL for Linux)' + infoI('Tools this computer needs to build the platforms your projects pick.'),`<div id="depsBox">${skel(90, 60, 'b100', 'b100', 'b100')}</div>`, 0, `<button class="ib" title="Check again" onclick="DEPSC=null; depsFill()">${icon('loop')}</button>`)}
     ${sec('Mac signing (Apple Developer ID)', `<div class="box">${p ? optRow(esc(p.name), !mac ? 'Not set up: Mac builds stay unsigned' : keys.includes('APPLE_SIGNING_IDENTITY') ? 'Keys in .env: ' + keys.join(', ') : 'Set up | signing keys not in .env yet',
       `<button class="btn sm" onclick="closeDlg(); ${go}">${icon('apple')}${mac ? 'Open' : 'Set up'}</button>`) : empty('Open a project to set up its Mac signing', startProj)}</div>`)}
+    ${sec('Android phones' + infoI('Phones paired with this computer over Wi-Fi. Every project can run and test its app on them.'), phonePage())}
     ${sec('Network Mac' + infoI('Build, sign and notarize macOS apps, and build iPhone apps made with Expo, on a Mac in your network over SSH.'), macHtml())}`;
 }
 /* Cloud building: providers that run GitHub Actions jobs (DEVK with `cloud`), shown once an account that supports it is added.
@@ -210,6 +211,45 @@ async function cloudPick(s) { const pid = cur, to = s.value; s.disabled = true;
     toast(`${P(pid).name} builds on ${to === 'github' ? 'GitHub' : DEVK[to].name} now: ${r.changed} place${r.changed === 1 ? '' : 's'} changed in its workflow. Commit and push it.`, 'ok'); }
   catch (e) { toast(String(e), 'err'); }
   cloudDraw(); }
+/* Android phones (phones.rs): paired once over Wi-Fi for every project, reconnected by Pubbi. The phone scans a QR code
+   (Wireless debugging › Pair device with QR code), or the user types its six-digit code. PHONES = last list (10 s), PHQR = the
+   QR shown now (svg, or the code form), kept so a redrawn chat shows the same step. */
+let PHONES = null, PHQR = null;
+function phonePage() { setTimeout(() => phoneFill()); return `<div class="box phbox">${PHONES ? phoneHtml() : skel(60, 'b100')}</div>`; }
+async function phoneFill(again) {
+  if (again || !PHONES || Date.now() - PHONES.t > 10000) PHONES = {...await call('phone_list').catch(e => ({err: String(e)})), t: Date.now()};
+  document.querySelectorAll('.phbox').forEach(b => { const h = phoneHtml(); if (b._h !== h) b.innerHTML = b._h = h; }); }
+function phoneHtml() { const L = PHONES;
+  if (L.err) return `<p class="dim">${esc(L.err)}</p>`;
+  if (!L.adb) return optRow("Android's phone tools aren't on this computer yet", 'A small download from Google (adb). Pubbi needs it to talk to a phone.', `<button class="btn primary" onclick="phoneAdb(this)">${icon('down')}Install</button>`);
+  const row = p => optRow(`<span class="row" style="gap:8px">${icon('phone')}<b>${esc(p.name)}</b></span>`,
+    p.on ? 'Connected: the AI can test on it' : p.near ? 'In reach, connecting…' : 'Away: turn on Wireless debugging on the phone, on the same Wi-Fi as this computer',
+    `<span class="pill${p.on ? '' : ' dim'}">${icon(p.on ? 'check' : 'minus')}${p.on ? 'Connected' : 'Away'}</span><button class="btn ghost sm" data-tip="Forget this phone here" onclick="phoneForget('${esc(p.serial)}')">Forget</button>`);
+  const other = o => optRow(`<span class="row" style="gap:8px">${icon(o.kind === 'emulator' ? 'monitor' : 'phone')}${esc(o.name)}</span>`, o.kind === 'emulator' ? 'Emulator on this computer' : o.kind === 'usb' ? 'Plugged in with a cable' : 'Connected over Wi-Fi', `<span class="pill dim">${icon('check')}Connected</span>`);
+  const list = L.phones.map(row).join('') + L.others.map(other).join('');
+  const steps = `<ol class="phsteps"><li>On the phone, open <b>Settings › Developer options › Wireless debugging</b> and turn it on.</li><li>Press <b>Pair device with QR code</b> and point the camera here.</li></ol>`
+    + `<small class="dim">No Developer options? Open Settings › About phone and tap Build number 7 times. The phone must be on the same Wi-Fi as this computer.</small>`;
+  const pair = !PHQR ? `<div class="btnrow"><button class="btn${L.phones.length ? '' : ' primary'}" onclick="phoneQr()">${icon('plus')}Pair ${L.phones.length ? 'another' : 'a'} phone</button></div>`
+    : PHQR.code ? `<div class="phpair"><div class="grow">${steps.replace('Pair device with QR code</b> and point the camera here', 'Pair device with pairing code</b>')}
+        <div class="row" style="gap:8px; margin-top:8px; flex-wrap:wrap"><input id="phAddr" placeholder="IP address and port, like 192.168.1.20:37000" style="flex:2 1 220px"><input id="phCode" placeholder="6-digit code" inputmode="numeric" maxlength="6" style="flex:1 1 110px"></div>
+        <div class="btnrow"><button class="btn ghost" onclick="phoneQr()">Use the QR code</button><button class="btn ghost" onclick="PHQR = null; phoneFill()">Cancel</button><button class="btn primary" onclick="phoneCode(this)">Pair</button></div></div></div>`
+    : `<div class="phpair"><div class="qr phqr">${PHQR.svg}</div><div class="grow">${steps}
+        <div class="row dim" style="gap:8px; margin-top:8px">${PHQR.err ? `${icon('warn')}<span class="grow">${esc(PHQR.err)}</span>` : `<i class="spin"></i><span class="grow">Waiting for the phone…</span>`}</div>
+        <div class="btnrow"><button class="btn ghost" onclick="PHQR = {code: 1}; phoneFill()">Use a code instead</button><button class="btn ghost" onclick="PHQR = null; phoneFill()">Cancel</button>${PHQR.err ? `<button class="btn primary" onclick="phoneQr()">${icon('refresh')}New code</button>` : ''}</div></div></div>`;
+  return (list || (PHQR ? '' : `<p class="dim" style="margin:0 0 6px">No phone paired yet. Pair one once and every project can test on it.</p>`)) + pair; }
+async function phoneQr() { PHQR = {svg: skel(1)}; phoneFill();
+  try { PHQR = {svg: (await call('phone_qr')).svg}; } catch (e) { PHQR = null; toast(String(e), 'err'); } phoneFill(); }
+async function phoneCode(b) { const addr = $('phAddr').value, code = $('phCode').value; b.disabled = true; b.innerHTML = '<i class="spin"></i>Pairing…';
+  try { await call('phone_code', {addr, code}); } catch (e) { b.disabled = false; b.textContent = 'Pair'; toast(String(e), 'err'); } }
+async function phoneForget(serial) { const p = PHONES?.phones.find(x => x.serial === serial); await call('phone_forget', {serial}).catch(e => toast(String(e), 'err'));
+  await phoneFill(true); toast(`${p?.name || 'The phone'} is forgotten here. To remove this computer on the phone too: Wireless debugging › Paired devices.`, 'ok'); }
+async function phoneAdb(b) { b.disabled = true; b.innerHTML = '<i class="spin"></i>Installing…';
+  try { await call('phone_adb_install'); toast("Android's phone tools are installed.", 'ok'); } catch (e) { toast(String(e), 'err'); } phoneFill(true); }
+// phones.rs: {ok: name} paired and connected, {err} the pairing failed or timed out
+function phoneEv(d) { if (d.ok) { PHQR = null; toast(`${d.ok} is paired and connected. Every project can test on it now.`, 'ok'); }
+  else if (PHQR && !PHQR.code) PHQR.err = d.err; else toast(d.err, 'err');
+  phoneFill(true); }
+setInterval(() => { if (document.querySelector('.phbox')) phoneFill(); }, 10000); // reconnects and Connected/Away while one shows
 /* #147 Network Mac: guided SSH setup (#160 one-click key install). Auth = ssh keys (BatchMode) → nothing secret saved. MACT = last test (kept, no auto re-run). */
 let MACT = null;
 const macIn = (k, ph) => `<input id="mac-${k}" value="${esc(S.mac?.[k] || '')}" placeholder="${ph}" onchange="macSave()" style="width:100%">`;

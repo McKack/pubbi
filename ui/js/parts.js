@@ -4,7 +4,7 @@ const PARTS = {ai: ['Which AI works on this project', () => PW_AI()], model: ['M
   build: ['Build and run', p => buildRows(p)], // ≠ PW_BUILD: that one asks the AI by itself each time it is drawn
   setup: ['What kind of project this is', () => PW_SETUP()],
   accounts: ['Your other accounts', () => `<div class="idcards">${otherCards()}<button class="btn" onclick="otherAdd(this)">${icon('plus')}GitHub, Google…</button></div>`],
-  look: ['How Pubbi looks', () => lookPage()], notify: ['Notifications', () => notifyPage()],
+  look: ['How Pubbi looks', () => lookPage()], notify: ['Notifications', () => notifyPage()], phone: ['Pair an Android phone', () => phonePage()],
   confirm: ['Press to confirm', null], connect: ['Connect an account', null], fill: ['Fill in a form', null], judge: ['Is this the right place?', null]}; // drawn by doHtml, conHtml, fillHtml, judgeHtml
 // confirm buttons, a fixed list: action → (project, entry) → {ic, label, what: exactly what happens, why: can't be pressed, go: () => promise of the result line}
 const stepDo = (k, ic, label, done) => p => { const c = p.build[k]; return {ic, label, cmd: c !== 'clauracle:site', unset: !c, what: c === 'clauracle:site' ? `uploads site/ to ${p.site?.domain || 'the server'}` : c, why: !c ? `No ${k} command is set` : bBusy(p.id) ? 'A build is running' : '',

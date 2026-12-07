@@ -214,7 +214,7 @@ try {
 call('ui_reply', {id: ID, text: out.join('\n')}); })()"#;
 
 /// What `show` may put in the chat (the same keys as PARTS in ui/js/parts.js).
-const PARTS: [&str; 10] = ["ai", "model", "agents", "build", "setup", "accounts", "look", "notify", "confirm", "connect"];
+const PARTS: [&str; 11] = ["ai", "model", "agents", "build", "setup", "accounts", "look", "notify", "confirm", "connect", "phone"];
 /// What a confirm button may do (the same keys as DOS in ui/js/parts.js): the page writes its label and effect, never the AI.
 const DOS: [&str; 5] = ["run", "build", "deploy", "push", "service"];
 
@@ -252,7 +252,8 @@ pub(crate) fn tool_list() -> Value {
           looking for it in Settings. You pick which one; only the user changes it, and you are not told what they did. ai = which AI accounts \
           work on this project; model = the main AI's model and effort; agents = the helpers and their AIs; build = build, run and deploy \
           commands; setup = what kind of project this is and where it goes; accounts = GitHub, Google and other accounts; \
-          look = theme, colours, font, size and animations of Pubbi itself; notify = notifications and update checks; confirm = a \
+          look = theme, colours, font, size and animations of Pubbi itself; notify = notifications and update checks; phone = pair an Android phone \
+          with this computer over Wi-Fi (a QR code the phone scans; Pubbi keeps it for every project, reconnects it and tells you when it is connected); confirm = a \
           button that does one thing once the user presses it (`action`: run, build, deploy = the project's own command; push = the current \
           branch to GitHub; service = add `service`, e.g. stripe, to the project); connect = connect or make the account of `service` (stripe, supabase, vercel, cloudflare, resend, apple, play, steam, directadmin, ssh), or of any \
           other API the app's code calls: `service` api-<short lowercase name> (api-xai, api-twilio), `name` (as the user knows it), `keys` (the key \
@@ -529,6 +530,7 @@ pub(crate) fn mcp(app: &AppHandle, st: &Arc<State>, pid: &str, live: &Arc<Live>,
                 let act = a["action"].as_str().unwrap_or("");
                 if part == "confirm" && !DOS.contains(&act) { return text(&format!("A confirm button needs `action`. One of: {}", DOS.join(", "))) }
                 if part == "connect" && { let k = a["service"].as_str().unwrap_or(""); crate::connect::svc(k).is_none() && !crate::connect::acct_kind(k) } { return text("connect needs `service`: stripe, supabase, vercel, cloudflare, resend, apple, play, steam, directadmin, ssh, or api-<name> for any other API") }
+                if part == "phone" { crate::phones::wanted(pid); }
                 let mut ev = json!({"pid": pid, "part": part, "text": line, "action": act, "service": a["service"].as_str().unwrap_or("")});
                 if part == "connect" && crate::apis::is_api(a["service"].as_str().unwrap_or("")) {
                     match crate::apis::seen(st, pid, a) { Ok(v) => { ev["name"] = v["name"].clone(); ev["keys"] = v["keys"].clone(); ev["url"] = v["url"].clone(); } Err(e) => return text(&e) }

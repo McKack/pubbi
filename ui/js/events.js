@@ -1,6 +1,7 @@
 // ---- events from Rust ----
 T.event.listen('clauracle', ({payload: {event, data: d}}) => { EVPID = d?.pid || ''; try { ({
   goto: () => toProj(d.pid), // a desktop notification was clicked
+  phones: () => phoneEv(d), // phones.rs: a pairing ended
   store_up: () => { (STUP[d.pid] ||= {})[d.store] = d.t; if (d.pid === cur && tab === 'build') drawRight(); }, // stores.rs progress line
   line: () => { if (d.kind === 'claude') live[d.pid] = '';
     if (d.task != null) { const l = logs[d.pid] || []; // a background agent's end notice: find its launch by agentId, drop repeats

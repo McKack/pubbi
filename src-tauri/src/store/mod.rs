@@ -259,6 +259,7 @@ pub struct Config {
     pub mac: NetMac, // #147 Network Mac (SSH)
     pub update_every: Option<u32>, // #183 auto update check, hours: None = 24, 0 = never
     pub update_at: u64, // last update check (unix secs): start checks only when due
+    pub phones: Vec<crate::phones::Phone>, // Android phones paired over Wi-Fi, for every project (phones.rs)
     pub devs: Vec<DevAcct>, // developer accounts (Settings › Accounts › Other accounts), shared by any number of projects
     pub projects_dir: String, // where clones and new projects go ("" = ~/Clauracle): <root>/<owner>/<repo>, <root>/local/<name>
     pub local_dir: String,    // local model engine + downloaded models ("" = ~/.clauracle/local); models are GBs, so movable
