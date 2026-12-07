@@ -82,7 +82,9 @@ setInterval(() => { const on = document.body.classList.contains('simple') && cur
   $('log').classList.toggle('fade', !!on); if (!on) return;
   let e = c.lastElementChild; while (e && !e.matches('.crow.user')) { e.classList.remove('past'); e = e.previousElementSibling; }
   if (!e) return; e.classList.remove('past');
-  for (e = e.previousElementSibling; e && !e.classList.contains('past'); e = e.previousElementSibling) e.classList.add('past'); }, 400);
+  for (e = e.previousElementSibling; e && !e.classList.contains('past'); e = e.previousElementSibling) e.classList.add('past');
+  c.querySelectorAll(':scope > .crow:has(.nextp.open)').forEach(r => { r.classList.remove('past'); // waits on the user: never steps back
+    let n = r.nextElementSibling; while (n && !n.querySelector('.msg.claude:not(.part)')) n = n.nextElementSibling; r.querySelector('.nextp').classList.toggle('later', !!n); }); }, 400);
 document.querySelectorAll('.grip').forEach(g => {
   const left = g.dataset.side === 'l';
   g.ondblclick = () => { left ? UI.lc = !UI.lc : UI.rc = !UI.rc; layout(); drawRight(); };

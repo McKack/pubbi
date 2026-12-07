@@ -315,7 +315,7 @@ const inPart = () => !$('onb') && !$('dlg').open && !!$('log').querySelector('.p
 function partRow(e) {
   if (e.part === 'secret') { const d = document.createElement('div'); d.className = 'msg claude part secp'; d.innerHTML = secHtml(e); d._e = e; d.dataset.pid = cur;
     d.onclick = ev => { if (ev.isTrusted && ev.target.closest('[data-do=save]')) secSave(d); }; d.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.matches('input')) secSave(d); }; return chatRow('claude', d, e.ts); }
-  if (e.part === 'next') { const d = document.createElement('div'); d.className = 'msg claude part nextp'; d.innerHTML = nextHtml(e); d._e = e; d.dataset.pid = cur; d.onclick = ev => nextPress(d, ev); return chatRow('claude', d, e.ts); }
+  if (e.part === 'next') { const d = document.createElement('div'); d.className = 'msg claude part nextp' + (nextOpen(e) ? ' open' : ''); d.innerHTML = nextHtml(e); d._e = e; d.dataset.pid = cur; d.onclick = ev => nextPress(d, ev); return chatRow('claude', d, e.ts); }
   if (e.part === 'preview') { const d = document.createElement('div'); d.className = 'msg claude part pv';
     if (webSimple()) { if (PVSIDE) d.innerHTML = `<div class="ptext">The preview is open beside the chat.</div><button class="btn sm" onclick="prevSideSet(false)">${icon('wrest')}Put it back here</button>`; else if (PVFLOAT) d.innerHTML = `<div class="ptext">The preview floats over the app.</div><button class="btn sm" onclick="prevFloat(false)">${icon('wrest')}Put it back here</button>`; else d.append(PVBOX); if (PVBOX.dataset.pid !== cur) { PVBOX.dataset.pid = cur; PVBOX.replaceChildren(); requestAnimationFrame(drawWeb); } } // one box, moved along
     else d.innerHTML = `<div class="ptext">${esc(e.text)}</div><button class="btn sm" onclick="webShow()">${icon('globe')}Open</button>`;
@@ -344,13 +344,18 @@ async function secSave(d) { const e = d._e, i = d.querySelector('input'), b = d.
   b.disabled = true; b.innerHTML = '<span class="spin"></span>Saving…';
   try { e.did = await call('secret_put', {pid: d.dataset.pid, file: e.file || '.env', key: e.key, value: i.value}); i.value = ''; saveLog(d.dataset.pid); d.innerHTML = secHtml(e); await refresh(); toast(e.did + '.', 'ok'); }
   catch (er) { b.disabled = false; b.innerHTML = icon('key') + 'Save'; toast(String(er), 'err'); } }
-const nextHtml = e => `<div class="ptext">Next steps</div>${(e.steps || []).map((x, k) => { const g = e.got?.[k];
-  return `<div class="nrow"><span class="grow"><b>${esc(x.label)}</b>${g ? `<small class="dim">${icon('check')}${esc(g)}</small>` : ''}</span>${g ? '' : `<button class="btn sm${k ? '' : ' primary'}" data-k="${k}" data-do="now" data-tip="Start this step now">${icon('play')}Do it now</button><button class="btn sm" data-k="${k}" data-do="task" data-tip="Put it on the task list for later">${icon('plus')}Add as task</button>`}</div>`; }).join('')}`;
-async function nextPress(d, ev) { const b = ev.target.closest('[data-do]'), e = d._e, pid = d.dataset.pid; if (!b || !ev.isTrusted || !e) return; const k = +b.dataset.k, x = e.steps[k]; if (!x || e.got?.[k]) return;
+// the AI's suggested next steps: each one on its own (starting one leaves the others open); while any is open the card stays bright,
+// says so once the AI has carried on without it (.later, set in boot.js), and Not now closes what is left
+const nextOpen = e => (e.steps || []).some((x, k) => !e.got?.[k]);
+const nextHtml = e => `<div class="ptext">Next steps</div>${nextOpen(e) ? `<small class="nlater">${icon('info')}Pubbi carried on with other work. These still wait for you: start one, put it on the task list, or close them.</small>` : ''}${(e.steps || []).map((x, k) => { const g = e.got?.[k];
+  return `<div class="nrow"><span class="grow"><b>${esc(x.label)}</b>${g ? `<small class="dim">${icon('check')}${esc(g)}</small>` : ''}</span>${g ? '' : `<button class="btn sm${k ? '' : ' primary'}" data-k="${k}" data-do="now" data-tip="Start this step now">${icon('play')}Do it now</button><button class="btn sm" data-k="${k}" data-do="task" data-tip="Put it on the task list for later">${icon('plus')}Add as task</button>`}</div>`; }).join('')}${nextOpen(e) && e.steps.length > 1 ? `<div class="nrow nend"><button class="btn sm ghost" data-do="skip" data-tip="Close the steps still open">${icon('x')}Not now</button></div>` : ''}`;
+async function nextPress(d, ev) { const b = ev.target.closest('[data-do]'), e = d._e, pid = d.dataset.pid; if (!b || !ev.isTrusted || !e) return;
+  if (b.dataset.do === 'skip') { e.steps.forEach((x, k) => { if (!e.got?.[k]) (e.got ||= {})[k] = 'Not now.'; }); saveLog(pid); d.innerHTML = nextHtml(e); d.classList.remove('open'); return; }
+  const k = +b.dataset.k, x = e.steps[k]; if (!x || e.got?.[k]) return;
   d.querySelectorAll(`[data-k="${k}"]`).forEach(y => y.disabled = true);
   let g; if (b.dataset.do === 'now') { if (busy[pid] || RESTARTING) { (queue[pid] ||= []).push({text: x.task, atts: []}); if (pid === cur) drawQueue(); keepDraft(pid, true); g = 'Queued: it starts after the current reply.'; } else { sendNow(pid, {text: x.task, atts: []}); g = 'Started.'; } }
   else { const n = await fileAsk(pid, x.task, []); g = typeof n === 'number' && n ? `On the task list as #${n}.` : n === 0 ? '' : 'On the task list.'; if (!g) { d.querySelectorAll(`[data-k="${k}"]`).forEach(y => y.disabled = false); return; } }
-  (e.got ||= {})[k] = g; saveLog(pid); d.innerHTML = nextHtml(e); toast(g.replace(/^Started\.$/, `Started: ${x.label}.`), 'ok'); }
+  (e.got ||= {})[k] = g; saveLog(pid); d.innerHTML = nextHtml(e); d.classList.toggle('open', nextOpen(e)); toast(g.replace(/^Started\.$/, `Started: ${x.label}.`), 'ok'); }
 function partFill(b) { const h = b._e ? (b._e.part === 'connect' ? conHtml : b._e.part === 'fill' ? fillHtml : b._e.part === 'judge' ? judgeHtml : doHtml)(b._e, b.dataset.pid) : partHtml(b.dataset.part, b.dataset.pid); if (b._h === h || b._h && b.matches(':focus-within') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return; b._h = h; b.innerHTML = h; }
 const partsDraw = () => { if (cur && !document.hidden) [...$('log').querySelectorAll('.part .pbody')].filter((b, i, l) => i >= l.length - 4 || b._e && !b._e.did).forEach(partFill); };
 setInterval(partsDraw, 1000);
