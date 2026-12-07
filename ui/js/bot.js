@@ -21,6 +21,10 @@ const BOTMOOD = {
   Nervous: {h: [.8, .8], eye: 'worry', sweat: 1, f: t => [2 + botSin(t * 31) * 1.1, botSin(t * 27) * 1.3, [104 + botSin(t * 24) * 3, 146 + botSin(t * 19) * 3], [150 - botSin(t * 22) * 3, 146 - botSin(t * 17) * 3]]},
   Asleep: {eye: 'closed', zz: 1, f: t => [6 + botSin(t * 1.2) * 2.4, -7, [54, 174], [196, 172]]},
   News: {h: [0, 1], eye: 'happy', f: t => [botSin(t * 2.4) * 2.4, 2, [40, 152], [230, 78 + botSin(t * 8) * 12]]},
+  // in the page, at a control: his right hand up with a stick that pokes it (the stick is drawn toward the top right: mirrored in the page, toward the control)
+  Poking: {h: [.8, .9], eye: 'focus', stick: 1, f: t => [botSin(t * 2) * 1.5, 3, [44, 158], [222, 122]]},
+  // in the page, taking a picture of all of it: both hands on a camera in front of him; it flashes for each picture
+  Camera: {h: [.9, .9], eye: 'focus', cam: 1, f: t => [botSin(t * 1.4) * 1.2, 0, [84, 144], [168, 144]]},
   // in the page, working the browser: his right hand on a mouse that glides about and clicks now and then
   Browsing: {h: [.8, .8], eye: 'focus', mouse: 1, f: t => [botSin(t * 2) * 1.5, 2, [44, 158], [214 + botSin(t * 1.7) * 9, 168 + botSin(t * 2.3) * 4 + (t * .45 % 1 > .9 ? 3 : 0)]]}};
 // round, about 164 units wide; w = how much the outline wobbles: almost not at rest, an uneven blob while he works
@@ -67,6 +71,16 @@ const botPencil = (x, y) => `<g transform="translate(${x} ${y}) rotate(52) trans
 // the mouse under his hand in the page: body, the line between its buttons; the left one lights while he clicks
 const botMouse = (x, y, t) => { const click = t * .45 % 1 > .9;
   return `<g transform="translate(${x.toFixed(1)} ${(y + 16).toFixed(1)})"><rect x="-18" y="-24" width="36" height="50" rx="18" fill="#cfd3e6"/><path d="M-18 -4h36M0 -24v20" stroke="#8d93b0" stroke-width="2.5"/>${click ? '<path d="M-16 -6v-4a16 16 0 0 1 14 -12v16Z" fill="#f66994"/>' : ''}</g>`; };
+// the stick: from his hand up toward the control, thrust out and back about twice a second (the hand goes with it)
+const BOTSTICK = [78, -90].map(v => v / Math.hypot(78, 90)), botThrust = t => Math.max(0, botSin(t * 13)) ** 2 * 16;
+const botStick = (x, y, t) => { const [ux, uy] = BOTSTICK, k = botThrust(t), x0 = x + ux * k, y0 = y + uy * k, x1 = x0 + ux * 118, y1 = y0 + uy * 118;
+  return `<path d="M${(x0 - ux * 14).toFixed(1)} ${(y0 - uy * 14).toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}" stroke="#8a5a2b" stroke-width="8" stroke-linecap="round"/><path d="M${(x0 + ux * 50).toFixed(1)} ${(y0 + uy * 50).toFixed(1)}l7 -2" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/><circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="5" fill="#b07a45"/>`; };
+// the camera in front of him: body, lens, the flash on top; f = 0..1 how bright the flash is now (a burst of rays, then gone)
+const botCam = f => `<g><rect x="92" y="103" width="22" height="12" rx="3" fill="#3a3f5c"/><rect x="80" y="111" width="92" height="60" rx="12" fill="#4a5075"/><rect x="80" y="111" width="92" height="14" rx="7" fill="#5c6390"/>`
+  + `<circle cx="132" cy="142" r="22" fill="#2a2e45"/><circle cx="132" cy="142" r="14" fill="#6b8fd6"/><circle cx="127" cy="137" r="4.5" fill="#fff" opacity=".7"/><rect x="94" y="105" width="18" height="8" rx="2" fill="${f > 0 ? '#fff' : '#c4caff'}"/>`
+  + (f > 0 ? `<g opacity="${f.toFixed(2)}"><circle cx="103" cy="109" r="${(22 + 44 * (1 - f)).toFixed(1)}" fill="#fffbe0" opacity=".9"/>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M0 -34V-74" stroke="#ffe066" stroke-width="8" stroke-linecap="round" transform="translate(103 109) rotate(${a}) scale(${(.6 + .6 * (1 - f)).toFixed(2)})"/>`).join('')}</g>` : '') + '</g>';
+// what the AI does in the page now (events.js webdo): poke | shot, since when, and the last flash
+let BOTWEB = {k: '', t: 0, flash: 0};
 const BOTPAD = '<g transform="rotate(-3 126 176)"><rect x="90" y="139" width="72" height="20" rx="4" fill="#fff"/><rect x="82" y="144" width="88" height="68" rx="10" fill="#d98e4a"/><path d="M82 188q50 14 88 -14v28a10 10 0 0 1 -10 10h-68a10 10 0 0 1 -10 -10Z" fill="#c67d3c"/><rect x="109" y="134" width="34" height="15" rx="6" fill="#5c6390"/><path d="M109 143h34a6 6 0 0 1 -6 6h-22a6 6 0 0 1 -6 -6Z" fill="#494f78"/></g>';
 // the keyboard faces the bot: a few chunky keys, the big space bar on his side. [x, y, width], space first
 const BOTKB = [[78, 176, 96], [49, 176, 24], [179, 176, 24], ...[0, 1, 2, 3, 4, 5].map(i => [49 + i * 26, 197, 24])], BOTSIDE = [[1, 3, 4, 5], [2, 6, 7, 8]]; // the keys each hand reaches, besides space
@@ -78,7 +92,7 @@ const botKeys = held => '<rect x="38" y="168" width="176" height="54" rx="15" fi
   + BOTKB.map(([x, y, w], i) => { const d = held.includes(i); return `<rect x="${x}" y="${y + 3}" width="${w}" height="14" rx="6" fill="#565d8c"/><rect x="${x}" y="${y + (d ? 3 : -1)}" width="${w}" height="14" rx="6" fill="${d ? '#c4caff' : '#8c94c4'}"/>`; }).join('');
 function botDraw(t) {
   // in the page (pvPub) he works the browser or points, never shows news; the chat keeps a dashed outline of him meanwhile
-  const pg = $('botrow').classList.contains('inpage'), mood = pg ? (BOTYOURS > Date.now() ? 'Yours' : 'Browsing') : BOTM; // pointing outranks news there
+  const pg = $('botrow').classList.contains('inpage'), now0 = Date.now(), mood = pg ? (BOTYOURS > now0 ? 'Yours' : now0 - BOTWEB.t < 2500 ? (BOTWEB.k === 'shot' ? 'Camera' : 'Poking') : 'Browsing') : BOTM; // pointing outranks news there; a stick or a camera for 2.5 s after each step
   const m = BOTMOOD[mood], [gy, gt, gl, gr] = m.f(t * .7), bell = !pg && NURG() > 0 && !BOTLIST, held = bell && !m.keys && !m.pad && !m.sweat, goal = [gy, gt, ...(held ? [36, 40 - Math.abs(botSin(t * 5)) * 7 * Math.max(0, botSin(t * 1.1))] : gl), ...gr, held ? 1 : m.h?.[0] || 0, m.h?.[1] || 0], still = !LOOK.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   BOTP = BOTP && !still ? BOTP.map((v, i) => v + (goal[i] - v) * (m.keys ? .5 : .25)) : goal;
   const [y, tilt, lx, ly, rx, ry, hl, hr] = BOTP, poke = BOTPOKE > t, prop = m.keys || m.pad, dy = prop ? 0 : y, look = pg ? [6, m.mouse ? 2 : 0] /* toward the page he works on: it's on his right */ : m.zz ? [0, 2] : m.sweat ? [botSin(t * 2.3) > 0 ? 6 : -6, 1] : prop ? [BOTLOOK[0] * .25, 2] : BOTLOOK, sq = poke ? 1 - .22 * Math.cos((.9 - BOTPOKE + t) * 14) * Math.exp(-(.9 - BOTPOKE + t) * 4) : 1 /* clicked: flat at once, then wobbles back */;
@@ -93,7 +107,7 @@ function botDraw(t) {
   const el = botEl(), body = botBlob(poke ? t * 5 : t, poke ? 6 : m.keys || m.pad || m.sweat || mood === 'Thinking' ? 5 : 1), clip = 'bc-' + el.id;
   const art = `<ellipse cx="126" cy="206" rx="${(72 + by * .8 - S.dip).toFixed(1)}" ry="7" fill="currentColor" opacity=".13"/>
     <g transform="translate(0 ${by.toFixed(1)}) rotate(${lean.toFixed(1)} 126 100) translate(126 182) scale(${(2 - sy).toFixed(3)} ${sy.toFixed(3)}) translate(-126 -182)"><clipPath id="${clip}"><path d="${body}"/></clipPath><path d="${body}" class="bb"/><g clip-path="url(#${clip})">${botEyes(eye, S.yaw + botShake(t), S.pitch)}${m.talk && !still ? botMouth(t, S.yaw + botShake(t), S.pitch) : ''}</g></g>
-    ${m.pad ? botPencil(rx, ry) + hand(rx, ry, hr) + BOTPAD + hand(lx, ly, hl) + (bell ? num(202, 4) : '') : (m.keys ? botKeys([0, 1].map(h => botType(t * .7, h)[2])) : '') + hand(lx, ly + dy, hl, held && 'up') + (held ? bub(lx + 16, ly + dy - 34) : bell ? num(202, 4) : '') + (m.mouse ? botMouse(rx, ry + dy, t) : '') + hand(rx, ry + dy, hr, m.point)}
+    ${m.pad ? botPencil(rx, ry) + hand(rx, ry, hr) + BOTPAD + hand(lx, ly, hl) + (bell ? num(202, 4) : '') : (m.keys ? botKeys([0, 1].map(h => botType(t * .7, h)[2])) : '') + (m.cam ? botCam(Math.max(0, 1 - (now0 - BOTWEB.flash) / 450)) : '') + hand(lx, ly + dy, hl, held && 'up') + (held ? bub(lx + 16, ly + dy - 34) : bell ? num(202, 4) : '') + (m.mouse ? botMouse(rx, ry + dy, t) : '') + (m.stick ? botStick(rx, ry + dy, t) : '') + hand(rx + (m.stick ? BOTSTICK[0] * botThrust(t) : 0), ry + dy + (m.stick ? BOTSTICK[1] * botThrust(t) : 0), hr, m.point)}
     ${m.sweat && !still ? [[62, 28, 0], [196, 36, .5]].map(([x, yy, o]) => { const q = (t * .8 + o) % 1; return `<path d="M0 -11C6 -2 8 2 8 6a8 8 0 0 1 -16 0C-8 2 -6 -2 0 -11Z" fill="#7cc4ff" transform="translate(${x + (x < 126 ? -10 : 10) * q} ${yy + q * 46})" opacity="${1 - q * q}"/>`; }).join('') : ''}${m.stars ? [[40, -18, 1.1], [214, -24, .8], [126, -30, .7]].map(([x, yy, s], i) => `<path d="${STAR}" class="bs" transform="translate(${x} ${yy + botSin(t * 4 + i) * 6}) scale(${s + botSin(t * 6 + i) * .15})"/>`).join('') : ''}${m.zz && !still ? [0, 1].map(i => { const q = (t * .25 + i / 2) % 1; return `<text x="${196 + q * 30}" y="${52 - q * 50}" font-size="${40 + q * 22}" font-weight="800" class="bb" opacity="${1 - q}">z</text>`; }).join('') : ''}`;
   // in the page the drawing goes there (pvPub); the chat shows where he stood, dashed, until he is back
   PUBDRAW = art;

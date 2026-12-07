@@ -382,7 +382,7 @@ const pcur = e => { e.scrollIntoView({block: 'center', inline: 'nearest'}); let 
   if (!C || !C.box.isConnected) { const box = document.createElement('div'), root = box.attachShadow({mode: 'closed'});
     box.style.cssText = 'all:initial;position:fixed;inset:0;pointer-events:none;z-index:2147483647';
     const arrow = PUB.el('path', {d: 'M0 0V25L6.5 19L11 29L15.5 27L11 17.5H19.5Z', 'stroke-width': 2, 'stroke-linejoin': 'round'}), ring = PUB.el('circle', {r: 0, fill: 'none', stroke: '#f66994', 'stroke-width': 3}),
-      svg = PUB.el('svg', {width: 64, height: 64, viewBox: '-3 -3 64 64'}, ring, arrow); // the arrow only: Pubbi himself is the page's one (PUBO), he goes beside it
+      svg = PUB.el('svg', {width: 64, height: 64, viewBox: '-3 -3 64 64'}, ring); // no arrow: Pubbi himself (PUBO) walks there and pokes it with his stick; the ring is the poke
     svg.style.cssText = 'position:fixed;left:0;top:0;overflow:visible;transform-origin:3px 3px;transition:opacity .3s;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))';
     root.append(svg); document.documentElement.append(box);
     C = {box, svg, arrow, ring, x: innerWidth * .72, y: innerHeight - 40}; Object.defineProperty(window, '__clcur', {value: C, configurable: true, enumerable: false}); }
@@ -395,7 +395,7 @@ const pcur = e => { e.scrollIntoView({block: 'center', inline: 'nearest'}); let 
   const press = () => { C.svg.style.transform = at(tx, ty); C.svg.animate?.([{transform: at(tx, ty)}, {transform: at(tx, ty, .8)}, {transform: at(tx, ty)}], {duration: 220}); C.ring.animate?.([{r: '2px', opacity: 1}, {r: '24px', opacity: 0}], {duration: 450}); };
   const step = now => { const k = ms ? Math.min(1, (now - t0) / ms) : 1, q = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2, arc = Math.sin(k * Math.PI) * Math.min(60, d * .15);
     C.svg.style.transform = at(x0 + (tx - x0) * q, y0 + (ty - y0) * q - arc); if (k < 1) requestAnimationFrame(step); else press(); };
-  if (!window.__cllit) window.__clpubGo?.({x: tx, y: ty, width: 22, height: 40}, ''); // he rides along just right of the arrow
+  if (!window.__cllit) window.__clpubGo?.({x: tx + 1, y: ty + 5, width: 0, height: 0}, ''); // he stands just right of it and below, so his stick's tip lands on it
   requestAnimationFrame(step); C.x = tx; C.y = ty; C.fade = setTimeout(() => { C.svg.style.opacity = '0'; if (!window.__cllit) window.__clpubGo?.(null); }, 6000);
   return ms + 260; };
 const light = (e, say) => { const L = window.__cllit; if (L && L.e === e && L.box.isConnected && L.say === say) return; L?.end(); e.scrollIntoView({block: 'center', inline: 'nearest'});
@@ -900,6 +900,8 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
     }
     let at = app.get_webview(&label(pid)).and_then(|v| v.url().ok()).map(|u| u.to_string()); // the page may have reloaded since and forgotten where the view is
     emit(app, "webwork", json!({"pid": pid, "url": at})); // the page scrolls the preview into view and holds it there while the AI works in it
+    // what Pubbi holds in the page: a stick he pokes a control with (a click, typing, a form), a camera for a whole-page picture
+    match action { "click" | "type" | "fill" => emit(app, "webdo", json!({"pid": pid, "what": "poke"})), "shot" => emit(app, "webdo", json!({"pid": pid, "what": "shot"})), _ => {} }
     let v = app.get_webview(&label(pid)).ok_or("nothing is open yet: use `open` first")?;
     let l = label(pid);
     if lock(&SHOWN).as_deref() != Some(&l) && lock(&PARKED).get_or_insert_default().insert(l) {
@@ -971,7 +973,7 @@ async fn act(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> Result<V
             }
             return Err(format!("{t:?} didn't show in 60 s"))
         }
-        "shot" => return shot(&v, &here).await,
+        "shot" => { let r = shot(&v, &here).await; emit(app, "webdo", json!({"pid": pid, "what": "flash"})); return r } // the flash after the picture: never in it
         _ => {}
     }
     if matches!(action, "click" | "type") { // Pubbi's cursor goes there first, so the user can follow each step

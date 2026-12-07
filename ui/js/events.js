@@ -2,6 +2,7 @@
 T.event.listen('clauracle', ({payload: {event, data: d}}) => { EVPID = d?.pid || ''; try { ({
   goto: () => toProj(d.pid), // a desktop notification was clicked
   phones: () => phoneEv(d), // phones.rs: a pairing ended
+  webdo: () => { if (d.pid === cur) { const n = Date.now(); BOTWEB = {k: d.what === 'flash' ? 'shot' : d.what, t: n, flash: d.what === 'flash' ? n : BOTWEB.flash}; } }, // browser.rs: Pubbi's stick or camera in the page
   store_up: () => { (STUP[d.pid] ||= {})[d.store] = d.t; if (d.pid === cur && tab === 'build') drawRight(); }, // stores.rs progress line
   line: () => { if (d.kind === 'claude') live[d.pid] = '';
     if (d.task != null) { const l = logs[d.pid] || []; // a background agent's end notice: find its launch by agentId, drop repeats
