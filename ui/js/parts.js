@@ -403,18 +403,31 @@ async function secSave(d) { const e = d._e, i = d.querySelector('input'), b = d.
   b.disabled = true; b.innerHTML = '<span class="spin"></span>Saving…';
   try { e.did = await call('secret_put', {pid: d.dataset.pid, file: e.file || '.env', key: e.key, value: i.value}); i.value = ''; saveLog(d.dataset.pid); d.innerHTML = secHtml(e); await refresh(); toast(e.did + '.', 'ok'); }
   catch (er) { b.disabled = false; b.innerHTML = icon('key') + 'Save'; toast(String(er), 'err'); } }
-// the AI's suggested next steps: each one on its own (starting one leaves the others open); while any is open the card stays bright,
-// says so once the AI has carried on without it (.later, set in boot.js), and Not now closes what is left
+// the AI's suggested next steps as pills: click the ones you want in the order to do them (each gets its number), then Confirm:
+// the first starts now (or queues behind a running reply), the rest wait in the queue in that order; the ones not picked are let go.
+// e.pick = the picked steps in order (kept in the entry, so a redraw keeps it); e.got[k] = what became of step k.
+// While any is open the card stays bright, says so once the AI has carried on without it (.later, set in boot.js).
 const nextOpen = e => (e.steps || []).some((x, k) => !e.got?.[k]);
-const nextHtml = e => `<div class="ptext">Next steps</div>${nextOpen(e) ? `<small class="nlater">${icon('info')}Pubbi carried on with other work. These still wait for you: start one, put it on the task list, or close them.</small>` : ''}${(e.steps || []).map((x, k) => { const g = e.got?.[k];
-  return `<div class="nrow"><span class="grow"><b>${esc(x.label)}</b>${g ? `<small class="dim">${icon('check')}${esc(g)}</small>` : ''}</span>${g ? '' : `<button class="btn sm${k ? '' : ' primary'}" data-k="${k}" data-do="now" data-tip="Start this step now">${icon('play')}Do it now</button><button class="btn sm" data-k="${k}" data-do="task" data-tip="Put it on the task list for later">${icon('plus')}Add as task</button>`}</div>`; }).join('')}${nextOpen(e) && e.steps.length > 1 ? `<div class="nrow nend"><button class="btn sm ghost" data-do="skip" data-tip="Close the steps still open">${icon('x')}Not now</button></div>` : ''}`;
-async function nextPress(d, ev) { const b = ev.target.closest('[data-do]'), e = d._e, pid = d.dataset.pid; if (!b || !ev.isTrusted || !e) return;
-  if (b.dataset.do === 'skip') { e.steps.forEach((x, k) => { if (!e.got?.[k]) (e.got ||= {})[k] = 'Not now.'; }); saveLog(pid); d.innerHTML = nextHtml(e); d.classList.remove('open'); return; }
-  const k = +b.dataset.k, x = e.steps[k]; if (!x || e.got?.[k]) return;
-  d.querySelectorAll(`[data-k="${k}"]`).forEach(y => y.disabled = true);
-  let g; if (b.dataset.do === 'now') { if (busy[pid] || RESTARTING) { (queue[pid] ||= []).push({text: x.task, atts: []}); if (pid === cur) drawQueue(); keepDraft(pid, true); g = 'Queued: it starts after the current reply.'; } else { sendNow(pid, {text: x.task, atts: []}); g = 'Started.'; } }
-  else { const n = await fileAsk(pid, x.task, []); g = typeof n === 'number' && n ? `On the task list as #${n}.` : n === 0 ? '' : 'On the task list.'; if (!g) { d.querySelectorAll(`[data-k="${k}"]`).forEach(y => y.disabled = false); return; } }
-  (e.got ||= {})[k] = g; saveLog(pid); d.innerHTML = nextHtml(e); d.classList.toggle('open', nextOpen(e)); toast(g.replace(/^Started\.$/, `Started: ${x.label}.`), 'ok'); }
+const nextHtml = e => { const open = nextOpen(e), pick = e.pick || [], busyNow = busy[cur] || RESTARTING;
+  const done = (e.steps || []).map((x, k) => e.got?.[k] ? `<div class="ndone">${icon(/^Not now/.test(e.got[k]) ? 'minus' : 'check')}<b>${esc(x.label)}</b><small class="dim">${esc(e.got[k])}</small></div>` : '').join('');
+  const pills = (e.steps || []).map((x, k) => { if (e.got?.[k]) return ''; const i = pick.indexOf(k);
+    return `<button class="btn nstep${i >= 0 ? ' on' : ''}" data-k="${k}" data-do="pick" aria-pressed="${i >= 0}" data-tip="${esc(x.task.slice(0, 300))}"><span class="nnum">${i >= 0 ? i + 1 : ''}</span>${esc(x.label)}</button>`; }).join('');
+  return `<div class="ptext">Next steps</div>${open ? `<small class="nlater">${icon('info')}Pubbi carried on with other work. These still wait for you.</small>` : ''}${done ? `<div class="ndones">${done}</div>` : ''}`
+    + (open ? `<small class="dim nhint">${pick.length ? (busyNow ? `They wait in the queue in this order and start after the current reply.` : pick.length > 1 ? `Number 1 starts now, the rest wait in the queue in this order.` : `It starts now.`) : 'Click the ones you want, in the order to do them.'}</small><div class="nsteps">${pills}</div>`
+      + `<div class="btnrow nend"><button class="btn ghost" data-do="skip" data-tip="Let these go">${icon('x')}Not now</button><button class="btn primary" data-do="go"${pick.length ? '' : ' disabled'}>${icon('check')}Confirm${pick.length > 1 ? ` ${pick.length}` : ''}</button></div>` : ''); };
+async function nextPress(d, ev) { const b = ev.target.closest('[data-do]'), e = d._e, pid = d.dataset.pid; if (!b || !ev.isTrusted || !e || b.disabled) return;
+  const redraw = () => { saveLog(pid); d.innerHTML = nextHtml(e); d.classList.toggle('open', nextOpen(e)); };
+  if (b.dataset.do === 'pick') { const k = +b.dataset.k, p = e.pick ||= [], i = p.indexOf(k); if (i >= 0) p.splice(i, 1); else p.push(k); return redraw(); }
+  if (b.dataset.do === 'skip') { e.steps.forEach((x, k) => { if (!e.got?.[k]) (e.got ||= {})[k] = 'Not now.'; }); delete e.pick; return redraw(); }
+  if (b.dataset.do !== 'go') return;
+  const p = (e.pick || []).filter(k => e.steps[k] && !e.got?.[k]); if (!p.length) return;
+  let started = false;
+  p.forEach((k, i) => { const x = e.steps[k];
+    if (!i && !busy[pid] && !RESTARTING) { sendNow(pid, {text: x.task, atts: []}); started = true; (e.got ||= {})[k] = 'Started.'; }
+    else { (queue[pid] ||= []).push({text: x.task, atts: []}); (e.got ||= {})[k] = `In the queue as number ${started ? i : i + 1}.`; } });
+  e.steps.forEach((x, k) => { if (!e.got?.[k]) e.got[k] = 'Not now.'; });
+  delete e.pick; if (pid === cur) drawQueue(); keepDraft(pid, true); redraw();
+  toast(started ? (p.length > 1 ? `Started: ${e.steps[p[0]].label}. ${p.length - 1} more wait in the queue.` : `Started: ${e.steps[p[0]].label}.`) : `${p.length} in the queue: ${p.length > 1 ? 'they start' : 'it starts'} after the current reply.`, 'ok'); }
 function partFill(b) { const h = b._e ? (b._e.part === 'connect' ? conHtml : b._e.part === 'fill' ? fillHtml : b._e.part === 'judge' ? judgeHtml : doHtml)(b._e, b.dataset.pid) : partHtml(b.dataset.part, b.dataset.pid); if (b._h === h || b._h && b.matches(':focus-within') && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return; b._h = h; b.innerHTML = h; }
 const partsDraw = () => { if (cur && !document.hidden) [...$('log').querySelectorAll('.part .pbody')].filter((b, i, l) => i >= l.length - 4 || b._e && !b._e.did).forEach(partFill); };
 setInterval(partsDraw, 1000);
