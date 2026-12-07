@@ -67,8 +67,9 @@ function licHelp(k = 'open') {
 }
 const licPick = () => openManager(cur).then(() => jumpTo('[data-f=p-lic]')); // #264
 const buildSet = () => openManager(cur).then(() => jumpTo('[data-f=p-build]'));
-const TABSET = {gh: () => openSettings('gh'), github: () => openSettings('gh'), agents: () => openSettings('agents'), build: buildSet};
-const tabItems = t => [{icon: 'refresh', label: 'Refresh', run: () => { TABREF[t](); tab === t ? drawRight(true) : rightTab(t); }}, ...(t === 'gh' ? taskItems() : []), ...(TABSET[t] ? [{icon: 'gear', label: 'Settings…', run: TABSET[t]}] : [])];
+const TABSET = {gh: () => openSettings('gh'), github: () => openSettings('gh'), agents: () => openSettings('agents'), build: buildSet, svc: () => openSettings('ai')};
+const TABPAGE = {gh: 'ai', github: 'ai', agents: 'agents', build: 'build', svc: 'ai'}; // the Settings page each panel's menu names
+const tabItems = t => [{icon: 'refresh', label: 'Refresh', run: () => { TABREF[t](); tab === t ? drawRight(true) : rightTab(t); }}, ...(t === 'gh' ? taskItems() : []), ...(TABSET[t] ? [{icon: 'gear', label: `Settings › ${PAGES[TABPAGE[t]]?.[1].replace('&amp;', '&') || ''}`, run: TABSET[t]}] : [])];
 // the Tasks list's own actions (local tasks): in the panel's "…" menu, not a row of icons over the list
 const taskItems = () => { if (!cur || issueQ(cur)) return []; const pl = S.plans?.[cur] || [], q = S.queues?.[cur] || [];
   return [...(mergeFrom(pl).length || (pl[0] && pl[0].file !== 'TASKS.md') ? [{icon: 'brush', label: 'Merge every plan file into TASKS.md', hint: estTok(), run: () => mergePlans()}] : []),
