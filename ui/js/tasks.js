@@ -652,16 +652,23 @@ const prevH = () => { const l = $('log'), w = PVBOX.querySelector('#web, .phone'
 let PVRAN = {}; try { PVRAN = JSON.parse(localStorage.pvran || '{}'); } catch {}
 // the last site the AI worked on per project (not its own local app): kept across restarts so the preview can open it again
 let WEBAI = {}; try { WEBAI = JSON.parse(localStorage.webai || '{}'); } catch {}
+// the last page the preview showed per project, the app's own included: what it opens again after a restart
+let WEBLAST = {}; try { WEBLAST = JSON.parse(localStorage.weblast || '{}'); } catch {}
+const webLast = (pid, u) => { if (!u || u === 'about:blank' || WEBLAST[pid] === u) return; WEBLAST[pid] = u; try { localStorage.weblast = JSON.stringify(WEBLAST); } catch {} };
 // The address the preview shows, first match wins:
 //   1. the one it has (webUrl; '' = the app stopped, undefined = never known),
 //   2. the page the AI's browser shows now (it outlives a page reload),
-//   3. the AI's last site (remembered, or from its browser steps in the chat): Pubbi restarted, so its browser closed,
-//   4. the project's own app from its build log.
+//   3. the last page it showed (Pubbi restarted): a site as it was; the project's own app when it runs again, else stopped (its Run button),
+//   4. the AI's last site (remembered, or from its browser steps in the chat),
+//   5. the project's own app from its build log.
 async function pvUrl(pid) {
   if (webUrl[pid]) return webUrl[pid];
   if (webUrl[pid] === undefined) {
     const now = await call('web_at', {pid}).catch(() => null);
     if (now && !localPort(now)) return webUrl[pid] = webNav[pid] = now;
+    const last = WEBLAST[pid], own = (builds[pid]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || '';
+    if (last && !localPort(last)) return webUrl[pid] = last;
+    if (last) return own ? webUrl[pid] = webAuto[pid] = own : '';
     if (!WEBAI[pid]) webAiAt(pid, webAiLog(pid));
     if (WEBAI[pid]) return webUrl[pid] = WEBAI[pid];
   }
