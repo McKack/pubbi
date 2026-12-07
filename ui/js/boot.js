@@ -370,7 +370,7 @@ async function queueToTeam(btn) {
 }
 function drawRails() {
   drawAtp();
-  $('tasksBtn').classList.toggle('on', !RC() && tab === 'gh');
+  ptabsOn();
   document.querySelectorAll('#stabs button').forEach(b => b.classList.toggle('on', b.dataset.s === (LC() ? 'none' : sideTab()))); // #421 every layout() (grip drag/dblclick too)
 }
 function expandRight(t) { if (t === 'web' && webSimple()) return webShow(); tab = t; UI.rc = false; layout('r'); drawRight(); }

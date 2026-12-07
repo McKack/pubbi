@@ -376,6 +376,8 @@ const codeHtml = (text, ext, wrap) => { const h = hiCode(text, ext); return `<di
 function setSide(t) { UI.st = t; layout('l'); drawSide(); }
 function toggleLeft() { UI.lc = !UI.lc; layout('l'); }
 // #421 icon bar click: active icon of an open panel → collapse, else open on it
+// the right switch: Tasks | Build | Agents | Hidden, one always on (another panel from the menu: none of them)
+function barRs(t) { if (t === 'none') { if (!RC()) toggleRight(); return; } if (!RC() && t === tab) return; barR(t); }
 // the switch beside the project name: Hidden | Files | Notes, one always on
 function barL(s) { if (s === 'none') { if (!LC()) toggleLeft(); return; } if (!LC() && s === sideTab()) return; UI.lc = false; setSide(s); }
 function barR(t) { if (t === 'web' && webSimple()) return webUp() && webSeen() ? prevClose() : webShow(); if (!RC() && t === tab) return toggleRight(); UI.tab = t; expandRight(t); }

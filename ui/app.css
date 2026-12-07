@@ -99,7 +99,7 @@ input[type=range] { padding:0; border:0; background:none; accent-color:var(--acc
 
 #wbar:has(> #head) { height:46px; background:var(--bg); border-bottom:2px solid var(--accent); } #wbar:has(> #head) .wt { display:none; }
 #wbar > #head { flex:1; min-width:0; min-height:0; height:100%; padding:0 4px 0 10px; } #main > #head { border-bottom:2px solid var(--accent); }
-#head > .grow { align-self:stretch; min-width:0; } .home #head :is(#branch, #stabs, #tasksBtn, .vsw) { display:none; }
+#head > .grow { align-self:stretch; min-width:0; } .home #head :is(#branch, #stabs, #rsw, .vsw) { display:none; }
 /* panels: float over the sides of the chat and fade out downwards, over the avatars; code and browser keep their column */
 .simple #main { grid-column:2; } .simple :is(#side, #right:not(.dock)):not(.rail) { position:fixed; top:48px; bottom:calc(var(--dh, 150px) + 4px); z-index:6; border:0; background:none; mask-image:linear-gradient(#000 calc(100% - 170px), var(--fe) calc(100% - 8px)); }
 .simple #side:not(.rail) { left:0; bottom:calc(var(--dh, 150px) + 124px); }
@@ -683,10 +683,10 @@ dialog.tview { width:min(860px, 90vw); height:min(78vh, 900px); padding:0; displ
 .grip { position:absolute; top:0; bottom:0; width:10px; cursor:col-resize; z-index:5; } #side .grip { right:-5px; } #right .grip { left:-5px; } .simple #side .grip { right:0; } .simple #right .grip { left:0; } /* 10px like the composer's grip; floating panels keep it inside them, where their fade mask can't cut it */
 .grip:hover, .grip.on { background:color-mix(in srgb, var(--accent) 30%, transparent); }
 body.dragging { cursor:col-resize; user-select:none; } body.dragging iframe { pointer-events:none; } body.dragging * { cursor:inherit !important; } /* #399 handle cursor over everything mid-drag */
-:is(#stabs, #rtabs) { display:flex; align-items:center; gap:2px; flex:none; }
-:is(#stabs, #rtabs) button { position:relative; width:30px; height:30px; padding:0; display:grid; place-items:center; flex:none; border:0; border-radius:var(--r); background:none; color:var(--dim); cursor:pointer; }
-:is(#stabs, #rtabs) button:hover { color:var(--text); background:var(--hover); } :is(#stabs, #rtabs) button.on { color:var(--accent); background:var(--soft); }
-:is(#stabs, #rtabs) button span { display:none; } :is(#stabs, #rtabs) .i { width:16px; height:16px; } .vhome { width:30px; height:30px; padding:0; flex:none; } .vhome svg { width:22px; height:22px; }
+:is(#stabs, #rtabs, #rsw) { display:flex; align-items:center; gap:2px; flex:none; }
+:is(#stabs, #rtabs, #rsw) button { position:relative; width:30px; height:30px; padding:0; display:grid; place-items:center; flex:none; border:0; border-radius:var(--r); background:none; color:var(--dim); cursor:pointer; }
+:is(#stabs, #rtabs, #rsw) button:hover { color:var(--text); background:var(--hover); } :is(#stabs, #rtabs, #rsw) button.on { color:var(--accent); background:var(--soft); }
+:is(#stabs, #rtabs) button span { display:none; } :is(#stabs, #rtabs, #rsw) .i { width:16px; height:16px; } .vhome { width:30px; height:30px; padding:0; flex:none; } .vhome svg { width:22px; height:22px; }
 .tile { position:relative; width:34px; height:34px; border-radius:var(--r); display:grid; place-items:center; font-weight:600; font-size:var(--fs-sm);
   background:var(--card); border:1px solid var(--line); cursor:pointer; flex:none; }
 .tile:hover { border-color:var(--line2); } .tile.on { border-color:var(--accent); color:var(--accent); }
@@ -1031,4 +1031,6 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 .prefs #svcBox:has(> .fold) { margin-left:8px; padding-left:16px; border-left:2px solid var(--line); } .prefs #svcBox > .fold > summary { position:relative; } .prefs #svcBox > .fold > summary::before { content:''; position:absolute; left:-16px; top:50%; width:10px; border-top:2px solid var(--line); } /* the services nest under Services: a line from its chevron, a tick to each */
 .nextp .nlater { display:none; align-items:flex-start; gap:6px; margin:-4px 0 8px; color:var(--text); } .nextp.open.later .nlater { display:flex; } .nextp .nend { border-top:0; justify-content:flex-end; } /* an open card says when the AI went on without it */
 .apirow { gap:10px; padding:8px 0; border-top:1px solid var(--line); align-items:center; } .apirow:first-child { border-top:0; } .apirow .grow { display:flex; flex-direction:column; min-width:0; } .apirow small { display:flex; flex-wrap:wrap; align-items:center; gap:4px; } /* an API the AI found in the code */
+.simple #head > #rsw { border:1.5px solid var(--line); border-radius:999px; padding:3px; gap:2px; } .simple #rsw button { width:36px; height:30px; border-radius:999px; } .simple #rsw .i { width:18px; height:18px; } /* the right switch: Tasks | Build | Agents | Hidden */
+body.pvside #head > #stabs { display:none; } /* preview mode: the chat is the left side, nothing to switch */
 .simple #head > #stabs { order:2; margin-left:6px; border:1.5px solid var(--line); border-radius:999px; padding:3px; gap:2px; } .simple #stabs button { width:36px; height:30px; border-radius:999px; } .simple #stabs .i { width:18px; height:18px; } /* the side panel switch beside the project name: Hidden | Files | Notes as icons (names in the tips), the one on filled */

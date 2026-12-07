@@ -76,7 +76,9 @@ const taskItems = () => { if (!cur || issueQ(cur)) return []; const pl = S.plans
     ...(P().gh && q.length ? [{icon: 'gh', label: 'File the tasks as GitHub issues', run: () => queueToTeam()}] : [])]; }; // #404 tab btn + empty tab body
 $('rmenu').oncontextmenu = e => { e.preventDefault(); if (cur && !RC()) menuAt($('rmenu'), tabItems(tab)); };
 // the panels, behind one button in the header; the open one is ticked
-const panelItems = () => !cur ? [{label: 'Settings', icon: 'gear', run: () => openSettings()}] : [...[...$('rtabs').children].map(b => b.tagName !== 'BUTTON' ? '-' : {label: b.textContent.trim(), icon: b.querySelector('use').getAttribute('href').slice(3), check: b.classList.contains('on'),
+const RSW = ['gh', 'build', 'agents']; // in the header switch, so not in the menu
+const ptabsOn = () => document.querySelectorAll('#rsw button').forEach(b => b.classList.toggle('on', b.dataset.t === (RC() ? 'none' : tab)));
+const panelItems = () => !cur ? [{label: 'Settings', icon: 'gear', run: () => openSettings()}] : [...[...$('rtabs').children].filter(b => !RSW.includes(b.dataset.t)).map(b => b.tagName !== 'BUTTON' ? '-' : {label: b.textContent.trim(), icon: b.querySelector('use').getAttribute('href').slice(3), check: b.classList.contains('on'),
   hint: b.dataset.t === 'build' && gbuilds().length ? $('rmenu').dataset.bt : '', run: () => barR(b.dataset.t)}), '-', {label: 'Settings', icon: 'gear', run: () => openSettings()}];
 // #586 no build steps yet: the AI reads the project's files (buildAi, settings.js), or the user types them in; no guessing
 const MAC = {}; // pid → ships for macOS (ships_mac), once per app run
@@ -526,7 +528,7 @@ let ACCSUB = 'con'; // the Accounts tab's own tab: Connections or Secrets
 function accSub(k) { ACCSUB = k; const w = document.querySelector('#rbody .acctab'); if (!w) return; w.dataset.s = k; w.querySelectorAll('.ftabs [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.k === k)); }
 async function drawRight(force) {
   if ($('right').hidden || !cur) return;
-  document.querySelectorAll('#rtabs button').forEach(b => b.classList.toggle('on', !RC() && b.dataset.t === tab)); $('rmenu').classList.toggle('on', !RC() && tab !== 'gh'); $('tasksBtn').classList.toggle('on', !RC() && tab === 'gh'); // Tasks has its own header icon; #421 collapsed → no active icon
+  document.querySelectorAll('#rtabs button').forEach(b => b.classList.toggle('on', !RC() && b.dataset.t === tab)); $('rmenu').classList.toggle('on', !RC() && !RSW.includes(tab)); ptabsOn(); // the switch holds Tasks, Build, Agents; #421 collapsed → Hidden
   if (document.body.classList.contains('simple') && $('right').classList.contains('dock') !== (tab === 'web')) layout();
   if (RC()) return tabDots();
   tabDots();

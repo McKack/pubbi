@@ -1023,10 +1023,11 @@ function applyLook() {
   if (t && m) { h.style.setProperty('--tint', t); h.style.setProperty('--tintm', m * .6 + '%'); } else ['--tint', '--tintm'].forEach(k => h.style.removeProperty(k));
   h.classList.toggle('noglass', !LOOK.glass); h.classList.toggle('nomotion', !LOOK.motion);
   zoom(LOOK.scale);
-  const tb = $('themeBtn'); if (tb) { tb.innerHTML = icon(dark ? 'sun' : 'moon'); tb.dataset.tip = dark ? 'Light mode' : 'Dark mode'; }
+  const tb = $('themeBtn'), th = LOOK.theme || 'system'; if (tb) { tb.innerHTML = icon({system: 'monitor', light: 'sun', dark: 'moon'}[th] || 'monitor'); tb.dataset.tip = `Theme: ${{system: 'as the computer', light: 'light', dark: 'dark'}[th] || th}. Click for ${{system: 'light', light: 'dark', dark: 'as the computer'}[th] || 'light'}`; }
 }
 // header switch: the opposite of what shows now (leaves "follow the system")
-function themeFlip() { LOOK.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; try { localStorage.look = JSON.stringify(LOOK); } catch {} applyLook(); bubsDraw(); if ($('dlg')?.open && page === 'look') openSettings('look'); }
+// the header's theme button: system → light → dark → system
+function themeFlip() { LOOK.theme = {system: 'light', light: 'dark'}[LOOK.theme || 'system'] || 'system'; try { localStorage.look = JSON.stringify(LOOK); } catch {} applyLook(); bubsDraw(); if ($('dlg')?.open && page === 'look') openSettings('look'); }
 // on top of the OS display scaling (CSS px are already DPI-independent), so 110% looks the same on any screen
 const zoom = pct => call('set_zoom', {scale: pct / 100}).catch(() => {});
 function setLook(c) { Object.assign(LOOK, c); try { localStorage.look = JSON.stringify(LOOK); } catch {} applyLook(); bubsDraw(); inPart() ? partsDraw() : openSettings('look'); }
