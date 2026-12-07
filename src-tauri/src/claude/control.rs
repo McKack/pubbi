@@ -254,9 +254,13 @@ pub(crate) fn tool_list() -> Value {
           commands; setup = what kind of project this is and where it goes; accounts = GitHub, Google and other accounts; \
           look = theme, colours, font, size and animations of Pubbi itself; notify = notifications and update checks; confirm = a \
           button that does one thing once the user presses it (`action`: run, build, deploy = the project's own command; push = the current \
-          branch to GitHub; service = add `service`, e.g. stripe, to the project); connect = connect or make the account of `service` (stripe, supabase, vercel, cloudflare, resend). Prefer it over asking in words for these. `text` = one short \
+          branch to GitHub; service = add `service`, e.g. stripe, to the project); connect = connect or make the account of `service` (stripe, supabase, vercel, cloudflare, resend, apple, play, steam, directadmin, ssh), or of any \
+          other API the app's code calls: `service` api-<short lowercase name> (api-xai, api-twilio), `name` (as the user knows it), `keys` (the key \
+          names the code reads, as written there) and `url` (the page where the user makes a key). Pubbi keeps it on the project's Accounts, saves \
+          the key once for every project, and puts it in .env and, when a Supabase server function reads it, in Supabase's function secrets. Prefer it over asking in words for these. `text` = one short \
           plain line above it, saying what to do.", "inputSchema": {"type": "object", "required": ["part"], "properties": {
-            "part": {"type": "string", "enum": PARTS}, "action": {"type": "string", "enum": DOS}, "service": {"type": "string"}, "text": {"type": "string"}}}},
+            "part": {"type": "string", "enum": PARTS}, "action": {"type": "string", "enum": DOS}, "service": {"type": "string"}, "text": {"type": "string"},
+            "name": {"type": "string"}, "keys": {"type": "array", "items": {"type": "string"}}, "url": {"type": "string"}}}},
         {"name": "env", "description": "The project's .env files, managed by Pubbi: use this instead of reading or editing them.           list = every .env file with its names; public settings (addresses, ids, publishable/anon keys) with their values, secrets as (set).           set = write values (`values` {NAME: value}, `file` default .env, e.g. .env.local); the file is kept out of git.           ask = a value only the user has (a key they made, a password): `key` + `text` (one line why) puts a field for it right in the chat;           you never see it. Use this instead of telling the user to paste anything into Settings, a panel or a file.", "inputSchema": {"type": "object",
           "properties": {"action": {"type": "string", "enum": ["list", "set", "ask"]}, "file": {"type": "string"}, "values": {"type": "object"}, "key": {"type": "string"}, "text": {"type": "string"}}}},
         {"name": "secret", "description": "Put keys from the project's .env into the GitHub repo's Actions secrets (same names), with the project's           GitHub account. You never see the values. Use it whenever a workflow or deploy needs a secret, instead of asking the user to add it on GitHub.           A key not in .env yet: get it with the browser tool's `take` first.", "inputSchema": {"type": "object", "required": ["keys"],
@@ -520,8 +524,13 @@ pub(crate) fn mcp(app: &AppHandle, st: &Arc<State>, pid: &str, live: &Arc<Live>,
                 let line: String = a["text"].as_str().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
                 let act = a["action"].as_str().unwrap_or("");
                 if part == "confirm" && !DOS.contains(&act) { return text(&format!("A confirm button needs `action`. One of: {}", DOS.join(", "))) }
-                if part == "connect" && { let k = a["service"].as_str().unwrap_or(""); crate::connect::svc(k).is_none() && !crate::connect::acct_kind(k) } { return text("connect needs `service`: stripe, supabase, vercel, cloudflare, resend, apple, play, steam, directadmin or ssh") }
-                emit(app, "part", json!({"pid": pid, "part": part, "text": line, "action": act, "service": a["service"].as_str().unwrap_or("")}));
+                if part == "connect" && { let k = a["service"].as_str().unwrap_or(""); crate::connect::svc(k).is_none() && !crate::connect::acct_kind(k) } { return text("connect needs `service`: stripe, supabase, vercel, cloudflare, resend, apple, play, steam, directadmin, ssh, or api-<name> for any other API") }
+                let mut ev = json!({"pid": pid, "part": part, "text": line, "action": act, "service": a["service"].as_str().unwrap_or("")});
+                if part == "connect" && crate::apis::is_api(a["service"].as_str().unwrap_or("")) {
+                    match crate::apis::seen(st, pid, a) { Ok(v) => { ev["name"] = v["name"].clone(); ev["keys"] = v["keys"].clone(); ev["url"] = v["url"].clone(); } Err(e) => return text(&e) }
+                    emit(app, "project", serde_json::to_value(st.project(pid)).unwrap_or_default());
+                }
+                emit(app, "part", ev);
                 text("Shown in the chat. The user takes it from there; go on with what doesn't depend on it.")
             }
             Some("next") => {

@@ -195,6 +195,22 @@ const svcOpen = (f = 'p-svc') => openManager(cur).then(() => jumpTo(`[data-f=${f
 async function svcReady(b, id) { const h = b.innerHTML; b.disabled = true; b.innerHTML = `<span class="spin"></span>Filling…`;
   try { const t = await call('svc_ready', {pid: cur, kind: id}); toast(`${t}.`.replace(/\.\.$/, '.'), 'ok'); delete SVCDOT[cur]; await refresh(); drawServices(); }
   catch (e) { b.disabled = false; b.innerHTML = h; toast(`Pubbi couldn't fill in the keys: ${e}`, 'err'); } }
+// APIs the app's code calls that the AI found (Rust apis.rs, kept on the project): each with its state, never colour alone;
+// a key only in .env is kept as a connection in one press, a missing one connects in the chat. Pubbi's AI does the finding.
+const APIF = {}; // pid → api_found result, read again when .env or the project changes
+function apiFold() { const pid = cur; if (!(pid in APIF)) { APIF[pid] = null; call('api_found', {pid}).then(v => { APIF[pid] = v; if (pid === cur && $('svcBox')) drawServices(); }, () => { APIF[pid] = []; }); }
+  const l = APIF[pid] || [], open = l.filter(a => a.state !== 'connected').length;
+  const st = a => a.state === 'connected' ? `${icon('check')}Connected: ${esc(a.acct || '')}` : a.state === 'env' ? `${icon('info')}Only in .env, not kept by Pubbi` : `${icon('x')}No key yet`;
+  const act = a => a.state === 'env' ? `<button class="btn sm" onclick="apiAdopt(this, '${esc(a.kind)}')">${icon('key')}Keep it</button>`
+    : a.state === 'missing' ? `<button class="btn sm primary" onclick="chatConnect('${esc(a.kind)}')">${icon('plus')}Connect</button>` : '';
+  const rows = l.map(a => `<div class="row apirow">${icon('key')}<span class="grow"><b>${esc(a.name)}</b><small class="dim">${st(a)} | ${a.keys.map(esc).join(', ')}${a.supabase ? ' | also in Supabase server functions' : ''}</small></span>${act(a)}</div>`).join('');
+  return fold('svc-apis', 'APIs in the code' + infoI('Other services the app talks to, found by Pubbi in its code. Connected, the key is kept once for all your projects and put where the app reads it.'),
+    (APIF[pid] === null ? skel(40, 'b100') : rows || '<p class="dim">None found yet.</p>') + `<div class="btnrow"><button class="btn sm" onclick="apiFind()">${icon('sparkle')}${l.length ? 'Look again' : 'Find them'}</button></div>`,
+    0, open ? `<span class="pill">${open} to connect</span>` : '', !!open);
+}
+async function apiAdopt(b, kind) { b.disabled = true;
+  try { toast(`${await call('api_adopt', {pid: cur, kind})}.`, 'ok'); delete APIF[cur]; await refresh(); drawServices(); } catch (e) { b.disabled = false; toast(`Pubbi couldn't keep it: ${e}`, 'err'); } }
+const apiFind = () => sendNow(cur, {text: 'Look through this project\'s code for the third-party APIs it calls (SDKs, API addresses, key names it reads, also in server functions), not the services Pubbi already sets up. For each one without a Pubbi connection, show its connect step in the chat (show connect, service api-<name>, with its name, keys and url). Keep it short.', atts: []});
 const svcRedraw = () => { if ($('svcBox')) drawServices(); drawRight(); };
 const svcOf = p => [...new Set([...(p.gcp ? ['google'] : []), ...(p.services || [])])].filter(id => SERVICES[id]);
 async function svcAdd(id) { await setP({services: [...svcOf(P()), ...(id === 'firebase' ? ['google'] : []), id]}); /* firebase needs the Google card's account+project */ await refresh(); if ($('svcBox')) openSettings(); drawRight(); }
@@ -240,7 +256,7 @@ async function drawServices() {
   const root = document.querySelector('dialog[open] #svcBox')?.closest('dialog') || $('rbody'), box = root.querySelector('#svcBox'); if (!box) return;
   root.querySelector('#envBox').innerHTML = secretsFold(files, root.id === 'rbody');
   if (!ids.length) {
-    box.innerHTML = empty('No services yet', `<button class="btn sm" onclick="svcMenu(this)">${icon('plus')}Add a service</button>`);
+    box.innerHTML = empty('No services yet', `<button class="btn sm" onclick="svcMenu(this)">${icon('plus')}Add a service</button>`) + apiFold();
     SVCDOT[cur] = ''; tabDots();
     return envJump(files);
   }
@@ -257,7 +273,7 @@ async function drawServices() {
       + (miss.length ? `<button class="btn${guideOf(id, miss) || CONNECTS[id] ? '' : ' primary'} block" onclick="fillKeys('${id}')">${icon('key')}${CONNECTS[id] ? 'Paste keys' : `Fill in ${miss.length} key${miss.length > 1 ? 's' : ''}`}</button>` : ''), 0,
       (id === 'website' && !siteReady() || id === 'dns' && !siteOf().dns ? '<span class="pill dim">set up</span>'
         : `<span class="pill${miss.length ? ' dim' : ''}">${miss.length ? `${x.keys.length - miss.length}/${x.keys.length}` : 'ready'}</span>`)
-      + `<button class="ib" title="Remove from this project" onclick="svcRemove('${id}')">${icon('trash')}</button>`, false); }).join('') // each folded until opened (remembered)
+      + `<button class="ib" title="Remove from this project" onclick="svcRemove('${id}')">${icon('trash')}</button>`, false); }).join('') + apiFold() // each folded until opened (remembered)
     // level up: every service set → next step is Build & Release
     + (ids.every(svcDone) ? `<div class="nextstep"><p><span class="nw">All services and secrets set up.</span><span class="nn">Next step:</span></p><button class="btn sm primary block" onclick="closeDlg(); rightTab('build')"><span class="nw">Next step:&nbsp;</span>Build &amp; Release ${icon('go')}</button>
       ${(u => u.length ? `<button class="btn sm block" onclick="svcWire()" data-tip="Optional. The app's code doesn't use ${esc(u.map(id => SERVICES[id].name).join(', '))} yet: Pubbi checks it and puts a task on the task list for each one to add">${icon('sparkle')}Use ${esc(u.length > 2 ? u.length + ' services' : u.map(id => SERVICES[id].name).join(' and '))} in the app</button>` : '')(svcUnwired(p))}</div>` : '');

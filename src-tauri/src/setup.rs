@@ -756,6 +756,7 @@ pub(crate) fn dev_check(kind: String, keys: Vec<(String, String)>) -> R<String> 
                 .into_string().map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))?;
             let n: Vec<&str> = v["data"].as_array().into_iter().flatten().filter_map(|a| a["attributes"]["name"].as_str()).collect();
             Ok(if n.is_empty() { "Works. No apps in App Store Connect yet".into() } else { format!("Works. Apps: {}", n.join(", ")) }) }
+        k if crate::apis::is_api(k) => Ok("Saved. Pubbi can't test an API's key by itself: the app's next call shows it works".into()),
         _ => Err("no check for this account".into()),
     }
 }
@@ -893,6 +894,10 @@ pub(crate) fn dev_use(st: St, pid: String, id: String) -> R<usize> {
     let keys = dev_file_keys(&id);
     let kv: Vec<(&str, Option<&str>)> = keys.iter().filter(|(k, v)| !v.is_empty() && !connect::vaulted(k)).map(|(k, v)| (k.as_str(), Some(v.as_str()))).collect();
     if !kv.is_empty() { store::env_put(&std::path::Path::new(&p.path).join(".env"), &kv)?; }
+    // a key the project's Supabase server functions read goes to its function secrets as well
+    if crate::apis::fn_secrets(&p.path).iter().any(|f| keys.iter().any(|(x, v)| x == f && !v.is_empty())) {
+        if let Some(tok) = crate::connect::supabase_key(&st, &pid) { let _ = crate::release::supabase_secrets(&p, &tok); }
+    }
     Ok(kv.len())
 }
 

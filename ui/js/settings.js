@@ -611,6 +611,12 @@ for (const [id, k] of Object.entries(DEVK)) if (k.cloud) DEVGUIDE[id] = [{t: `Sw
 // no account yet: where to make one (shown first in the account dialog)
 const DEVNEW = {stripe: 'https://dashboard.stripe.com/register', vercel: 'https://vercel.com/signup', supabase: 'https://supabase.com/dashboard/sign-up', cloudflare: 'https://dash.cloudflare.com/sign-up', resend: 'https://resend.com/signup',
   play: 'https://play.google.com/console/signup', apple: 'https://developer.apple.com/programs/enroll/', steam: 'https://partner.steamgames.com/newpartner/'};
+// any other API the AI found in a project's code (Rust apis.rs, kind api-<name>): an account kind like the ones above, made from
+// what the AI said (name, key names, where to make a key) and from saved accounts of it; no list of APIs lives here
+const apiDevk = () => {
+  for (const p of S.projects || []) for (const a of p.apis || []) DEVK[a.kind] = {name: a.name, ic: 'key', svc: [], url: a.url || '', keys: a.keys || [], hint: 'API', api: 1};
+  for (const d of S.devs || []) if (/^api-/.test(d.kind)) DEVK[d.kind] ||= {name: d.name, ic: 'key', svc: [], url: '', keys: [], hint: 'API', api: 1};
+};
 // a step's number turns into a check once all its fields are filled
 const devTick = () => document.querySelectorAll('#dlg2 .stepper > li[data-keys]').forEach((li, i) => { const ks = li.dataset.keys.split(' ').filter(Boolean);
   li.querySelector('.sn').innerHTML = ks.length && ks.every(x => $('dk-' + x)?.value.trim()) ? icon('check') : li.dataset.n; });
@@ -640,7 +646,7 @@ const devLong = k => /PRIVATE_KEY|JSON|CERTIFICATE$/.test(k);
 function devCard(d) {
   const k = DEVK[d.kind]; if (!k) return '';
   if (!DEVKEYS[d.id]) DEVKEYS[d.id] = Promise.all([call('dev_keys', {id: d.id}), CONNECTS[d.kind] ? call('svc_agent', {id: d.id, kind: d.kind}).catch(() => false) : false]).then(([r, ag]) => {
-    DEVKEYS[d.id] = new Set(r.filter(([, v]) => v).map(([x]) => x)); DEVWEB[d.id] = !!ag && !DEVKEYS[d.id].has(CONNECTS[d.kind].agent);
+    DEVKEYS[d.id] = new Set(r.filter(([, v]) => v).map(([x]) => x)); if (k.api && !k.keys.length) k.keys = [...DEVKEYS[d.id]]; DEVWEB[d.id] = !!ag && !DEVKEYS[d.id].has(CONNECTS[d.kind].agent);
     document.querySelectorAll(`.acct[data-dev="${d.id}"]`).forEach(x => x.outerHTML = devCard(d)); }, () => DEVKEYS[d.id] = new Set());
   const have = DEVKEYS[d.id] instanceof Set ? DEVKEYS[d.id] : null, e = esc(d.id), n = S.projects.filter(p => (p.devs || []).includes(d.id)).length;
   const web = DEVWEB[d.id]; // approved in the browser: nothing pasted, nothing to show as missing

@@ -91,7 +91,8 @@ pub(crate) fn prompt_part(cfg: &store::Config, p: &store::Project) -> String {
                 "steam" => "Steam (keys in .env)",
                 "directadmin" => "DirectAdmin website hosting (DA_* keys in .env; Pubbi uploads site/ itself)",
                 "ssh" => "SSH server (SITE_SSH_* in .env)",
-                _ => d.kind.as_str(),
+                k if crate::apis::is_api(k) => "API (its keys are in .env, and in Supabase's function secrets when a server function reads them)",
+                k => k,
             };
             format!("- {what}: {}", d.name)
         }
@@ -109,10 +110,14 @@ pub(crate) fn prompt_part(cfg: &store::Config, p: &store::Project) -> String {
         k.truncate(60);
         (!k.is_empty()).then(|| format!("{f}: {}", k.join(", ")))
     }).collect();
-    if accts.is_empty() && tools.is_empty() && keys.is_empty() { return String::new() }
+    // APIs the code calls that Pubbi has no connection for: the AI offers the connect step
+    let open: Vec<String> = p.apis.iter().filter(|a| !cfg.devs.iter().any(|d| a["kind"] == d.kind.as_str() && p.devs.contains(&d.id)))
+        .map(|a| format!("- {} (service {}): keys {}", a["name"].as_str().unwrap_or(""), a["kind"].as_str().unwrap_or(""), a["keys"].as_array().into_iter().flatten().filter_map(|k| k.as_str()).collect::<Vec<_>>().join(", "))).collect();
+    if accts.is_empty() && tools.is_empty() && keys.is_empty() && open.is_empty() { return String::new() }
     let mut out = String::from("\n# What this project can already reach (check here first, before GitHub workflows, the browser or a step for the user)\n");
     if !accts.is_empty() { out += "Connected accounts:\n"; out += &accts.join("\n"); out += "\n"; }
     if !tools.is_empty() { out += &tools.join("\n"); out += "\n"; }
+    if !open.is_empty() { out += "APIs found in the code with no Pubbi connection yet (offer `show connect` for one when it matters for the task; the key goes in there, never through you):\n"; out += &open.join("\n"); out += "\n"; }
     if !keys.is_empty() { out += "Keys (names only; use them through the service's API or CLI and the `env` tool, never print them):\n"; out += &keys.join("\n"); out += "\n"; }
     out
 }
@@ -159,9 +164,11 @@ pub(crate) fn svc_tell(app: AppHandle, st: St, pid: String, kind: String) {
 
 /// Account kinds without a `service` tool that the chat's connect card still connects (keys pasted in the card, never seen by the AI).
 pub(crate) fn acct_name(kind: &str) -> &'static str {
-    match kind { "apple" => "Apple (App Store Connect)", "play" => "Google Play", "steam" => "Steam", "directadmin" => "DirectAdmin", "ssh" => "SSH server", _ => "the account" }
+    match kind { "apple" => "Apple (App Store Connect)", "play" => "Google Play", "steam" => "Steam", "directadmin" => "DirectAdmin", "ssh" => "SSH server", k if crate::apis::is_api(k) => "the API", _ => "the account" }
 }
-pub(crate) fn acct_kind(kind: &str) -> bool { matches!(kind, "apple" | "play" | "steam" | "directadmin" | "ssh") }
+pub(crate) fn acct_kind(kind: &str) -> bool { matches!(kind, "apple" | "play" | "steam" | "directadmin" | "ssh") || crate::apis::is_api(kind) }
+/// The Supabase key Pubbi works with for this project (its connection), if any.
+pub(crate) fn supabase_key(st: &State, pid: &str) -> Option<String> { let s = svc("supabase")?; picked(st, pid, "supabase").and_then(|d| agent_key(&d.id, s)) }
 
 /// Pressed by the user: opens the sign-in (or sign-up) in the project's Browser tab, frames their steps, takes the keys, saves the account.
 #[tauri::command]

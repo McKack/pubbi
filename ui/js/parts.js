@@ -53,7 +53,7 @@ const conAcct = (kind, pid) => (S.devs || []).find(d => d.kind === kind && (P(pi
 // services whose own page lets the user approve Pubbi in their normal browser (Rust oauth.rs): no keys to copy for the AI's part
 const CONWEB = new Set(['stripe', 'supabase', 'vercel', 'cloudflare']);
 const conInfo = (id, c, kind) => { if (!CONI[id]) { CONI[id] = {}; Promise.all([call('svc_agent', {id, kind}), call('svc_live', {id})]).then(([agent, live]) => { CONI[id] = {agent, live}; partsDraw(); }, () => setTimeout(() => delete CONI[id], 5000)); } return CONI[id]; };
-const chatConnect = kind => { closeDlg(); addEntry(cur, {kind: 'part', part: 'connect', service: kind, text: `Connect ${CONNECTS[kind].name} to ${P().name}`}); toEnd(true); };
+const chatConnect = kind => { const a = (P()?.apis || []).find(x => x.kind === kind); closeDlg(); addEntry(cur, {kind: 'part', part: 'connect', service: kind, text: `Connect ${(CONNECTS[kind] || DEVK[kind] || a)?.name || kind} to ${P().name}`, ...a && {name: a.name, keys: a.keys, url: a.url}}); toEnd(true); };
 function conHtml(e, pid) { const c = Object.hasOwn(CONNECTS, e.service) && CONNECTS[e.service]; if (!c) return acctHtml(e, pid); if (!P(pid)) return '';
   if (e.did) return doHtml(e, pid);
   const run = CON[pid], btn = (what, ic, label, main) => `<button class="btn${main ? ' primary' : ''}" data-do="${esc(what)}">${icon(ic)}${esc(label)}</button>`;
@@ -92,21 +92,23 @@ async function conPress(e, pid, what) { const c = CONNECTS[e.service]; if (!c) r
 // the connect step for an account without a browser sign-in (Apple, Google Play, Steam, DirectAdmin, SSH): use a saved one, type its
 // keys right here (none of them reach the AI), or the guided setup with Pubbi's helpers (signing request, gcloud, deploy key)
 const ACCWAIT = {}; // pid → the chat's connect entry waiting on the guided setup (devSave reports back)
-const ACCSIMPLE = new Set(['steam', 'directadmin']); // few plain keys: typed in the chat
+const ACCSIMPLE = new Set(['steam', 'directadmin']); // few plain keys: typed in the chat (and every API the AI found: accKind)
+// the kind a connect entry is about: Pubbi's own, or an API the AI named in it (its name, key names and key page travel with the entry)
+const accKind = e => e.keys ? {...DEVK[e.service], name: e.name || DEVK[e.service]?.name || e.service.slice(4), ic: 'key', svc: [], url: e.url || DEVK[e.service]?.url || '', keys: e.keys, api: 1} : DEVK[e.service];
 const ACCV = new WeakMap(); // entry → what is typed in its fields (kept across redraws, never in the saved log)
-function acctHtml(e, pid) { const k = DEVK[e.service]; if (!k || !P(pid)) return '';
+function acctHtml(e, pid) { const k = accKind(e); if (!k || !P(pid)) return '';
   if (e.did) return doHtml(e, pid);
   const btn = (what, ic, label, main) => `<button class="btn${main ? ' primary' : ''}" data-do="${esc(what)}">${icon(ic)}${esc(label)}</button>`;
   const d = e.other ? null : (S.devs || []).find(x => x.kind === e.service && (P(pid).devs || []).includes(x.id));
   if (d) return `<div class="row">${icon('check')}<span class="grow">${esc(d.name)} is connected</span></div><div class="btnrow">${btn('guide:' + d.id, 'key', 'Check or add keys')}</div>`;
-  const all = (S.devs || []).filter(x => x.kind === e.service), simple = ACCSIMPLE.has(e.service);
+  const all = (S.devs || []).filter(x => x.kind === e.service), simple = ACCSIMPLE.has(e.service) || !!k.api;
   const g = DEVGUIDE[e.service] || [], tip = k => g.find(s => s.keys?.includes(k));
   const fields = simple ? `<div class="secf">${k.keys.map(x => `<label class="col"><small><span class="mono">${x}</span>${tip(x) ? infoI(tip(x).how) : ''}</small><input class="mono" data-k="${x}" type="${/_URL$|_USER$|_ORG$/.test(x) ? 'text' : 'password'}" autocomplete="off" spellcheck="false" value="${esc(ACCV.get(e)?.[x] || '')}"></label>`).join('')}</div>` : '';
   return `${all.length ? `<div class="btnrow">${all.map((x, n) => btn('use:' + x.id, 'check', 'Use ' + x.name, !n)).join('')}</div>` : ''}${fields}
-    <div class="btnrow">${simple ? btn('save', 'key', 'Connect', !all.length) : ''}${btn('guide', simple ? 'list' : 'key', simple ? 'Step by step' : all.length ? `Another ${k.name} account` : `Set up ${k.name}`, !all.length && !simple)}${k.url ? `<button class="btn" data-url="${k.url}">${icon('globe')}Open ${k.name}</button>` : ''}</div>
-    <small class="dim">${simple ? 'The keys go straight into Pubbi on this computer: the AI never sees them. ' : 'Pubbi walks you through it and does the fiddly parts. '}Saved once, for every project.</small>`;
+    <div class="btnrow">${simple ? btn('save', 'key', 'Connect', !all.length) : ''}${k.api ? '' : btn('guide', simple ? 'list' : 'key', simple ? 'Step by step' : all.length ? `Another ${k.name} account` : `Set up ${k.name}`, !all.length && !simple)}${k.url ? `<button class="btn" data-url="${k.url}">${icon('globe')}Open ${k.name}</button>` : ''}</div>
+    <small class="dim">${k.api ? 'Pubbi puts the key where the app reads it (.env, and its Supabase server functions when they use it); the AI never sees it. ' : simple ? 'The keys go straight into Pubbi on this computer: the AI never sees them. ' : 'Pubbi walks you through it and does the fiddly parts. '}Saved once, for every project.</small>`;
 }
-async function acctPress(e, pid, what) { const k = DEVK[e.service]; if (!k || !P(pid) || e.did) return; const [w, id] = what.split(/:(.*)/); let did;
+async function acctPress(e, pid, what) { const k = accKind(e); if (!k || !P(pid) || e.did) return; const [w, id] = what.split(/:(.*)/); let did;
   try {
     if (w === 'use') { if (!(S.devs || []).some(x => x.id === id)) throw 'that account is gone'; await devUseIn(pid, id); did = {ok: true, text: `Using ${S.devs.find(x => x.id === id).name}`}; }
     else if (w === 'guide') { ACCWAIT[pid] = e; return devDlg(e.service, id || '', pid); }
@@ -114,7 +116,7 @@ async function acctPress(e, pid, what) { const k = DEVK[e.service]; if (!k || !P
       if (!keys.some(([, v]) => v)) return toast('Fill in the keys first, then press Connect.', 'warn');
       await call('dev_check', {kind: e.service, keys}).catch(x => { if (/refused|wrong|denied|401|403/i.test(String(x))) throw x; });
       const n = (S.devs || []).filter(x => x.kind === e.service).length, a = await call('dev_save', {id: '', kind: e.service, name: n ? `${k.name} ${n + 1}` : k.name, keys});
-      await devUseIn(pid, a.id); ACCV.delete(e); did = {ok: true, text: `${a.name} is connected`}; }
+      await refresh(); await devUseIn(pid, a.id); ACCV.delete(e); did = {ok: true, text: `${a.name} is connected`}; }
     else return;
   } catch (x) { did = {ok: false, text: String(x?.message || x).slice(0, 300)}; }
   acctDone(e, pid, did);

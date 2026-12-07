@@ -366,7 +366,28 @@ pub(crate) fn supabase_setup(p: &store::Project, tok: &str, org: Option<&str>, s
         deployed += 1;
     }
     if deployed > 0 { said += &format!(", {deployed} server functions deployed"); }
+    if !slugs.is_empty() { if let Ok(t) = supabase_secrets(p, tok) { if !t.is_empty() { said += &format!(", {t}"); } } }
     Ok(said)
+}
+
+/// The keys the project's server functions read (Deno.env.get), from its .env or its connected accounts, into the Supabase
+/// project's function secrets. Ok = what was set and what is still missing, for the card ("" = nothing to do).
+pub(crate) fn supabase_secrets(p: &store::Project, tok: &str) -> R<String> {
+    let names = crate::apis::fn_secrets(&p.path);
+    if names.is_empty() { return Ok(String::new()) }
+    let root = std::path::Path::new(&p.path);
+    let mut have = store::env_parse(&store::env_text(&root.join(".env")).unwrap_or_default());
+    for id in &p.devs { have.extend(crate::setup::dev_file_keys(id)); }
+    let r = have.iter().find(|(k, _)| k == "SUPABASE_URL").and_then(|(_, u)| u.split("//").nth(1)?.split('.').next().map(String::from)).ok_or("no SUPABASE_URL in .env")?;
+    let (set, miss): (Vec<&String>, Vec<&String>) = names.iter().partition(|n| have.iter().any(|(k, v)| k == *n && !v.is_empty()));
+    if !set.is_empty() {
+        let body: Vec<Value> = set.iter().map(|n| json!({"name": n, "value": have.iter().find(|(k, v)| k == *n && !v.is_empty()).map(|x| x.1.as_str()).unwrap_or("")})).collect();
+        ureq::post(&format!("https://api.supabase.com/v1/projects/{r}/secrets")).timeout(std::time::Duration::from_secs(30)).set("Authorization", &format!("Bearer {tok}"))
+            .set("Content-Type", "application/json").send_string(&Value::Array(body).to_string()).map_err(|e| format!("Supabase didn't take the function secrets: {e}"))?;
+    }
+    let mut out = if set.is_empty() { String::new() } else { format!("{} function secret{} set", set.len(), if set.len() == 1 { "" } else { "s" }) };
+    if !miss.is_empty() { out += &format!("{}still missing for the server functions: {}", if out.is_empty() { "" } else { "; " }, miss.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")); }
+    Ok(out)
 }
 
 /// Names like EXPO_PUBLIC_SUPABASE_URL or VITE_SUPABASE_ANON_KEY that the project's code or .env.example uses.

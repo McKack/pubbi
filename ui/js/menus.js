@@ -206,7 +206,7 @@ const contItems = () => [{title: 'When a task is done'}, ...Object.entries(MODES
 
 let READY, SCACHE = 0; // READY = the first state; a copy of the state is kept, so Home shows at once next time
 async function refresh() {
-  S = await call('state');
+  S = await call('state'); if (typeof apiDevk === 'function') apiDevk();
   const first = !draftsLoaded;
   if (Date.now() - SCACHE > 6e4) { SCACHE = Date.now(); try { localStorage.state = JSON.stringify({...S, busy: []}); } catch {} }
   if (first) { // unsent input from before a close, crash or restart
