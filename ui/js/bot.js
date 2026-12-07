@@ -168,8 +168,25 @@ This bit is fun...|Piece by piece...|Now the tricky part...|Easy does it...|Care
 Does it still work? Yes!|Much better...|I am on a roll!|Hum-de-dum...|Click, clack...|Almost there...|That will make them smile...|One more time...|Let me polish that...|Up it goes...|And now, the finishing touch...|Beep boop... kidding!|No peeking yet...|That was quick!|Not bad, not bad...|Keep going, little star...`.split(/[|\n]/)];
 const WHOOPS = `Whoops, that didn't work!|Oh dear...|Uh-oh...|That was not supposed to happen...|Hmm, not like that...|Oopsie!|Okay, another way then...|Ouch!|Who tripped over that? Me...|Yikes!|Let me fix that...|Nobody saw that, right?|Back up a little...|Oh no, no, no...|Try again, try again...|Well, now I know how not to...|Eek!|That tickled... in a bad way.|Wrong button!|Don't panic, don't panic...`.split('|');
 let BOTTH = {t: '', k: '', end: 0}; const BOTTHS = []; // the thought now; the last ones (not again so soon)
+// what he is really doing, as thoughts between the others: names in this turn's edits, searches and reads, no AI and no tokens.
+// A name new in an edit is "Adding", one already there "Tweaking"/"Modifying"; CSS selectors, searched words, files read.
+const BOTIDS = /(?:\bfunction\*?\s+|\bfn\s+|\bdef\s+|\bclass\s+|\bstruct\s+|\benum\s+|\btrait\s+|\binterface\s+|\btype\s+|\bconst\s+|\blet\s+|\bvar\s+|\bstatic\s+)([A-Za-z_$][\w$]{2,40})|^\s*([.#][\w-]{2,30})[^{\n]*\{/gm;
+const botIds = t => { const o = []; for (const m of String(t || '').matchAll(BOTIDS)) { const n = m[1] || m[2]; if (!o.includes(n) && !/^(mut|ref|self|this|true|false|null|None)$/.test(n)) o.push(n); } return o; };
+const BOTPICK = a => a[Math.floor(Math.random() * a.length)];
+let BOTFACT = {n: -1, l: []};
+function botFacts() { const l = logs[cur] || []; if (BOTFACT.n === l.length && BOTFACT.pid === cur) return BOTFACT.l;
+  const out = [], turn = l.findLastIndex(e => e.kind === 'user'), file = f => String(f || '').split(/[\\/]/).pop();
+  for (const e of l.slice(turn + 1).filter(e => e.kind === 'tool' && e.detail).slice(-15)) { const d = e.detail, tool = e.text.replace(/^↳ /, '').split(' ')[0];
+    const pairs = 'old_string' in d ? [[d.old_string, d.new_string]] : Array.isArray(d.edits) ? d.edits.map(x => [x.old_string, x.new_string]) : typeof d.content === 'string' ? [['', d.content]] : [];
+    for (const [o, n] of pairs) { const was = botIds(o);
+      for (const id of botIds(n).slice(0, 4)) out.push(was.includes(id) ? `${BOTPICK(['Tweaking', 'Modifying', 'Adjusting', 'Polishing', 'Reworking'])} ${id}...` : /^[.#]/.test(id) ? `Styling ${id}...` : `${BOTPICK(['Adding', 'Making', 'Writing'])} ${id}...`); }
+    if (pairs.length && !out.length && d.file_path) out.push(`${BOTPICK(['Touching up', 'Working on', 'Changing'])} ${file(d.file_path)}...`);
+    if (/^(Grep|grep|search)$/.test(tool) && d.pattern) out.push(`Where is "${String(d.pattern).slice(0, 24)}" used?`);
+    if (/^(Read|read)$/.test(tool) && d.file_path) out.push(`${BOTPICK(['Reading up on', 'Looking at', 'Studying'])} ${file(d.file_path)}...`);
+    if (/^(Bash|PowerShell|bash)$/.test(tool) && /\b(test|check|build|lint)\b/i.test(d.command || '')) out.push(BOTPICK(['Does it still pass?', 'Running the checks...', 'Fingers crossed for the tests...'])); }
+  BOTFACT = {n: l.length, pid: cur, l: [...new Set(out)].slice(-12)}; return BOTFACT.l; }
 function botThought(k) { const now = Date.now(), e = k === 'Nervous', id = e ? 'e' + BOTERR : '';
-  if (BOTTH.k !== id || BOTTH.end < now && !e) { const all = (e ? WHOOPS : k === 'Working' ? WORKS : THINKS).filter(x => !BOTTHS.includes(x));
+  if (BOTTH.k !== id || BOTTH.end < now && !e) { const facts = e ? [] : botFacts().filter(x => !BOTTHS.includes(x)), all = facts.length && Math.random() < .4 ? facts : (e ? WHOOPS : k === 'Working' ? WORKS : THINKS).filter(x => !BOTTHS.includes(x)); // 4 in 10: what he really does
     BOTTH = {t: all[Math.floor(Math.random() * all.length)], k: id, end: now + 3500 + Math.random() * 2500}; BOTTHS.push(BOTTH.t); if (BOTTHS.length > 12) BOTTHS.shift(); }
   return esc(BOTTH.t); }
 // a thought = a cloud, with two little ones on the way to him
