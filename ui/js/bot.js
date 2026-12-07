@@ -189,7 +189,7 @@ function botNotes() {
   const show = [...fresh, ...old.slice(0, BOTOLD)]; window.BOTSHOW = show;
   if (!BOTLIST && !fresh.length) return '<b>All caught up.</b> I tell you when something comes in.';
   const row = (n, i) => { const [ic, c] = TOASTK[n.kind] || TOASTK.info, go = n.act || n.go || n.pid && n.pid !== cur && P(n.pid);
-    return `<div class="bn${fresh.includes(n) ? '' : ' seen'}"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}${n.pid && P(n.pid) && n.pid !== cur ? `<small class="dim">${esc(P(n.pid).name)}</small>` : ''}</span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}</div>`; };
+    return `<div class="bn${fresh.includes(n) ? '' : ' seen'}"><span style="color:${c}">${icon(ic)}</span><span class="grow">${esc(n.text)}<small class="dim bts">${[n.pid && P(n.pid) && n.pid !== cur ? esc(P(n.pid).name) : '', botWhen(n.ts)].filter(Boolean).join(' | ')}</small></span>${go ? `<button class="btn sm" data-b="${i}">${n.act ? esc(n.act[0]) : 'Open'}</button>` : ''}</div>`; };
   const left = old.length - BOTOLD;
   return (BOTLIST ? head : '') + (BOTLIST && !fresh.length ? `<div class="bn dim"><span>${icon('check')}</span><span class="grow">${BOTCLR || 'Nothing new.'}</span></div>` : '') + `<div class="bnl">${fresh.map(row).join('')}${BOTOLD && old.length ? '<div class="bnold">Seen before</div>' + old.slice(0, BOTOLD).map((n, k) => row(n, fresh.length + k)).join('') : ''}</div>`
     + (() => { const opt = (left > 0 ? `<button class="btn ghost sm bnopt" data-b="old">Older ones… (${left})</button>` : '') + (more > 0 ? `<button class="btn ghost sm bnopt" data-b="list">${more} more…</button>` : '')
@@ -248,6 +248,9 @@ function botTick() {
   botOutline();
 }
 // toast() hands its message over; false = he can't be seen, the toast shows as before
+// when a notification came: the time today, else the day and time
+const botWhen = (t = Date.now()) => { const d = new Date(t), today = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString('en-GB', today ? {hour: '2-digit', minute: '2-digit'} : {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
 function botSay(n, ms) { botTick(); if (!botVisible()) return false;
   const o = BOTN.findIndex(x => x.text === n.text); if (o >= 0) BOTN.splice(o, 1);
   BOTN.unshift(Object.assign(n, {end: Date.now() + ms})); BOTN.length = Math.min(BOTN.length, 12); n.seen = 0; botTick(); return true; }
