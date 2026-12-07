@@ -449,14 +449,20 @@ const secretsFold = (files, tabbed) => tabbed ? envHtml(files) /* the Accounts t
   `<span class="pill dim">${files.length} file${files.length === 1 ? '' : 's'}</span>`);
 // .env values into the system keychain or back into the file; the switch goes back if that fails
 async function envVault(el) { el.disabled = true; try { await call('env_vault', {pid: cur, on: el.checked}); toast(el.checked ? 'The values are in the keychain now. The file keeps only the names.' : 'The values are back in the .env file.', 'ok'); } catch (e) { el.checked = !el.checked; toast(String(e), 'err'); } el.disabled = false; drawEnv(); }
+// keys sorted A-Z in groups by first letter; a group the user folded stays folded (per file and letter)
+const KFOLD = new Set((() => { try { return JSON.parse(localStorage.kfold || '[]'); } catch { return []; } })());
+const kFold = (id, open) => { open ? KFOLD.delete(id) : KFOLD.add(id); try { localStorage.kfold = JSON.stringify([...KFOLD]); } catch {} };
+const keyGroups = f => { const g = new Map();
+  for (const kv of [...f.keys].sort(([a], [b]) => a.localeCompare(b))) { const L = /[a-z]/i.test(kv[0][0]) ? kv[0][0].toUpperCase() : '#'; if (!g.has(L)) g.set(L, []); g.get(L).push(kv); }
+  return [...g]; };
 function envHtml(files) {
   return (P().hide_env ? '<p class="hint">Pubbi can\'t read these files.</p>' : '')
     + files.map(f => `<div class="envfile"><div class="row"><b class="grow mono">${esc(f.file)}</b>
       ${f.ignored === false ? `<span class="pill err">not git-ignored</span><button class="btn sm ghost" onclick="call('env_ignore', {pid:cur, file:'${esc(f.file)}'}).then(drawEnv)">Ignore it</button>` : f.ignored ? '<small class="ok">git-ignored</small>' : ''}</div>
       ${f.file === '.env' ? optRow('Keep the values in the keychain' + infoI('The file keeps only the names. Run, Build, Deploy and your ! commands get the values; the AI and scripts it starts never do.'), '', sw(f.vault, `envVault(this)`)) : ''}
-      ${f.keys.map(([k, v]) => { const id = f.file + ':' + k; return `<div class="kv"><span class="k sel">${esc(k)}</span>
+      ${keyGroups(f).map(([L, keys]) => `<details class="kgrp" ${KFOLD.has(f.file + ':' + L) ? '' : 'open'} ontoggle="kFold('${esc(f.file)}:${esc(L)}', this.open)"><summary>${esc(L)}</summary>${keys.map(([k, v]) => { const id = f.file + ':' + k; return `<div class="kv"><span class="k sel">${esc(k)}</span>
         <span class="row" style="gap:0"><button class="ib" title="${shown[id] ? 'Hide' : 'Show'}" onclick="shown['${esc(id)}']=!shown['${esc(id)}']; drawEnv()">${icon('eye')}</button><button class="ib" title="Copy" onclick='navigator.clipboard.writeText(${esc(JSON.stringify(v))})'>${icon('copy')}</button><button class="ib" title="Edit" onclick="editKey('${esc(f.file)}', '${esc(k)}')">${icon('pen')}</button><button class="ib" title="Delete" onclick="keyDel('${esc(f.file)}', '${esc(k)}')">${icon('trash')}</button></span>
-        <span class="v sel">${v ? (shown[id] ? esc(v) : '•'.repeat(Math.min(24, v.length))) : '<i>empty</i>'}</span></div>`; }).join('')}
+        <span class="v sel">${v ? (shown[id] ? esc(v) : '•'.repeat(Math.min(24, v.length))) : '<i>empty</i>'}</span></div>`; }).join('')}</details>`).join('')}
       <div class="row" style="margin-top:8px"><input class="grow mono" placeholder="NEW_KEY" id="nk-${esc(f.file)}"><button class="ib" title="Add" onclick="editKey('${esc(f.file)}', $('nk-${esc(f.file)}').value)">${icon('plus')}</button>
       <select onchange="preset('${esc(f.file)}', this.value); this.value=''"><option value="">Preset…</option>${Object.keys(PRESETS).map(k => `<option>${k}</option>`).join('')}</select></div></div>`).join('')
     + `<div class="row"><input id="newEnv" class="mono" value="${files.length ? '.env.local' : '.env'}" style="width:130px"><button class="btn" onclick="setKey($('newEnv').value, 'EXAMPLE_KEY', '')">New file</button></div>`;
