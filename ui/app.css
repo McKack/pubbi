@@ -803,6 +803,13 @@ body.dragging { cursor:col-resize; user-select:none; } body.dragging iframe { po
 .phone #web { flex:1; width:100%; height:auto; border:0; border-radius:0; background:#fff; }
 .qr { flex:none; cursor:zoom-in; line-height:0; } .qr svg { padding:4px; background:#fff; border-radius:var(--r-sm); shape-rendering:crispEdges; }
 .phpair { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; margin-top:6px; } .phpair > .grow { min-width:220px; } .phqr { cursor:default; } .phqr svg { width:180px; height:180px; padding:10px; } /* the phone scans this */
+.dlp, .imgp { width:min(560px, 100%); } .dlrow + .dlrow { margin-top:12px; } .dlrow > .row, .imgp .ihead { gap:8px; align-items:center; } .dlrow b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } /* the download / picture cards */
+.dbar { height:6px; border-radius:var(--r-xs); background:var(--line2); overflow:hidden; margin:6px 0 4px; } .dbar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.dbar.ind i { width:30% !important; animation:dind 1.3s ease-in-out infinite; } @keyframes dind { from { transform:translateX(-100%); } to { transform:translateX(340%); } }
+.dlrow:is(.err, .stop) .dbar { display:none; } .dlrow.err small { color:var(--text); }
+.imgp .ihead .ptext { white-space:normal; } .imgp .irefs { display:flex; gap:6px; align-items:center; margin-top:6px; } .imgp .irefs img { height:44px; border-radius:var(--r-sm); cursor:zoom-in; }
+.imgp .istat:not(:empty) { margin-top:8px; } .imgp .igrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px; margin-top:8px; } .imgp .igrid:empty { display:none; }
+.imgp .igrid img { width:100%; border-radius:var(--r); display:block; cursor:zoom-in; background:var(--line2); min-height:60px; } .imgp .igrid img.ipv { cursor:default; outline:2px dashed var(--line2); outline-offset:-2px; }
 .phsteps { margin:0 0 6px; padding-left:20px; line-height:1.5; } .phbox .btnrow { margin-top:8px; }
 .qr.big { flex-basis:100%; cursor:zoom-out; } .qr.big svg { width:100%; height:auto; } .qrbox:has(.qr.big) { flex-wrap:wrap; }
 .qrbox { display:flex; gap:12px; align-items:center; margin-bottom:10px; }
@@ -898,7 +905,7 @@ h1, h2, h3, dialog h2, .brandname, #pname, .sh h3 { font-family:var(--head); fon
 /* buttons: two heights, both easy to hit (36px regular, 32px small); no tracked capitals for section labels */
 .btn { min-height:36px; padding:5px 16px; } .btn.sm { min-height:32px; padding:3px 12px; }
 .label, .acard h5, .menu .mcap, .ordiv { text-transform:none; letter-spacing:0; font-size:var(--fs); font-weight:700; color:var(--dim); }
-.gnum { min-width:18px; height:18px; font:700 var(--fs-xs)/18px system-ui; padding:0 4px; } .av { font-size:12.5px; }
+.gnum { min-width:14px; height:14px; font:700 var(--fs-xs)/14px system-ui; padding:0 3px; top:-5px; right:-5px; } .acard.gnotes { width:min(660px, calc(100vw - 16px)); } .acard.gnotes [style*='max-width:420px'] { max-width:none !important; } .av { font-size:12.5px; }
 .qedit svg, .edpair .edsw2 svg { width:14px; height:14px; } .att .anote svg { width:13px; height:13px; } .spin { width:16px; height:16px; } .termcard .tl .i { width:14px; height:14px; }
 /* an empty state's actions: centred, as wide as their words */
 .erow { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:6px; } .erow > .btn { padding:8px 20px; border-color:var(--text); }

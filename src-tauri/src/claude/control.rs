@@ -31,6 +31,14 @@ pub(crate) async fn mcp_any(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
         let t = crate::connect::run(app, st, pid, &m["params"]["arguments"]).await;
         return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
     }
+    if m["method"] == "tools/call" && m["params"]["name"] == "download" {
+        let t = crate::downloads::run(app, st, pid, &m["params"]["arguments"]).await;
+        return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
+    }
+    if m["method"] == "tools/call" && m["params"]["name"] == "image" {
+        let t = crate::images::run(app, st, pid, &m["params"]["arguments"]).await;
+        return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
+    }
     if m["method"] == "tools/call" && m["params"]["name"] == "env" {
         let t = env_tool(app, st, pid, &m["params"]["arguments"]);
         return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
@@ -247,6 +255,15 @@ pub(crate) fn tool_list() -> Value {
           as in Pubbi's account list; an unknown name returns the list.", "inputSchema": {"type": "object", "required": ["account", "task"],
           "properties": {"account": {"type": "string"}, "task": {"type": "string"}, "write": {"type": "boolean"}}}},
         crate::browser::tool(),
+        {"name": "download", "description": "Download files (models, installers, archives, datasets): Pubbi fetches them and the chat shows each           file's name with a live progress bar. Use it instead of curl, wget, Invoke-WebRequest or a hub CLI for any file over a few MB.           `files` = [{url, to}] (or one `url` + `to`); `to` = a file path, or a folder (ends with /) where the server's name is used; relative =           in the project; default = the project's downloads/ folder. Three run at once, the rest wait; a broken one resumes. Hugging Face and           Civitai sign in with the key in the project's .env (HF_TOKEN, CIVITAI_API_KEY) or the user's: you never see it. Files already there           count as done (`again` true = fetch anew). It waits up to 20 s; big files go on and Pubbi messages you when the last one ends.           No url = how the project's downloads stand.", "inputSchema": {"type": "object", "properties": {
+            "files": {"type": "array", "items": {"type": "object", "required": ["url"], "properties": {"url": {"type": "string"}, "to": {"type": "string"}}}},
+            "url": {"type": "string"}, "to": {"type": "string"}, "again": {"type": "boolean"}}}},
+        {"name": "image", "description": "Make pictures on this computer's own image engine (SwarmUI, or ComfyUI) and show them in the chat           with live progress; they are saved in the project's generated/ folder (or `to`). Use it for every ask to generate, make, draw or           render a picture, image, photo, icon or illustration. Pubbi finds the engine, starts it when it is off, and keeps using the last           model unless `model` names another. `refs` = reference pictures (paths, e.g. the ones the user attached: their look, subject or           style; SwarmUI passes them to the model natively or through image prompting); `init` = a picture to change, `strength` 0..1 =           how much (default .6). `params` = any further engine parameters (SwarmUI: its API names, like loras, loraweights, sampler,           scheduler, refinermodel; ComfyUI: `workflow` = a whole API-format graph with {prompt} {negative} {seed} {ref1}… {init} filled           in). It waits up to 50 s; longer jobs go on and Pubbi messages you with the files. action status = which engine answers and its           models and LoRAs; engine = after installing or finding one, tell Pubbi its url, kind (swarmui | comfyui), start (the command that           runs it headless, e.g. launch-windows.bat --launch_mode none) and dir; stop = stop what is being made.", "inputSchema": {"type": "object", "properties": {
+            "action": {"type": "string", "enum": ["generate", "status", "engine", "stop"]}, "prompt": {"type": "string"}, "negative": {"type": "string"},
+            "refs": {"type": "array", "items": {"type": "string"}}, "init": {"type": "string"}, "strength": {"type": "number"},
+            "width": {"type": "integer"}, "height": {"type": "integer"}, "steps": {"type": "integer"}, "cfg": {"type": "number"}, "seed": {"type": "integer"},
+            "model": {"type": "string"}, "count": {"type": "integer"}, "params": {"type": "object"}, "to": {"type": "string"},
+            "url": {"type": "string"}, "kind": {"type": "string"}, "start": {"type": "string"}, "dir": {"type": "string"}}}},
         crate::connect::tool(),
         {"name": "show", "description": "Put one of Pubbi's own controls into the chat, so the user sets something right there instead of \
           looking for it in Settings. You pick which one; only the user changes it, and you are not told what they did. ai = which AI accounts \

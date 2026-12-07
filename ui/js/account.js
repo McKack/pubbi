@@ -226,7 +226,7 @@ function gCard(btn, kind) {
   const act = (label, js, cls = '') => `<button class="btn sm ${cls}" onclick="event.stopPropagation(); ${js}">${label}</button>`;
   const close = "this.closest('[popover]').hidePopover()";
   const row = (pid, lead, name, tail = '') => `<div class="row" style="gap:6px;cursor:pointer" onclick="${go(pid)}">${lead}<span class="grow">${esc(name)}</span>${tail}</div>`;
-  if (kind === 'notes') {
+  if (kind === 'notes') { card.classList.add('gnotes');
     NUNREAD = 0; NOTES.forEach(n => n.seen = 1); window.NSNAP = NOTES.slice(); /* indices stable while card open */ notesSave(); drawGbar();
     card.innerHTML = `<div class="row"><h5 class="grow">Notifications</h5>`
       + `<button class="ib${snoozed() ? ' on' : ''}" title="Snooze" onclick="event.stopPropagation(); snoozeMenu(this)">${icon('clock')}</button>` /* #430 one icon → menu */
@@ -253,5 +253,5 @@ function gCard(btn, kind) {
   }
   document.body.append(card); card.showPopover(); shutOn(card, kind); drawTimes();
   card.addEventListener('toggle', e => e.newState === 'closed' && card.remove());
-  card.style.left = Math.max(8, Math.min(r.left, innerWidth - card.offsetWidth - 8)) + 'px'; card.style.top = (r.top > card.offsetHeight + 60 ? r.top - card.offsetHeight - 8 : Math.max(8, Math.min(r.bottom + 8, innerHeight - card.offsetHeight - 8))) + 'px';
+  card.style.left = Math.max(8, Math.min(kind === 'notes' ? r.left + r.width / 2 - card.offsetWidth / 2 : r.left, innerWidth - card.offsetWidth - 8)) + 'px'; /* the bell card centres under the bell */ card.style.top = (r.top > card.offsetHeight + 60 ? r.top - card.offsetHeight - 8 : Math.max(8, Math.min(r.bottom + 8, innerHeight - card.offsetHeight - 8))) + 'px';
 }

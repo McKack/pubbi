@@ -314,7 +314,64 @@ function partHtml(k, pid) { const p = P(pid), f = PARTS[k]?.[1]; if (!p || !f) r
   const w = WIZP, m = mp; WIZP = mp = pid; try { return pageSplit(f(p)).rest; } finally { WIZP = w; mp = m; } }
 // a live part in the chat and no settings window: a change made there redraws it instead of opening Settings
 const inPart = () => !$('onb') && !$('dlg').open && !!$('log').querySelector('.part .pbody');
+/* The AI's `download` tool (downloads.rs): one card per call, a row per file with its name, a live bar, how far, the speed and
+   time left; Stop while it runs. The rows are kept in the log entry (saved on each state change, not each tick). DLSEEN = ids this
+   page heard from Rust (events, or dl_list at load): a row still "running" that Rust doesn't know stopped when Pubbi closed. */
+const DLSEEN = new Set(), IMGSEEN = new Set(), IMGPV = {};
+call('dl_list').then(l => l.forEach(x => DLSEEN.add(x.id))).catch(() => {});
+const dlSize = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(1) + ' MB';
+const dlLeft = s => s < 60 ? 'under a minute left' : s < 3600 ? `about ${Math.round(s / 60)} min left` : `about ${(s / 3600).toFixed(1)} h left`;
+function dlRow(x) {
+  const live = /^(run|wait)$/.test(x.state), gone = live && !DLSEEN.has(x.id), pct = x.total ? Math.min(100, x.got / x.total * 100) : 0;
+  const ic = x.state === 'done' ? 'check' : x.state === 'err' ? 'warn' : x.state === 'stop' || gone ? 'minus' : x.state === 'wait' ? 'clock' : 'down';
+  const info = x.state === 'done' ? `Done, ${dlSize(x.got)}` : x.state === 'err' ? esc(x.err) : x.state === 'stop' ? `Stopped at ${dlSize(x.got)}. Ask again to go on from there.`
+    : gone ? 'Paused: Pubbi was closed. Ask the AI to download it again to go on from here.' : x.state === 'wait' ? 'Waiting: three go at a time'
+    : `${dlSize(x.got)}${x.total ? ` of ${dlSize(x.total)}, ${Math.floor(pct)}%` : ''}${x.bps ? `, ${dlSize(x.bps)}/s` + (x.total ? `, ${dlLeft((x.total - x.got) / x.bps)}` : '') : x.got ? '' : 'Connecting…'}`;
+  const btn = live && !gone ? `<button class="ib" data-tip="Stop this download" onclick="call('dl_stop', {id: '${x.id}'})">${icon('stop')}</button>`
+    : x.state === 'done' ? `<button class="ib" data-tip="Show in folder" onclick="T.opener.revealItemInDir(${esc(JSON.stringify(x.path))}).catch(e => toast(String(e), 'err'))">${icon('folder')}</button>` : '';
+  return `<div class="dlrow ${gone ? 'stop' : x.state}" data-dl="${x.id}"><div class="row">${icon(ic)}<b class="grow" data-tip="${esc(x.path)}">${esc(x.name)}</b>${btn}</div>`
+    + `<div class="dbar${x.state === 'wait' || live && !x.total && !gone ? ' ind' : ''}"><i style="width:${x.state === 'done' ? 100 : pct.toFixed(1)}%"></i></div><small class="dim">${info}</small></div>`;
+}
+const dlHtml = e => e.dl.map(dlRow).join('');
+function dlEv(d) { DLSEEN.add(d.id);
+  const row = {id: d.id, name: d.name, path: d.path, got: d.got, total: d.total, bps: d.bps, state: d.state, err: d.err}, e = (logs[d.pid] || []).findLast(x => x.part === 'dl' && x.batch === d.batch);
+  if (!e) { addEntry(d.pid, {kind: 'part', part: 'dl', batch: d.batch, dl: [row]}); return; }
+  const i = e.dl.findIndex(x => x.id === d.id), was = e.dl[i]?.state; if (i < 0) e.dl.push(row); else e.dl[i] = row;
+  if (was !== d.state) saveLog(d.pid);
+  if (d.pid !== cur) return;
+  const card = document.querySelector(`.dlp[data-batch="${d.batch}"]`), r = card?.querySelector(`[data-dl="${d.id}"]`);
+  if (r) r.outerHTML = dlRow(row); else if (card) card.innerHTML = dlHtml(e); }
+
+/* The AI's `image` tool (images.rs): the prompt, the reference pictures, a live bar with the engine's preview while it is made, then
+   the pictures (click = the viewer). Previews stay in memory (IMGPV), never in the saved log. */
+function imgEv(d) { IMGSEEN.add(d.id);
+  const e = (logs[d.pid] || []).findLast(x => x.part === 'img' && x.id === d.id);
+  if (!e) { if (d.state === 'start') addEntry(d.pid, {kind: 'part', part: 'img', id: d.id, text: d.prompt, refs: d.refs || [], count: d.count, state: 'start', files: []}); return; }
+  for (const k of ['state', 'pct', 'note', 'engine', 'err', 'files']) if (d[k] !== undefined) e[k] = d[k];
+  if (d.preview !== undefined) IMGPV[d.id] = d.preview;
+  if (d.files || /^(done|err|stop)$/.test(d.state)) saveLog(d.pid);
+  if (d.pid === cur) { const c = document.querySelector(`.imgp[data-id="${d.id}"]`); if (c) imgDraw(c, e); } }
+const imgOpen = (files, k) => Promise.all(files.map(shotUrl)).then(u => openViewer(u.map((url, i) => ({url, name: files[i].split(/[\\/]/).pop(), path: files[i]})), k, null)).catch(e => toast(String(e), 'err'));
+function imgDraw(c, e) {
+  const busyNow = /^(start|run)$/.test(e.state), live = busyNow && IMGSEEN.has(e.id), gone = busyNow && !live, files = e.files || [];
+  const stat = live ? `<div class="dbar${e.pct ? '' : ' ind'}"><i style="width:${e.pct || 0}%"></i></div><small class="dim">${esc(e.note || (e.pct ? `${e.engine || 'The engine'}: ${e.pct}%` : `Waiting for ${e.engine || 'the image engine'}…`))}${files.length ? `, ${files.length} of ${e.count || 1} done` : ''}</small>`
+    : e.state === 'err' ? `<div class="row ierr">${icon('warn')}<span class="grow">${esc(e.err)}</span></div>`
+    : e.state === 'stop' || gone ? `<div class="row dim">${icon('minus')}<span class="grow">${gone ? 'Stopped: Pubbi was closed while it was being made.' : 'Stopped.'}</span></div>` : '';
+  const head = `<div class="row ihead">${icon('image')}<span class="grow ptext">${esc(e.text)}</span>${live ? `<button class="ib" data-tip="Stop making it" onclick="call('img_stop', {id: '${e.id}'})">${icon('stop')}</button>` : ''}</div>`
+    + (e.refs?.length ? `<div class="irefs"><small class="dim">From</small>${e.refs.map((f, k) => `<img data-k="${k}" data-tip="${esc(f)}">`).join('')}</div>` : '');
+  if (c._h !== head) { c.querySelectorAll('.ihead, .irefs').forEach(x => x.remove()); c.insertAdjacentHTML('afterbegin', head); c._h = head;
+    c.querySelectorAll('.irefs img').forEach(im => { const f = e.refs[+im.dataset.k]; shotUrl(f).then(u => im.src = u).catch(() => im.remove()); im.onclick = () => imgOpen(e.refs, +im.dataset.k); }); }
+  let st = c.querySelector('.istat'); if (!st) { st = Object.assign(document.createElement('div'), {className: 'istat'}); c.append(st); } if (st._h !== stat) st.innerHTML = st._h = stat;
+  let g = c.querySelector('.igrid'); if (!g) { g = Object.assign(document.createElement('div'), {className: 'igrid'}); c.append(g); }
+  const have = [...g.querySelectorAll('img[data-f]')].map(x => x.dataset.f);
+  files.forEach(f => { if (have.includes(f)) return; const im = Object.assign(document.createElement('img'), {alt: ''}); im.dataset.f = f; im.dataset.tip = f.split(/[\\/]/).pop();
+    shotUrl(f).then(u => im.src = u).catch(() => im.replaceWith(Object.assign(document.createElement('small'), {className: 'dim', textContent: 'Moved or deleted: ' + f})));
+    im.onclick = () => imgOpen(files, files.indexOf(f)); const pv0 = g.querySelector('.ipv'); if (pv0) pv0.before(im); else g.append(im); });
+  let pv = g.querySelector('.ipv'); const p = live && IMGPV[e.id];
+  if (p) { if (!pv) { pv = Object.assign(document.createElement('img'), {className: 'ipv', alt: ''}); g.append(pv); } if (pv.src !== p) pv.src = p; } else pv?.remove(); }
 function partRow(e) {
+  if (e.part === 'dl') { const d = document.createElement('div'); d.className = 'msg claude part dlp'; d.dataset.batch = e.batch; d.innerHTML = dlHtml(e); return chatRow('claude', d, e.ts); }
+  if (e.part === 'img') { const d = document.createElement('div'); d.className = 'msg claude part imgp'; d.dataset.id = e.id; imgDraw(d, e); return chatRow('claude', d, e.ts); }
   if (e.part === 'secret') { const d = document.createElement('div'); d.className = 'msg claude part secp'; d.innerHTML = secHtml(e); d._e = e; d.dataset.pid = cur;
     d.onclick = ev => { if (ev.isTrusted && ev.target.closest('[data-do=save]')) secSave(d); }; d.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.matches('input')) secSave(d); }; return chatRow('claude', d, e.ts); }
   if (e.part === 'next') { const d = document.createElement('div'); d.className = 'msg claude part nextp' + (nextOpen(e) ? ' open' : ''); d.innerHTML = nextHtml(e); d._e = e; d.dataset.pid = cur; d.onclick = ev => nextPress(d, ev); return chatRow('claude', d, e.ts); }

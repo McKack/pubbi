@@ -172,6 +172,11 @@ pub(crate) fn send(app: AppHandle, st: St, pid: String, text: String, images: Op
     if images.is_empty() {
         return live.inbox.push(Input::Msg(text));
     }
+    // the pictures also as files, so a tool that takes a path (the image tool's refs, an upload) can be handed them
+    let dir = st.project(&pid).map(|p| p.path).unwrap_or_default();
+    let saved: Vec<String> = store::att_save_opt(&dir, &store::new_id(), &images).into_iter().zip(&images)
+        .filter_map(|(f, i)| f.map(|f| format!("@[{}] = {f}", store::img_ref(i)))).collect();
+    let text = if saved.is_empty() { text } else { format!("{text}\n\n(The pictures are also saved as files: {})", saved.join(", ")) };
     live.inbox.push(Input::Rich(json!(rich_blocks(&text, &images))));
 }
 
