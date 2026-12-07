@@ -953,6 +953,9 @@ async function onbPerms() { await call('os_perms').catch(() => false); OPERM = t
 // Appearance: per computer (localStorage), applied before anything draws
 const ACCENTS = {Pubbi: ['#c93f74', '#f66994'], Mono: ['#000000', '#ffffff'], Indigo:['#4f5bd5', '#8b93ff'], Blue: ['#2563eb', '#6ea8fe'], Teal: ['#0f8b80', '#3cc9b9'], Green: ['#2b8a3e', '#69db7c'],
   Orange: ['#c8613f', '#e8916f'], Pink: ['#c2255c', '#f783ac'], Graphite: ['#4a4a50', '#b8b8c0']};
+// each accent's second colour (done, ready, ok): complementary to it, never near the error red (light, dark); Pubbi's is in app.css
+const OKS = {Mono: ['#1f7a4d', '#6fdc9f'], Indigo: ['#a86b12', '#f2c35b'], Blue: ['#b85c0c', '#ffad5c'], Teal: ['#7a4fd0', '#b79bff'], Green: ['#a8327a', '#f08bd0'],
+  Orange: ['#1f6fc5', '#6fb4ff'], Pink: ['#13856f', '#5fe0c3'], Graphite: ['#0e7c6b', '#5ccfb8']};
 let LOOK = {theme: 'system', accent: 'Pubbi', tint: '', tintPct: 30, corners: 'soft', font: 'sans-serif', scale: 110, glass: true, motion: true, bot: true};
 // the stylesheet's surface colours per theme (light, dark), the base the tint mixes into; keep in sync with :root
 const SURF = [{'--bg': '#faf2e5', '--side': '#f4eadb', '--card': '#fffdf8', '--line': '#e6dccb', '--line2': '#d6cab6', '--hover': '#f1e7d6', '--code': '#f4ebdd', '--text': '#1a1a1a', '--dim': '#6d6460', '--faint': '#a39a92'},
@@ -1000,6 +1003,7 @@ function applyLook() {
   for (const [k, v] of Object.entries(LOOK.accent === 'Pubbi' || !a ? {} : {'--accent': a, '--accent2': `color-mix(in srgb, ${a} 85%, ${dark ? '#fff' : '#000'})`,
     '--soft': `color-mix(in srgb, ${a} ${dark ? 22 : 10}%, var(--bg))`})) h.style.setProperty(k, v);
   if (LOOK.accent === 'Pubbi') ['--accent', '--accent2', '--soft'].forEach(k => h.style.removeProperty(k));
+  const ok = OKS[LOOK.accent]?.[dark ? 1 : 0]; ok ? h.style.setProperty('--ok', ok) : h.style.removeProperty('--ok');
   const mono = LOOK.accent === 'Mono'; h.classList.toggle('mono', mono);
   ['square', 'round'].forEach(c => h.classList.toggle('c-' + c, LOOK.corners === c));
   h.classList.toggle('f-serif', LOOK.font === 'serif'); h.classList.toggle('f-mono', LOOK.font === 'monospace');
