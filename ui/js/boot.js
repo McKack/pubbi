@@ -41,7 +41,7 @@ let UI = {lw: 252, rw: 380, lc: false, rc: true, st: 'files'};
 try { Object.assign(UI, JSON.parse(localStorage.ui || '{}')); } catch {}
 if (UI.tk !== 2) { UI.tk = 2; if (UI.full) UI.full.rc = false; UI.rc = false; UI.tab = 'gh'; } // Tasks panel open by default (header list icon)
 UI.ew ??= true; // #386 Edit view word wrap on by default
-if (UI.tab) tab = {tasks: 'gh', env: 'gh', svc: 'gh'}[UI.tab] || UI.tab; // old Plan, .env and Services tabs → GitHub
+if (UI.tab) tab = {tasks: 'gh', env: 'svc'}[UI.tab] || UI.tab; // old Plan tab → Tasks, old .env tab → Secrets
 applyLook();
 let KEEP = 'r'; // #387 panel the user opened last: the other one rails first
 function layout(keep) {

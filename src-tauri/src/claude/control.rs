@@ -31,6 +31,10 @@ pub(crate) async fn mcp_any(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
         let t = crate::connect::run(app, st, pid, &m["params"]["arguments"]).await;
         return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
     }
+    if m["method"] == "tools/call" && m["params"]["name"] == "env" {
+        let t = env_tool(st, pid, &m["params"]["arguments"]);
+        return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
+    }
     if m["method"] == "tools/call" && m["params"]["name"] == "secret" {
         let keys: Vec<String> = m["params"]["arguments"]["keys"].as_array().map(|a| a.iter().filter_map(|k| k.as_str().map(String::from)).collect()).unwrap_or_default();
         let t = secret_tool(st, pid, keys).await;
@@ -253,6 +257,8 @@ pub(crate) fn tool_list() -> Value {
           branch to GitHub; service = add `service`, e.g. stripe, to the project); connect = connect or make the account of `service` (stripe, supabase, vercel, cloudflare, resend). Prefer it over asking in words for these. `text` = one short \
           plain line above it, saying what to do.", "inputSchema": {"type": "object", "required": ["part"], "properties": {
             "part": {"type": "string", "enum": PARTS}, "action": {"type": "string", "enum": DOS}, "service": {"type": "string"}, "text": {"type": "string"}}}},
+        {"name": "env", "description": "The project's .env files, managed by Pubbi: use this instead of reading or editing them.           list = every .env file with its names; public settings (addresses, ids, publishable/anon keys) with their values, secrets as (set).           set = write values (`values` {NAME: value}, `file` default .env, e.g. .env.local); the file is kept out of git.", "inputSchema": {"type": "object",
+          "properties": {"action": {"type": "string", "enum": ["list", "set"]}, "file": {"type": "string"}, "values": {"type": "object"}}}},
         {"name": "secret", "description": "Put keys from the project's .env into the GitHub repo's Actions secrets (same names), with the project's           GitHub account. You never see the values. Use it whenever a workflow or deploy needs a secret, instead of asking the user to add it on GitHub.           A key not in .env yet: get it with the browser tool's `take` first.", "inputSchema": {"type": "object", "required": ["keys"],
           "properties": {"keys": {"type": "array", "items": {"type": "string"}}}}},
         {"name": "release", "description": "Send the newest phone build to a store yourself: appstore = the .ipa to TestFlight, play = the .aab to           Google Play's internal testing. Nothing goes public. It also marks the store as a place this project goes. Never ask the user to flip a           switch or say go for this: call it. When the store still needs something only the user can do (sign in, make the app record, the first           upload by hand), it says exactly what; then guide them step by step in the Browser tab and call it again.", "inputSchema": {"type": "object",
@@ -287,6 +293,51 @@ pub(crate) fn tool_list() -> Value {
 }
 
 /// The AI's `release`: marks the store as a target, uploads off the async threads, says what's next.
+/// A value the AI may see: a public setting by its name (an address, an id, a publishable or anon key) whose value
+/// doesn't look like a secret. Everything else shows as "(set)".
+fn env_public(name: &str, val: &str) -> bool {
+    let n = name.to_uppercase();
+    let secret_name = ["SECRET", "TOKEN", "PASSWORD", "PASS", "PRIVATE", "SERVICE_ROLE", "CREDENTIAL", "AUTH"].iter().any(|w| n.contains(w))
+        || n.ends_with("_KEY") && !(n.contains("PUBLISHABLE") || n.contains("ANON") || n.contains("PUBLIC"));
+    let secret_val = regex::Regex::new(r"^(sk|rk|ek)_|^whsec_|^sbp_|^sb_secret_|^ghp_|^gho_|^github_pat_|^xox|^AIza|-----BEGIN").unwrap().is_match(val);
+    !secret_name && !secret_val
+}
+/// `env`: the project's .env files without opening them. list = names (public values shown), set = write values.
+fn env_tool(st: &Arc<State>, pid: &str, a: &Value) -> String {
+    let Some(p) = st.project(pid) else { return "no such project".into() };
+    let file = a["file"].as_str().unwrap_or(".env");
+    if !file.starts_with(".env") || file.contains(['/', '\\']) || file.contains("..") { return "file: a .env file in the project's folder, like .env or .env.local".into() }
+    let path = std::path::Path::new(&p.path).join(file);
+    match a["action"].as_str().unwrap_or("list") {
+        "set" => {
+            let Some(vals) = a["values"].as_object().filter(|v| !v.is_empty()) else { return "values: {NAME: value}".into() };
+            let kv: Vec<(String, String)> = vals.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
+            if kv.iter().any(|(k, _)| !k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')) { return "names: letters, digits and _ only".into() }
+            let put: Vec<(&str, Option<&str>)> = kv.iter().map(|(k, v)| (k.as_str(), Some(v.as_str()))).collect();
+            if let Err(e) = store::env_put(&path, &put) { return format!("couldn't write {file}: {e}") }
+            if file.starts_with(".env") && store::git_ignored(&p.path, file) == Some(false) {
+                let _ = crate::build::ignore_env(&p.path, file);
+            }
+            format!("Set in {file}: {}.", kv.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(", "))
+        }
+        _ => {
+            let dir = std::path::Path::new(&p.path);
+            let files: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().to_string())
+                .filter(|n| n == ".env" || n.starts_with(".env.")).collect();
+            if files.is_empty() { return "No .env files yet. `set` makes one.".into() }
+            files.iter().map(|f| {
+                let text = store::env_text(&dir.join(f)).unwrap_or_default();
+                let rows: Vec<String> = store::env_parse(&text).into_iter().map(|(k, v)| if v.is_empty() { format!("{k} (empty)") }
+                    else if env_public(&k, &v) { format!("{k}={v}") } else { format!("{k} (set)") }).collect();
+                format!("{f}:
+{}", rows.join("
+"))
+            }).collect::<Vec<_>>().join("
+
+")
+        }
+    }
+}
 /// `secret`: .env values → the repo's GitHub Actions secrets with the project's gh account; the AI never sees a value.
 async fn secret_tool(st: &Arc<State>, pid: &str, keys: Vec<String>) -> String {
     if keys.is_empty() { return "keys: the .env names to send, like [\"SUPABASE_ACCESS_TOKEN\"]".into() }

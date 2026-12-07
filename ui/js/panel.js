@@ -14,7 +14,7 @@ function tabDots() {
 }
 function rightTab(t) { tab = UI.tab = t; try { localStorage.ui = JSON.stringify(UI); } catch {} drawRight(); } // restored at start (UI.tab)
 /* #114 tab right-click: Refresh = drop that tab's caches + redraw (opens the tab), Settings… = related page if any */
-const TABREF = {gh: () => { ghiStale(cur); delete COLLAB[cur]; delete IMETA[cur]; }, github: () => TABREF.gh(), build: () => { delete RELC[cur]; delete SECRETS[cur]; ghiStale(cur); },
+const TABREF = {svc: () => { delete SECRETS[cur]; delete BUNDLE[cur]; }, gh: () => { ghiStale(cur); delete COLLAB[cur]; delete IMETA[cur]; }, github: () => TABREF.gh(), build: () => { delete RELC[cur]; delete SECRETS[cur]; ghiStale(cur); },
   web: () => { BROWSERS = null; SRVAT = 0; }, code: () => {}, agents: () => { AGENTS = null; }};
 const LICS = {MIT: 'MIT', 'Apache-2.0': 'Apache 2.0', 'GPL-3.0': 'GPL 3.0', 'LGPL-3.0': 'LGPL 3.0', 'AGPL-3.0': 'AGPL 3.0', 'MPL-2.0': 'Mozilla 2.0', 'BSD-3-Clause': 'BSD 3-Clause', ISC: 'ISC', Unlicense: 'Unlicense (public domain)', Proprietary: 'All rights reserved'};
 // #348 license info under the picker: [openness level, pros/cons + use case]
@@ -179,7 +179,7 @@ function tabHead(el, name, more, add) {
   const h = `<span class="label grow">${esc(name)}</span>${add ? `<button class="ib" title="${add[0]}" onclick="${add[1]}">${icon(add[2] || 'plus')}</button>` : ''}<button class="ib" title="More" onclick="${more}">${icon('more')}</button><button class="ib simx" title="Close" onclick="${el.id === 'lhead' ? 'toggleLeft()' : 'toggleRight()'}">${icon('x')}</button>`;
   if (el._h !== h) el.innerHTML = el._h = h; // redrawn often: no DOM churn
 }
-const TABADD = {gh: ['Where these tasks come from', 'taskSrc(this)', 'info'], // the New task field sits at the top of the list
+const TABADD = {svc: ['Add a service', 'svcMenu(this)'], gh: ['Where these tasks come from', 'taskSrc(this)', 'info'], // the New task field sits at the top of the list
   agents: ['Add custom agents', "openSettings('agents').then(() => jumpTo('[data-f=g-own]'))"]};
 async function relWizard(p, force, cached) { // cached → draw RELC as is (caller ensures it exists)
   const pid = cur, k = p.stage ? SK.indexOf(p.stage) : -1, to = RELTO[pid] ?? Math.max(k, 0);
@@ -533,6 +533,7 @@ async function drawRight(force) {
   if (box.dataset.t !== tab + cur) { box.dataset.t = tab + cur; if (['code', 'web'].includes(tab)) box.innerHTML = sec('', skel(60, 'b100', 90, 75, 'b100')); } // #105: async tabs paint a skeleton on switch
   if (tab === 'agents') { box.innerHTML = '<div id="atp"></div>'; return drawAtp(); }
   if (tab === 'code') return drawCode();
+  if (tab === 'svc') { if (!box.querySelector('#svcBox')) box.innerHTML = `<div id="svcBox">${skel(60, 'b100')}</div><div id="envBox"></div>`; return drawServices(); } // Secrets: the same services and .env view as the project's Settings
   if (tab === 'web') { if (webSimple()) { tab = 'gh'; return drawRight(); } return drawWeb(); }
   if (tab === 'build') {
     /* 2 passes like GHI: cached-only render at once (stale ok, missing → "Checking…"), then fetch what's stale

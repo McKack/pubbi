@@ -212,8 +212,9 @@ async function drawServices() {
   const files = await call('env_list', {pid: cur}).catch(() => []);
   envKeys = {files, have: new Set(files.flatMap(f => f.keys.filter(([, v]) => v).map(([k]) => k)))};
   if ((ids.includes('appstore') || ids.includes('website')) && !(cur in BUNDLE)) BUNDLE[cur] = await call('bundle_id', {pid: cur}).catch(() => null);
-  const box = $('svcBox'); if (!box) return;
-  $('envBox').innerHTML = secretsFold(files);
+  // Settings (a dialog) or the Secrets tab: whichever is open, the dialog first
+  const root = document.querySelector('dialog[open] #svcBox')?.closest('dialog') || $('rbody'), box = root.querySelector('#svcBox'); if (!box) return;
+  root.querySelector('#envBox').innerHTML = secretsFold(files);
   if (!ids.length) {
     box.innerHTML = empty('No services yet', `<button class="btn sm" onclick="svcMenu(this)">${icon('plus')}Add a service</button>`);
     SVCDOT[cur] = ''; tabDots();

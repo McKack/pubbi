@@ -241,6 +241,9 @@ pub(crate) fn supabase_fill(p: &store::Project, tok: &str, want: Option<&str>) -
     let old = env.iter().find(|(k, _)| k == "SUPABASE_URL").and_then(|(_, u)| u.split("//").nth(1)?.split('.').next().map(String::from)).filter(|r| !r.is_empty());
     let dir = std::path::Path::new(&p.path).file_name().unwrap_or_default().to_string_lossy().to_lowercase();
     let of = |r: &str| ps.iter().find(|x| x["id"] == r || x["ref"] == r);
+    if let Some(r) = named.as_deref().filter(|r| of(r).is_none()) {
+        return Err(format!("NOT_HERE {r}: not in this Supabase account (it has {})", ps.iter().filter_map(|x| x["name"].as_str()).collect::<Vec<_>>().join(", ")))
+    }
     let pr = match &named {
         Some(r) => of(r),
         None => old.as_deref().and_then(of).or(if ps.len() == 1 && want.is_some() { ps.first() } else { None })

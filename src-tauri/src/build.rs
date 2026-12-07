@@ -96,7 +96,11 @@ pub(crate) fn env_set(st: St, pid: String, file: String, key: String, value: Opt
 #[tauri::command(async)]
 pub(crate) fn env_ignore(st: St, pid: String, file: String) -> R<()> {
     let p = st.project(&pid).ok_or("no such project")?;
-    let gi = std::path::Path::new(&p.path).join(".gitignore");
+    ignore_env(&p.path, &file)
+}
+/// Also for the AI's `env` tool (claude/control.rs).
+pub(crate) fn ignore_env(dir: &str, file: &str) -> R<()> {
+    let gi = std::path::Path::new(dir).join(".gitignore");
     let mut text = std::fs::read_to_string(&gi).unwrap_or_default();
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
