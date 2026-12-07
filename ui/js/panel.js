@@ -523,7 +523,7 @@ function thenMenu(el, w) { // w: 'm' = Settings project (mp), else the open proj
 }
 const thenRow = p => `${stHead('Then', '', 'Runs in plain code when Pubbi finishes a task' + (S.own?.includes(p.id) ? '. Pubbi itself: a good build restarts into it' : ''))}${thenBtn(p).replace('"selbtn"', '"selbtn qw"')}`; // #192 under the NEXT list, styled as its label
 let ACCSUB = 'con'; // the Accounts tab's own tab: Connections or Secrets
-function accSub(k) { ACCSUB = k; const w = document.querySelector('#rbody .acctab'); if (!w) return; w.dataset.s = k; w.querySelectorAll('.acseg button').forEach(b => b.classList.toggle('on', b.dataset.k === k)); }
+function accSub(k) { ACCSUB = k; const w = document.querySelector('#rbody .acctab'); if (!w) return; w.dataset.s = k; w.querySelectorAll('.ftabs [role=tab]').forEach(b => b.setAttribute('aria-selected', b.dataset.k === k)); }
 async function drawRight(force) {
   if ($('right').hidden || !cur) return;
   document.querySelectorAll('#rtabs button').forEach(b => b.classList.toggle('on', !RC() && b.dataset.t === tab)); $('rmenu').classList.toggle('on', !RC() && tab !== 'gh'); $('tasksBtn').classList.toggle('on', !RC() && tab === 'gh'); // Tasks has its own header icon; #421 collapsed → no active icon
@@ -536,7 +536,7 @@ async function drawRight(force) {
   if (tab === 'agents') { box.innerHTML = '<div id="atp"></div>'; return drawAtp(); }
   if (tab === 'code') return drawCode();
   if (tab === 'svc') { // Accounts: the project's Settings view of services and .env, split in two tabs
-    if (!box.querySelector('#svcBox')) box.innerHTML = `<div class="acctab" data-s="${ACCSUB}"><div class="seg acseg">${[['con', 'Connections'], ['sec', 'Secrets']].map(([k, l]) => `<button data-k="${k}" class="${k === ACCSUB ? 'on' : ''}" onclick="accSub('${k}')">${l}</button>`).join('')}</div><div id="svcBox">${skel(60, 'b100')}</div><div id="envBox"></div></div>`;
+    if (!box.querySelector('#svcBox')) box.innerHTML = `<div class="acctab" data-s="${ACCSUB}"><div class="ftabs" role="tablist">${[['con', 'Connections'], ['sec', 'Secrets']].map(([k, l]) => `<button role="tab" data-k="${k}" aria-selected="${k === ACCSUB}" onclick="accSub('${k}')">${l}</button>`).join('')}</div><div class="fsheet"><div id="svcBox">${skel(60, 'b100')}</div><div id="envBox"></div></div></div>`;
     return drawServices(); }
   if (tab === 'web') { if (webSimple()) { tab = 'gh'; return drawRight(); } return drawWeb(); }
   if (tab === 'build') {

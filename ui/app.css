@@ -497,7 +497,15 @@ pre.diff .ctx { color:var(--faint); }
 .btn.block { width:100%; justify-content:center; } .chk { display:flex; gap:8px; align-items:center; font-size:var(--fs); }
 .empty { text-align:center; color:var(--faint); font-size:var(--fs); margin:0; padding:4px 0; }
 .btnrow { display:flex; flex-wrap:wrap; gap:8px; } .btnrow > * { flex:1 1 auto; min-width:min-content; } .btnrow .btn { justify-content:center; padding:2px 12px; white-space:nowrap; } /* one line each; the buttons wrap and stretch to fill the row, like the Build tab's platforms */
-.acctab .acseg { display:flex; margin:0 0 12px; } .acctab .acseg button { flex:1; } .acctab[data-s=con] #envBox, .acctab[data-s=sec] #svcBox { display:none; } /* Accounts tab: Connections | Secrets */
+/* folder tabs (house style from sit-dash): the chosen tab is raised, bold, with a thick top edge, and runs straight into the sheet
+   below; the others sit behind it. State shows by shape and weight, not colour alone. */
+.ftabs { display:flex; align-items:flex-end; gap:4px; position:relative; z-index:1; }
+.ftabs [role=tab] { flex:1; justify-content:center; text-align:center; font:inherit; font-weight:600; min-height:40px; padding:6px 14px; background:var(--side); color:var(--dim); border:2px solid var(--line); border-bottom:0; border-radius:var(--r) var(--r) 0 0; cursor:pointer; }
+.ftabs [role=tab]:hover { color:var(--text); background:var(--hover); }
+.ftabs [role=tab][aria-selected=true] { background:var(--card); color:var(--text); font-weight:700; border-top:5px solid var(--accent); min-height:46px; margin-bottom:-2px; padding-bottom:8px; }
+.ftabs [role=tab]:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.fsheet { background:var(--card); border:2px solid var(--line); border-radius:0 0 var(--r) var(--r); padding:12px; }
+.acctab[data-s=con] #envBox, .acctab[data-s=sec] #svcBox { display:none; } /* Accounts tab: Connections | Secrets */
 .btnrow.col { flex-direction:column; } /* col = stacked */
 .keys > div { display:flex; justify-content:space-between; gap:8px; font:12.5px ui-monospace,Consolas,monospace; padding:2px 0; } .keys span:first-child { overflow:hidden; text-overflow:ellipsis; }
 /* account cards (Accounts page, first-run setup, project palette) */

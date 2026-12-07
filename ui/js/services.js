@@ -113,20 +113,36 @@ async function siteSet(ch) {
   await setP({site: {...siteOf(), ...ch}}); await refresh(); drawServices();
 }
 const siteTog = (pg, on) => siteSet({pages: Object.keys(SITEPG).filter(k => k === pg ? on : siteOf().pages.includes(k))});
+// is the landing page answering? Checked once per address and 5 minutes, then the buttons say Update / Shut down
+const SITEON = {};
+function siteUp() { const s = siteOf(), pid = cur, c = SITEON[pid];
+  if (!s.domain) return false;
+  if (c?.d === s.domain && Date.now() - c.t < 300e3) return c.up;
+  SITEON[pid] = {d: s.domain, t: Date.now(), up: c?.d === s.domain && c.up};
+  call('site_check', {urls: [siteUrl('landing')]}).then(([st]) => { const up = !s.down && st >= 200 && st < 400; if (SITEON[pid].up !== up) { SITEON[pid].up = up; if (pid === cur) drawServices(); } }).catch(() => {});
+  return SITEON[pid].up; }
+async function siteDown(b) {
+  if (!await sure(`Shut down ${siteOf().domain}?\n\nEvery page answers "closed" until you deploy it again. Nothing is deleted.`, 'Shut down', 'Cancel', undefined, true)) return;
+  const pid = cur; b.disabled = true; b.innerHTML = '<span class="spin"></span>Shutting down…';
+  try { await call('site_auto', {pid, host: 'dadown'}); await siteSet({down: true}); SITEON[pid] = {d: siteOf().domain, t: Date.now(), up: false}; toast(`${siteOf().domain} is shut down. Deploy the site to open it again.`, 'ok'); }
+  catch (e) { toast(String(e), 'err'); }
+  if (pid === cur) drawServices(); }
 function siteHtml() {
-  const s = siteOf(), h = HOSTS[s.host];
+  const s = siteOf(), h = HOSTS[s.host], up = siteUp();
   return field('Host', `<select onchange="siteSet({host:this.value})">${options({'': 'Pick your host…', ...Object.fromEntries(Object.entries(HOSTS).map(([k, x]) => [k, x.name]))}, s.host || '')}</select>`)
     + field('Address', `<input class="mono" placeholder="app.example.com" value="${esc(s.domain || '')}" onchange="siteSet({domain:this.value})">`)
     + `<div class="box" style="margin:0">${Object.entries(SITEPG).map(([k, [n, path]]) => optRow(esc(n), `<span class="mono">${s.domain ? esc(s.domain) : ''}${path}</span>`,
       sw(s.pages.includes(k), `siteTog('${k}', this.checked)`))).join('')}</div>`
     + (s.domain ? bundleRow() + '<p class="hint">Bundle ID suggestion follows this address, reversed</p>' : '')
-    + (h && s.domain && s.pages.length ? `<button class="btn primary block" onclick="siteMake()">${icon('sparkle')}${s.host === 'directadmin' ? 'Make the website' : 'Make &amp; deploy the website'}</button>` : '')
-    + (s.host === 'directadmin' && s.domain ? `<button class="btn block" onclick="siteDeploy(this)" title="Uploads this project's site folder to the server">${icon('up')}Deploy site/</button>` : '');
+    + (h && s.domain && s.pages.length ? `<button class="btn primary block" onclick="siteMake(${up})">${icon('sparkle')}${up ? 'Update the website' : s.host === 'directadmin' ? 'Make the website' : 'Make &amp; deploy the website'}</button>` : '')
+    + (s.host === 'directadmin' && s.domain ? (up ? `<button class="btn block" onclick="siteDown(this)" title="Every address answers 'closed' until you deploy again; nothing is deleted">${icon('x')}Shut down the site</button>`
+      : `<button class="btn block" onclick="siteDeploy(this)" title="Uploads the project's site folder to the server">${icon('up')}${s.down ? 'Open the site again' : 'Deploy the site'}</button>`) : '');
 }
 // Pubbi's own upload of site/; it becomes the project's Deploy step when none is set
 async function siteDeploy(b) {
   const pid = cur; b.disabled = true; b.innerHTML = '<span class="spin"></span>Deploying…';
   try { const v = await call('site_auto', {pid, host: 'dadeploy'}); toast('Deployed ' + v, 'ok', ['Open it', () => siteGo(siteUrl('landing', P(pid)))]);
+    if (siteOf(P(pid)).down) { await setP({site: {...siteOf(P(pid)), down: false}}); await refresh(); } delete SITEON[pid];
     if (!P(pid).build.deploy && pid === cur) { await setP({build: {...P(pid).build, deploy: 'clauracle:site'}}); await refresh(); } }
   catch (e) { const [t, act] = siteFix(String(e), 'dadeploy', b, 'website'); toast(t, 'err', act); }
   if (pid === cur) drawServices();
@@ -165,7 +181,7 @@ function sitePrompt() {
     + `eploy to ${h.name} via ${h.how}${h.keys.length ? `, with a deploy script that reads ${h.keys.join(', ')} from .env at run time (never print or commit them)` : ''}. `
     + (s.host === 'directadmin' ? '' : `Tell me the deploy command so I can set it as the project's Deploy step.`);
 }
-async function siteMake() { const text = sitePrompt(); if (await sure(`Ask Pubbi?\n\n${text}\n${estTok()}`)) sendNow(cur, {text, atts: []}); }
+async function siteMake(up) { const text = (up ? `The website at https://${siteOf().domain}/ is already live: update it in site/ (keep what works, improve the rest); Pubbi deploys it afterwards.\n\n` : '') + sitePrompt(); if (await sure(`Ask Pubbi?\n\n${text}\n${estTok()}`)) sendNow(cur, {text, atts: []}); }
 // the project's Apple Developer account card (Mac signing needs nothing else)
 const appleOf = (p = P()) => (S.devs || []).find(d => d.kind === 'apple' && (p?.devs || []).includes(d.id));
 // signed = the Apple card, or signing keys already in .env / on GitHub (set up before the card existed)

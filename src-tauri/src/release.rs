@@ -556,6 +556,7 @@ pub(crate) fn site_auto(st: St, pid: String, host: String) -> R<String> {
             Ok(if old.is_some() { format!("{d} → {content} (already there)") } else { added } + &here_note(&d))
         }
         "dadeploy" => site_upload(&p),
+        "dadown" => site_down(&p),
         "dassl" => { // Let's Encrypt for the whole domain, every name that resolves; only once the new name answers
             let (d, zone) = da_site(&p, &get)?;
             let live = |n: &str| doh(n, "A").is_ok_and(|x| !x.is_empty());
@@ -639,7 +640,7 @@ pub(crate) fn site_upload(p: &store::Project) -> R<String> {
     let (get, root) = (site_env(p), std::path::Path::new(&p.path).join("site"));
     let base = get("SITE_PATH")?.trim_end_matches('/').to_string();
     if !root.join("index.html").is_file() { return Err("there is no site/index.html in this project yet: make the website first".into()); }
-    let mut todo = vec![(root, base)];
+    let mut todo = vec![(root, base.clone())];
     let mut sent = 0;
     while let Some((dir, dest)) = todo.pop() {
         let mut files = vec![];
@@ -655,23 +656,45 @@ pub(crate) fn site_upload(p: &store::Project) -> R<String> {
         }
         files.sort();
         for part in files.chunks(10) {
-            let line = format!("clauracle{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
-            let mut body = vec![];
-            for (k, v) in [("action", "upload"), ("overwrite", "yes"), ("path", dest.as_str())] {
-                body.extend(format!("--{line}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").bytes());
-            }
-            for (i, (name, f)) in part.iter().enumerate() {
-                body.extend(format!("--{line}\r\nContent-Disposition: form-data; name=\"file{}\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n", i + 1).bytes());
-                body.extend(std::fs::read(f).map_err(|e| format!("{name}: {e}"))?);
-                body.extend(b"\r\n");
-            }
-            body.extend(format!("--{line}--\r\n").bytes());
-            let t = da_send(&get, "POST", "CMD_API_FILE_MANAGER", |r| r.set("Content-Type", &format!("multipart/form-data; boundary={line}")).send_bytes(&body))?;
-            if !t.contains("error=0") { return Err(format!("DirectAdmin didn't take the files for {dest}: {}", t.chars().take(200).collect::<String>())); }
+            let mut got = vec![];
+            for (name, f) in part { got.push((name.clone(), std::fs::read(f).map_err(|e| format!("{name}: {e}"))?)); }
+            da_put(&get, &dest, &got)?;
             sent += part.len();
         }
     }
+    // a site that was shut down (site_down) without a .htaccess of its own: the closing one goes
+    if p.site["down"] == true && !std::path::Path::new(&p.path).join("site/.htaccess").is_file() {
+        da_put(&get, &base, &[(".htaccess".into(), b"# Pubbi: the site is open\n".to_vec())])?;
+    }
     Ok(format!("{sent} files from site/"))
+}
+
+/// Files into one server folder through the DirectAdmin file manager (overwriting).
+fn da_put(get: &dyn Fn(&str) -> R<String>, dest: &str, files: &[(String, Vec<u8>)]) -> R<()> {
+    let line = format!("clauracle{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos());
+    let mut body = vec![];
+    for (k, v) in [("action", "upload"), ("overwrite", "yes"), ("path", dest)] {
+        body.extend(format!("--{line}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n").bytes());
+    }
+    for (i, (name, data)) in files.iter().enumerate() {
+        body.extend(format!("--{line}\r\nContent-Disposition: form-data; name=\"file{}\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n", i + 1).bytes());
+        body.extend(data);
+        body.extend(b"\r\n");
+    }
+    body.extend(format!("--{line}--\r\n").bytes());
+    let t = da_send(get, "POST", "CMD_API_FILE_MANAGER", |r| r.set("Content-Type", &format!("multipart/form-data; boundary={line}")).send_bytes(&body))?;
+    if !t.contains("error=0") { return Err(format!("DirectAdmin didn't take the files for {dest}: {}", t.chars().take(200).collect::<String>())); }
+    Ok(())
+}
+
+/// Shut the site down without deleting anything: every address answers 503 with a short closed page. Deploy opens it again.
+pub(crate) fn site_down(p: &store::Project) -> R<String> {
+    let get = site_env(p);
+    let base = get("SITE_PATH")?.trim_end_matches('/').to_string();
+    let page = "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\"><title>Closed</title><body style=\"font:18px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0\"><p>This site is closed for now.</p>";
+    let ht = "# Pubbi: the site is shut down. Deploy opens it again.\nErrorDocument 503 /pubbi-closed.html\nRewriteEngine On\nRewriteCond %{REQUEST_URI} !^/pubbi-closed\\.html$\nRewriteRule ^ - [R=503,L]\n";
+    da_put(&get, &base, &[("pubbi-closed.html".into(), page.as_bytes().to_vec()), (".htaccess".into(), ht.as_bytes().to_vec())])?;
+    Ok("shut down".into())
 }
 
 /// Candidate zones for an address, longest first (never a bare TLD): a.b.example.com → a.b.example.com, b.example.com, example.com
