@@ -361,7 +361,7 @@ fn env_searchable(dir: &std::path::Path) -> bool {
 /// Why an OpenCode tool call would open a file with secrets (project switch `hide_env`); None = it doesn't. Scripts that read
 /// the file themselves stay allowed: only a call that names it, or a search that would print it, is stopped.
 pub fn env_block(dir: &str, action: &str, resources: &[String], meta: &Value) -> Option<&'static str> {
-    const NAMED: &str = "Pubbi keeps files with secrets (.env) closed in this project. Carry on without reading them; a project script that uses the values itself may run.";
+    const NAMED: &str = "Pubbi keeps files with secrets (.env) closed in this project. Carry on without reading them: the `env` tool lists the key names and sets or asks for values; a project script that uses the values itself may run.";
     let path = |p: &str| env_name(p.trim_end_matches(['/', '\\', '"', '\'']).rsplit(['/', '\\']).next().unwrap_or(p));
     match action {
         "glob" => None, // file names only

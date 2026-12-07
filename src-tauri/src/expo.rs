@@ -138,7 +138,7 @@ pub const IOS: &str = r#"export DEVELOPER_DIR=/Applications/Xcode.app/Contents/D
 [ -d "$DEVELOPER_DIR" ] || { echo "Xcode isn't in /Applications on the Mac: install it from the App Store, open it once, then build again."; exit 1; }
 free=$(df -k . | awk 'NR==2 {print $4}')
 if [ "$free" -lt 12000000 ]; then echo "Only $((free / 1048576)) GB free on the Mac: an iPhone build needs about 12 GB. Free some space there and build again."; exit 1; fi
-for k in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${(P)k}" ] || { echo "$k isn't in the project's .env yet: add the Apple account in Settings › Accounts."; exit 1; }; done
+for k in ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID; do [ -n "${(P)k}" ] || { echo "$k isn't in the project's .env yet: connect the Apple account (the AI puts its connect step in the chat: show connect apple)."; exit 1; }; done
 command -v pod >/dev/null || { echo "Installing CocoaPods (once)"; brew install cocoapods </dev/null; }
 # </dev/null on each: this script arrives on stdin (ssh), and a command that reads stdin would eat the rest of it
 if grep -q '"expo"' package.json 2>/dev/null && { [ -f app.json ] && grep -q '"expo"' app.json || [ -f app.config.ts ] || [ -f app.config.js ]; }; then

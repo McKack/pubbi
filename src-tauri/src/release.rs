@@ -609,9 +609,15 @@ fn site_second(p: &store::Project) -> R<store::Project> {
     Ok(store::Project { site: serde_json::json!({"domain": s("domain2"), "host": host, "target": s("target2")}), ..p.clone() })
 }
 
+/// A key for the website steps: the project's .env, else the project's connected accounts (their saved keys, or a Cloudflare
+/// browser approval), so a connection works without its keys copied into the project.
 fn site_env(p: &store::Project) -> impl Fn(&str) -> R<String> {
-    let env = store::env_parse(&store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default());
-    move |k| env.iter().find(|(x, v)| x == k && !v.is_empty()).map(|(_, v)| v.clone()).ok_or(format!("fill {k} first"))
+    let mut env = store::env_parse(&store::env_text(&std::path::Path::new(&p.path).join(".env")).unwrap_or_default());
+    for id in &p.devs { env.extend(crate::setup::dev_file_keys(id)); }
+    let cf = p.devs.iter().find_map(|id| crate::oauth::token(id).filter(|_| id.starts_with("cloudflare")));
+    move |k| env.iter().find(|(x, v)| x == k && !v.is_empty()).map(|(_, v)| v.clone())
+        .or_else(|| (k == "CLOUDFLARE_API_TOKEN").then(|| cf.clone()).flatten())
+        .ok_or(format!("{k} is missing: connect the account that has it (show connect in the chat)"))
 }
 
 /// What is already in place, whoever set it up. up = [DNS record, HTTPS] of the website address, then of the second one;

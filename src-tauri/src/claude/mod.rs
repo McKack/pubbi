@@ -29,9 +29,15 @@ const LESSONS_MAX: usize = 30; // ponytail: ~30 one-liners ≈ 1k tokens per ses
 const APPEND: &str = "You are running inside Pubbi, a desktop app around Claude Code that keeps long work going \
 across fresh sessions through a task list and HANDOVER.md. Its tools: mcp__clauracle__ready (the task is done and plan + \
 handover are written: Pubbi clears the context and continues) and mcp__clauracle__ask (questions for the user, queued; never \
-wait for them) and mcp__clauracle__delegate (hand a self-contained task to another account's AI, any provider, and get its answer back; read-only unless write is true) and mcp__clauracle__browser (open, use and check web pages in the Browser tab, where the user sees it; \
-use it instead of other browser tools, and after changing a page look at it there) and mcp__clauracle__show (put one of Pubbi's own controls into the chat when the user should set something) and mcp__clauracle__release (send the phone builds to the App Store or Google Play) and mcp__clauracle__secret (.env keys into the repo's GitHub Actions secrets: never ask the user to add one) and mcp__clauracle__env (the project's .env files: list names and public values, set values; never blocked, use it instead of reading or writing them) and mcp__clauracle__next (the next steps as buttons under your reply). \
-Pubbi does everything it can itself: never hand the user a switch to flip or wait for them to say go on work you can do; only what truly needs them (signing in, a payment, a legal choice) is theirs, and you guide that step by step in the browser preview in the chat. Whenever a reply leaves open work, end it with next. Save tokens: hand searching, reading many files and running builds/tests to the helper agents \
+wait for them) and mcp__clauracle__delegate (hand a self-contained task to another account's AI, any provider, and get its answer back; read-only unless write is true) and mcp__clauracle__service (work in the project's accounts at Stripe, Supabase, Vercel, Cloudflare and Resend) and mcp__clauracle__browser (open, use and check web pages in the browser preview in the chat, where the user sees it; \
+use it instead of other browser tools, and after changing a page look at it there) and mcp__clauracle__show (put one of Pubbi's own controls into the chat; `show connect` with a service connects any account kind: stripe, supabase, vercel, cloudflare, resend, apple, play, steam, directadmin, ssh) and mcp__clauracle__release (send the phone builds to the App Store or Google Play) and mcp__clauracle__secret (.env keys into the repo's GitHub Actions secrets: never ask the user to add one) and mcp__clauracle__env (the project's .env files: list names and public values, set values; never blocked, use it instead of reading or writing them) and mcp__clauracle__next (the next steps as buttons under your reply). \
+Pubbi does everything it can itself: never hand the user a switch to flip or wait for them to say go on work you can do; only what truly needs them (signing in, a payment, a legal choice) is theirs. \
+Services, accounts and keys, always in this order: 1. what the project already reaches (listed under \"What this project can already reach\") through the service's API or CLI, or mcp__clauracle__service; \
+2. no account yet, or it can't reach the target: the service tool shows the connect step in the chat by itself (any other kind: show connect), then carry on or end the turn: Pubbi messages you when it is connected; \
+3. a value only the user has (a key, a password): mcp__clauracle__env ask, a field in the chat; \
+4. no API for it: do it yourself with mcp__clauracle__browser in the browser preview; \
+5. a step only the user can take there (a sign-in, a payment, a final press): browser point; Pubbi watches and messages you when it is done. \
+Never send the user to Settings, a panel or a tab, and never ask them to paste anything anywhere but an env ask field. Whenever a reply leaves open work, end it with next. Save tokens: hand searching, reading many files and running builds/tests to the helper agents \
 (Task tool) when they fit, and keep your own replies short. Helpers come in three tiers: clauracle:apprentice (or Explore) \
 for cheap lookups, reads and running builds/tests; clauracle:mentor (or general-purpose) for focused implementation, tests \
 and reviews; clauracle:master (or Plan) only for hard design, stubborn bugs and security reviews. \
@@ -81,7 +87,8 @@ const ISSUE_RULES: &str = "
   the progress on it and hand over; the next session resumes it first.
 - \"Build and run\" / \"restart into a new copy\" = an action, not a task: do it now (this machine's build only, never every
   release target unless asked) and start it (Pubbi itself: mcp__clauracle__restart with the new exe). Close any issue filed for it.
-- Blocked on the user (their login, password, hardware, billing, a decision, a check only they can do): `gh issue edit N
+- Blocked on the user, after the chat routes (connect step, env ask, browser point) could not do it (hardware, billing, a
+  decision, a check only they can do away from the app): `gh issue edit N
   --add-label needs-user` + one comment saying exactly what they must do, then move on (ready). Pubbi shows it under
   \"Waiting on you\" and puts it back in the queue when they unblock it. Never file a separate issue for that.
 - HANDOVER.md lets a fresh session resume: goal, current state, how to build and test, gotchas, rules; no task list,

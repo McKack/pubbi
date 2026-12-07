@@ -842,7 +842,7 @@ async function siteAuto(h, b, svc = 'website') {
 }
 // a failed setup step → what to show and the button that fixes it
 function siteFix(t, h, b, svc) {
-  const pid = cur, of = k => (S.devs || []).filter(d => d.kind === k), key = /^fill (\w+) first/.exec(t)?.[1];
+  const pid = cur, of = k => (S.devs || []).filter(d => d.kind === k), key = /^(?:fill (\w+) first|(\w+) is missing: connect)/.exec(t)?.slice(1).find(Boolean);
   const kind = key && h !== 'cfpages' && Object.keys(DEVK).find(k => DEVK[k].keys.includes(key)); // Cloudflare Pages needs another token than DNS
   if (kind) { const l = of(kind), n = DEVK[kind].name;
     return [`This project has no ${n} account yet (${key} is missing)`, l.length > 1 ? [`Pick ${n} account`, macPick] : l.length ? [`Use ${l[0].name}`, () => devUseIn(pid, l[0].id)] : [`Add ${n} account`, () => devDlg(kind, '', pid)]]; }

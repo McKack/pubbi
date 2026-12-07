@@ -97,7 +97,7 @@ fn js(who: &str, r: Result<ureq::Response, ureq::Error>) -> R<Value> {
         Err(ureq::Error::Status(c, r)) => {
             let v: Value = r.into_string().ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
             let m = v["error"]["message"].as_str().or(v["errors"][0]["detail"].as_str()).or(v["error_description"].as_str()).unwrap_or("");
-            Err(match c { 401 => format!("{who} refused the key: check the account in Settings ({m})"), 403 => format!("{who} says the key may not do this: {m}"), _ => format!("{who} answered {c}: {m}") }.trim_end_matches([' ', '(', ')', ':']).to_string())
+            Err(match c { 401 => format!("{who} refused the key: connect the account again (show connect in the chat) ({m})"), 403 => format!("{who} says the key may not do this: {m}"), _ => format!("{who} answered {c}: {m}") }.trim_end_matches([' ', '(', ')', ':']).to_string())
         }
         Err(e) => Err(format!("{who} can't be reached: {e}")),
     }
@@ -111,7 +111,7 @@ fn md5(p: &Path) -> R<String> {
 
 // ---- Google Play (Android Publisher API v3, one edit = one commit) ----
 fn play_token(sa: &str) -> R<String> {
-    let k: Value = serde_json::from_str(sa).map_err(|_| "PLAY_SERVICE_ACCOUNT_JSON isn't a service account key: make it again in Settings")?;
+    let k: Value = serde_json::from_str(sa).map_err(|_| "PLAY_SERVICE_ACCOUNT_JSON isn't a service account key: connect Google Play again (show connect play in the chat)")?;
     let (email, pem) = (k["client_email"].as_str().ok_or("the service account key has no email")?, k["private_key"].as_str().ok_or("the service account key has no private key")?);
     let now = store::now() as u64;
     let head = json!({"alg": "RS256", "typ": "JWT"}).to_string();
@@ -435,7 +435,7 @@ fn steam_up(p: &store::Project, env: &[(String, String)], code: Option<&str>, v:
         let all = format!("{}\n{}", o.stdout, o.stderr);
         if all.contains("Two-factor") || all.contains("two-factor") { return Err("steam_guard:2fa".into()); }
         if all.contains("Steam Guard") || all.contains("AccountLogonDenied") { return Err("steam_guard:mail".into()); }
-        if all.contains("Invalid Password") || all.contains("InvalidPassword") { return Err("Steam refused STEAM_BUILD_USER and STEAM_BUILD_PASSWORD: check them in Settings".into()); }
+        if all.contains("Invalid Password") || all.contains("InvalidPassword") { return Err("Steam refused STEAM_BUILD_USER and STEAM_BUILD_PASSWORD: connect Steam again (show connect steam in the chat)".into()); }
         if let Some(l) = all.lines().find(|l| l.contains("Successfully finished AppID") || l.contains("Successfully finished appID")) {
             let bid = l.split("BuildID").nth(1).map(|s| s.trim_matches(|c: char| !c.is_ascii_digit()).to_string()).unwrap_or_default();
             return Ok(format!("Steam: build {bid} uploaded, not live: set it live on a branch in Steamworks › Builds").replace("build  ", "build "));

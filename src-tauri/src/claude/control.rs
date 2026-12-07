@@ -361,7 +361,7 @@ async fn secret_tool(st: &Arc<State>, pid: &str, keys: Vec<String>) -> String {
         out.push(match got {
             Ok(_) => format!("Set as repository secrets: {}.", send.join(", ")),
             Err(e) if e.contains("403") || e.to_lowercase().contains("permission") || e.contains("Resource not accessible") =>
-                format!("GitHub refused ({e}): the project's GitHub account can't set secrets on this repo. Show the user the account step (show accounts) to pick an account with admin rights there, or ask the repo owner for admin access; nothing else for them to do."),
+                format!("GitHub refused ({e}): the project's GitHub account can't set secrets on this repo. The repo's owner must give that GitHub account admin access (or add the secret themselves); tell the user that in one line. Nothing else for them to do."),
             Err(e) => format!("gh failed: {e}"),
         });
     }
@@ -386,9 +386,9 @@ fn release_say(p: &store::Project, got: Result<String, String>) -> String {
     let bid = crate::stores::bundle(p).unwrap_or_default();
     let file = |x: &[&str]| crate::stores::newest(&p.path, x).map(|f| f.display().to_string());
     let guide = if e.contains("no app with the Bundle ID") { format!("App Store Connect has no app for {bid} yet; only the user can make it. Open https://appstoreconnect.apple.com/apps         with the browser tool and walk them through, one step per message: sign in; the + button, New App; platform iOS; the app's name; primary         language; Bundle ID {bid} (not in the list → register it at https://developer.apple.com/account/resources/identifiers/add/bundleId,         App IDs, App, explicit {bid}, then come back); SKU = {bid}; full access; Create. Then call release appstore again.") }
-    else if e.contains("PLAY_SERVICE_ACCOUNT_JSON") || e.contains("Google Play has no app") { format!("Google Play needs the user's part first; only they can do it. Open https://play.google.com/console         with the browser tool and walk them through, one step per message: sign in; Create app (name, app or game, free or paid, the declarations);         Test and release, Testing, Internal testing, Create new release; upload {} by hand (Google requires the very first upload in the console;         tell them the file path, it opens with the Upload button); add themselves as a tester and save. Then the key for Pubbi's uploads: Users and         permissions, Invite new users, a Google Cloud service account with Release permission for this app (make it in Google Cloud: IAM,         Service accounts, Create, then Keys, Add key, JSON); the user fills its JSON into PLAY_SERVICE_ACCOUNT_JSON through Pubbi's key dialog         (never read or print it). Then call release play again.", file(&["aab"]).unwrap_or("the .aab".into())) }
+    else if e.contains("PLAY_SERVICE_ACCOUNT_JSON") || e.contains("Google Play has no app") { format!("Google Play needs the user's part first; only they can do it. Open https://play.google.com/console         with the browser tool and walk them through, one step per message: sign in; Create app (name, app or game, free or paid, the declarations);         Test and release, Testing, Internal testing, Create new release; upload {} by hand (Google requires the very first upload in the console;         tell them the file path, it opens with the Upload button); add themselves as a tester and save. Then the key for Pubbi's uploads: Users and         permissions, Invite new users, the email of Pubbi's service account with Release permission for this app. The account and its key come from `show connect` with service play         (Pubbi makes them with gcloud in one press, or takes the JSON in the chat; never read or print it). Then call release play again.", file(&["aab"]).unwrap_or("the .aab".into())) }
     else if e.contains("nothing to send") { "No build to send yet: build the app for this store first (the project's build steps), then call release again.".into() }
-    else if e.contains("isn't in the project's .env") { format!("{e}. Show the user the connect step for this store's developer account (show accounts) and call release again once it's there.") }
+    else if e.contains("isn't in the project's .env") { format!("{e}. Put this store's connect step in the chat (`show connect` with service apple or play): its keys go in there, never through you. Pubbi messages you when it is connected; then call release again.") }
     else { "Next: find out what the store wants, fix it in the project if it is yours to fix, else guide the user in the browser preview in the chat.".into() };
     format!("Not sent: {e}. {guide}")
 }
@@ -520,7 +520,7 @@ pub(crate) fn mcp(app: &AppHandle, st: &Arc<State>, pid: &str, live: &Arc<Live>,
                 let line: String = a["text"].as_str().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
                 let act = a["action"].as_str().unwrap_or("");
                 if part == "confirm" && !DOS.contains(&act) { return text(&format!("A confirm button needs `action`. One of: {}", DOS.join(", "))) }
-                if part == "connect" && crate::connect::svc(a["service"].as_str().unwrap_or("")).is_none() { return text("connect needs `service`: stripe, supabase, vercel, cloudflare or resend") }
+                if part == "connect" && { let k = a["service"].as_str().unwrap_or(""); crate::connect::svc(k).is_none() && !crate::connect::acct_kind(k) } { return text("connect needs `service`: stripe, supabase, vercel, cloudflare, resend, apple, play, steam, directadmin or ssh") }
                 emit(app, "part", json!({"pid": pid, "part": part, "text": line, "action": act, "service": a["service"].as_str().unwrap_or("")}));
                 text("Shown in the chat. The user takes it from there; go on with what doesn't depend on it.")
             }

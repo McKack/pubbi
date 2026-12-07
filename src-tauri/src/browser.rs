@@ -738,7 +738,7 @@ async fn waited(app: &AppHandle, st: &Arc<State>, pid: &str, v: &Webview, name: 
     let _ = st;
     if crate::connect::vaulted(name) { return Err("that key never goes in .env: call the `service` tool, Pubbi then sets it up with the user".into()) }
     let Some(k) = KEYS.iter().find(|k| k.name == name) else {
-        return Err(format!("`take` knows {} (others: the user fills them in on the service's card)", KEYS.iter().filter(|k| k.host != "*" && !crate::connect::vaulted(k.name)).map(|k| k.name).collect::<Vec<_>>().join(", ")))
+        return Err(format!("`take` knows {} (any other key: `env` ask puts a field for it in the chat)", KEYS.iter().filter(|k| k.host != "*" && !crate::connect::vaulted(k.name)).map(|k| k.name).collect::<Vec<_>>().join(", ")))
     };
     let (mut told, mut val, mut login, mut lit) = (String::new(), None, false, false);
     let end = std::time::Instant::now() + Duration::from_millis(ms);
@@ -777,6 +777,12 @@ async fn keep(app: &AppHandle, st: &Arc<State>, pid: &str, v: &Webview, k: &'sta
         None => return Err("no such project".into()),
     };
     let (app2, pid2) = (app.clone(), pid.to_string());
+    if let Some(s) = crate::connect::SVCS.iter().find(|s| s.want.contains(&name)) { // a service's own key: its connection for this project
+        let st2 = st.clone();
+        let r = tauri::async_runtime::spawn_blocking(move || crate::connect::put_key(&app2, &st2, &pid2, s, name, &val)).await.map_err(|e| e.to_string())?;
+        if r.is_ok() { emit(app, "webkey", json!({"pid": pid, "name": name})); emit(app, "envchanged", json!({"pid": pid})); }
+        return r.map(|t| format!("{t}. The page may still show the key: `open` another page or go `back` to carry on."));
+    }
     let r = tauri::async_runtime::spawn_blocking(move || save_key(&app2, &pid2, &dir, k, &val)).await.map_err(|e| e.to_string())?;
     if r.is_ok() { emit(app, "webkey", json!({"pid": pid, "name": name})); }
     r
@@ -784,7 +790,7 @@ async fn keep(app: &AppHandle, st: &Arc<State>, pid: &str, v: &Webview, k: &'sta
 fn save_key(app: &AppHandle, pid: &str, dir: &str, k: &Key, val: &str) -> Result<String, String> {
     let (name, file) = (k.name, std::path::Path::new(dir).join(".env"));
     let old = store::env_parse(&store::env_text(&file).unwrap_or_default()).into_iter().find(|(x, v)| x == name && !v.is_empty()).map(|x| x.1);
-    if old.is_some_and(|o| o != val) { return Err(format!("{name} already has another value in .env. Not replaced: the user can clear it on the service's card, then `take` again")) }
+    if old.is_some_and(|o| o != val) { return Err(format!("{name} already has another value in .env. Not replaced: if the new one is right, `env` set it (or `env` ask the user for it)")) }
     if store::git_ignored(dir, ".env") == Some(false) {
         env_ignore(app.state::<Arc<State>>(), pid.into(), ".env".into())?;
         if store::git_ignored(dir, ".env") == Some(false) { return Err("not saved: .env is tracked by git, so the key would be committed. Untrack it first".into()) }

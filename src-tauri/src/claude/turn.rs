@@ -67,7 +67,11 @@ async fn serve_opencode(app: &AppHandle, st: &Arc<State>, pid: &str, live: &Arc<
         let back = match &input { Input::Msg(t) => Input::Msg(t.clone()), Input::Rich(b) => Input::Rich(b.clone()), Input::Reconnect => Input::Reconnect };
         let content = match input {
             Input::Msg(t) => json!(match intro.take() { Some(i) => format!("{i}\n\n---\n\n{t}"), None => t }),
-            Input::Rich(b) => b,
+            // a first message with pictures carries the rules too, as its first text part
+            Input::Rich(b) => match (intro.take(), b) {
+                (Some(i), Value::Array(mut a)) => { a.insert(0, json!({"type": "text", "text": i})); Value::Array(a) }
+                (_, b) => b,
+            },
             Input::Reconnect => return Err("reconnect".into()),
         };
         live.busy.store(true, SeqCst);
@@ -121,7 +125,8 @@ pub(crate) fn system_prompt(cfg: &Config, p: &Project) -> String {
     // voice: never address the user by name (read as sarcastic)
     append += "\n# Voice\nThe user sees you as Pubbi. Reply plainly and directly, like a colleague; never address the user by name. \
         \"You\" = Pubbi: answer as Pubbi (the app and the assistant in it), never as Claude/the underlying model. \
-        Asked to do something in the app (open a tab, change a setting, add a service…) → do it with the clauracle `ui` tool.\n\
+        The user asks you to do something in Pubbi itself (open a tab, change a setting) → do it with the clauracle `ui` tool; never use it \
+        to send them somewhere to type or paste.\n\
         Everything happens in the chat: do it yourself (APIs, CLIs, Pubbi's tools), else put the control in the chat (a value only the user \
         has: mcp__clauracle__env ask; an account: the service tool's connect step; a choice: ask). Settings and the side panels are the user's \
         last resort when all of that failed: never send them there, never open one for them to type into.\n";

@@ -8,7 +8,8 @@ description: Use when the user wants their phone app (Expo / React Native, Tauri
 Pubbi does the builds and uploads; the user does the clicks only a person may do (accepting agreements, paying, creating
 the app record, the first Play upload). Work in the project's browser (the user sees it as the preview in the chat) with the `browser` tool: `open` the page, `read`
 it, then `point` at the next control with one short line of what to do. Never type the user's details: forms with them go
-through `fill`. Keys go through `take` (you never see them) or the account wizards in Settings › Accounts.
+through `fill`. Keys go through `take` (you never see them), a store's connect step in the chat (`show connect` with service apple or play),
+or `env` ask for a single value. Never send the user to Settings or a panel: everything happens in the chat.
 
 One store at a time, one step per message. Say where they are ("Step 3 of 7: the app record"), what it is for in one plain
 sentence, and wait for the page to change before the next step. If a site refuses Pubbi's browser (Google sign-in sometimes
@@ -20,13 +21,13 @@ does), say so and give the same step as a short numbered list for their own brow
    If one is missing, propose one from the website's domain reversed and ask before writing it: it can never change after the
    first upload.
 2. The backend: if the app uses Supabase, check the hosted project has every migration (`supabase/migrations`) applied
-   (Supabase MCP `list_migrations`, then `apply_migration` for the missing ones, with the user's yes) and that the app's
-   public keys (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) are in `.env`, since the phone build bakes them in.
+   (the `service` tool for Supabase: list the applied migrations, apply the missing ones with the user's yes) and that the app's
+   public keys (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) are in `.env` (`env` list; missing ones: `env` set, or `env` ask), since the phone build bakes them in.
 3. Privacy policy and support page online (the project's Website service): both stores ask for the links.
 
 ## Google Play
 
-1. **Developer account.** Settings › Accounts › Google Play. New accounts pay a one-time fee and verify identity: the user's
+1. **Developer account.** `show connect` with service play puts the connect step in the chat. New accounts pay a one-time fee and verify identity: the user's
    steps, point at them. Personal accounts must run a closed test with testers before going public: tell them early.
 2. **Create the app** at https://play.google.com/console › Create app: name, language, app or game, free or paid, the
    declarations (theirs to tick).
@@ -35,7 +36,8 @@ does), say so and give the same step as a short numbered list for their own brow
    `android/app/build/outputs/bundle/release/app-release.aab`.
 4. **First upload by hand** (Google allows the API only after one): Test and release › Testing › Internal testing › Create
    new release, accept Play App Signing, upload the .aab from step 3. Point at each button, name the file's path.
-5. **Service account** so later uploads are Pubbi's: the Google Play account card makes it and saves its key; then Play
+5. **Service account** so later uploads are Pubbi's: the Google Play connect step in the chat (`show connect` play)
+   makes it with gcloud in one press and saves its key; then Play
    Console › Users and permissions › Invite new users, paste its email, give it release rights.
 6. **Store listing and App content** (content rating, target audience, data safety, privacy policy link): point through
    them; answer data safety from what the code actually collects (read it, list it for the user to confirm).
@@ -43,10 +45,11 @@ does), say so and give the same step as a short numbered list for their own brow
 
 ## App Store (iPhone)
 
-1. **Developer account** (paid yearly) and **App Store Connect API key**: Settings › Accounts › Apple. The key needs the
+1. **Developer account** (paid yearly) and **App Store Connect API key**: `show connect` with service apple (the guided
+   setup in the chat makes the signing request and picks the .p8 from Downloads). The key needs the
    **Admin** role: automatic signing uses it to make the certificate and profile. Pubbi saves `ASC_KEY_ID`, `ASC_ISSUER_ID`,
    `ASC_PRIVATE_KEY` and `APPLE_TEAM_ID`.
-2. **A Mac.** iPhone builds need Xcode. On Windows or Linux: Settings › Build & Release › **Network Mac** (a Mac in the same
+2. **A Mac.** iPhone builds need Xcode. On Windows or Linux: Pubbi's **Network Mac** (the same Mac connection the app's other Mac builds use; a Mac in the same
    network, ssh on, Xcode installed and opened once, about 12 GB free). Pubbi copies the project there, installs CocoaPods
    if missing, builds and brings the .ipa back.
 3. **App record** at https://appstoreconnect.apple.com/apps › + › New App: platform iOS, name, language, the bundle id (it

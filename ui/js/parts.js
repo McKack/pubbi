@@ -54,14 +54,14 @@ const conAcct = (kind, pid) => (S.devs || []).find(d => d.kind === kind && (P(pi
 const CONWEB = new Set(['stripe', 'supabase', 'vercel', 'cloudflare']);
 const conInfo = (id, c, kind) => { if (!CONI[id]) { CONI[id] = {}; Promise.all([call('svc_agent', {id, kind}), call('svc_live', {id})]).then(([agent, live]) => { CONI[id] = {agent, live}; partsDraw(); }, () => setTimeout(() => delete CONI[id], 5000)); } return CONI[id]; };
 const chatConnect = kind => { closeDlg(); addEntry(cur, {kind: 'part', part: 'connect', service: kind, text: `Connect ${CONNECTS[kind].name} to ${P().name}`}); toEnd(true); };
-function conHtml(e, pid) { const c = Object.hasOwn(CONNECTS, e.service) && CONNECTS[e.service]; if (!c || !P(pid)) return '';
+function conHtml(e, pid) { const c = Object.hasOwn(CONNECTS, e.service) && CONNECTS[e.service]; if (!c) return acctHtml(e, pid); if (!P(pid)) return '';
   if (e.did) return doHtml(e, pid);
   const run = CON[pid], btn = (what, ic, label, main) => `<button class="btn${main ? ' primary' : ''}" data-do="${esc(what)}">${icon(ic)}${esc(label)}</button>`;
   if (run) return run.kind !== e.service ? '<small class="dim">Another account is being connected in this project</small>'
     : run.web ? `<div class="row"><span class="spin"></span><b class="grow">${esc(run.step || 'Opening ' + c.name + ' in your browser…')}</b></div><small class="dim">Pubbi waits here until ${c.name} answers. Didn't a tab open? Look for it behind this window.</small><div class="btnrow">${btn('stop', 'x', 'Stop')}</div>`
     : `<div class="row"><span class="spin"></span><b class="grow">${esc(run.step || 'Opening ' + c.name + '…')}</b></div><div class="row" style="flex-wrap:wrap">${Object.entries(c.keys).map(([k, n]) => `<span class="pill dim">${(run.have || []).includes(k) ? icon('check') : ''}${n}</span>`).join('')}</div>
       <div class="btnrow">${Object.keys(c.keys).length > 1 && Object.keys(c.keys).every(k => k === c.agent || (run.have || []).includes(k)) ? btn('skip', 'go', 'Skip the agent key') : ''}${btn('stop', 'x', 'Stop')}</div>`;
-  const d = conAcct(e.service, pid), i = d && conInfo(d.id, c, e.service), all = (S.devs || []).filter(x => x.kind === e.service), web = CONWEB.has(e.service);
+  const d = e.other ? null : conAcct(e.service, pid), i = d && conInfo(d.id, c, e.service), all = (S.devs || []).filter(x => x.kind === e.service), web = CONWEB.has(e.service);
   // the browser way first: a yes here opens the service's own page in the user's browser, where they approve Pubbi themselves
   const webAsk = `<div class="btnrow">${btn('web', 'globe', `Yes, open ${c.name} in my browser`, true)}</div>
     <small class="dim">May I open ${c.name} in your browser? You're likely signed in there already: you approve Pubbi on ${c.name}'s own page, nothing is filled in for you. Then the AI can ${c.can}.</small>`;
@@ -74,13 +74,13 @@ function conHtml(e, pid) { const c = Object.hasOwn(CONNECTS, e.service) && CONNE
   if (i.live && !(P(pid).live || []).includes(d.id)) return `<div class="btnrow">${btn('live:' + d.id, 'key', `Allow live ${c.name} here`)}</div><small class="dim">${esc(d.name)} has live keys: the AI could read real customers and, when you allow each one, change real things.</small>`;
   return `<div class="row">${icon('check')}<span class="grow">${esc(d.name)} is connected${i.live ? ', live' : ''}</span></div>`;
 }
-async function conPress(e, pid, what) { const c = CONNECTS[e.service]; if (!c || !P(pid)) return; const [w, id] = what.split(/:(.*)/);
+async function conPress(e, pid, what) { const c = CONNECTS[e.service]; if (!c) return acctPress(e, pid, what); if (!P(pid)) return; const [w, id] = what.split(/:(.*)/);
   if (w === 'stop' || w === 'skip') return call('svc_say', {pid, what: w});
   if (CON[pid] || e.did) return; let did;
   try {
     if (w === 'use') { if (!(S.devs || []).some(x => x.id === id && x.kind === e.service)) throw 'that account is gone'; await devUseIn(pid, id); did = {ok: true, text: `Using ${S.devs.find(x => x.id === id).name}`}; }
     else if (w === 'live') { await call('update_project', {pid, changes: {live: [...new Set([...(P(pid).live || []), id])]}}); did = {ok: true, text: 'Live is allowed here. Each change still asks you'}; }
-    else if (w === 'web') { CON[pid] = {kind: e.service, have: [], web: true}; partsDraw(); const r = await call('svc_browser', {pid, kind: e.service});
+    else if (w === 'web') { CON[pid] = {kind: e.service, have: [], web: true}; partsDraw(); const r = await call('svc_browser', {pid, kind: e.service, fresh: !!e.other});
       did = {text: `${r.name} is connected: you approved Pubbi in your browser${r.ready ? '. ' + r.ready : ''}${r.note ? '. ' + r.note : ''}${Object.keys(c.keys).length > 1 ? `. Your app's own test keys come from ${c.name}'s key page when it needs them` : ''}`, ok: !r.note}; }
     else if (w === 'in' || w === 'up') { CON[pid] = {kind: e.service, have: []}; partsDraw(); const r = await call('svc_connect', {pid, kind: e.service, signup: w === 'up'});
       did = {ok: !r.note, text: `${r.name} is connected${r.agent ? '' : ', without an agent key'}${r.ready ? '. ' + r.ready : ''}${r.note ? '. ' + r.note : ''}`}; }
@@ -89,6 +89,37 @@ async function conPress(e, pid, what) { const c = CONNECTS[e.service]; if (!c ||
   delete CON[pid]; CONI = {}; if (did.ok) delete YSTEP[pid]; await refresh(); e.did = {...did, at: Date.now()}; saveLog(pid); partsDraw();
   if (did.ok && e.ai) call('svc_tell', {pid, kind: e.service});
 }
+// the connect step for an account without a browser sign-in (Apple, Google Play, Steam, DirectAdmin, SSH): use a saved one, type its
+// keys right here (none of them reach the AI), or the guided setup with Pubbi's helpers (signing request, gcloud, deploy key)
+const ACCWAIT = {}; // pid → the chat's connect entry waiting on the guided setup (devSave reports back)
+const ACCSIMPLE = new Set(['steam', 'directadmin']); // few plain keys: typed in the chat
+const ACCV = new WeakMap(); // entry → what is typed in its fields (kept across redraws, never in the saved log)
+function acctHtml(e, pid) { const k = DEVK[e.service]; if (!k || !P(pid)) return '';
+  if (e.did) return doHtml(e, pid);
+  const btn = (what, ic, label, main) => `<button class="btn${main ? ' primary' : ''}" data-do="${esc(what)}">${icon(ic)}${esc(label)}</button>`;
+  const d = e.other ? null : (S.devs || []).find(x => x.kind === e.service && (P(pid).devs || []).includes(x.id));
+  if (d) return `<div class="row">${icon('check')}<span class="grow">${esc(d.name)} is connected</span></div><div class="btnrow">${btn('guide:' + d.id, 'key', 'Check or add keys')}</div>`;
+  const all = (S.devs || []).filter(x => x.kind === e.service), simple = ACCSIMPLE.has(e.service);
+  const g = DEVGUIDE[e.service] || [], tip = k => g.find(s => s.keys?.includes(k));
+  const fields = simple ? `<div class="secf">${k.keys.map(x => `<label class="col"><small><span class="mono">${x}</span>${tip(x) ? infoI(tip(x).how) : ''}</small><input class="mono" data-k="${x}" type="${/_URL$|_USER$|_ORG$/.test(x) ? 'text' : 'password'}" autocomplete="off" spellcheck="false" value="${esc(ACCV.get(e)?.[x] || '')}"></label>`).join('')}</div>` : '';
+  return `${all.length ? `<div class="btnrow">${all.map((x, n) => btn('use:' + x.id, 'check', 'Use ' + x.name, !n)).join('')}</div>` : ''}${fields}
+    <div class="btnrow">${simple ? btn('save', 'key', 'Connect', !all.length) : ''}${btn('guide', simple ? 'list' : 'key', simple ? 'Step by step' : all.length ? `Another ${k.name} account` : `Set up ${k.name}`, !all.length && !simple)}${k.url ? `<button class="btn" data-url="${k.url}">${icon('globe')}Open ${k.name}</button>` : ''}</div>
+    <small class="dim">${simple ? 'The keys go straight into Pubbi on this computer: the AI never sees them. ' : 'Pubbi walks you through it and does the fiddly parts. '}Saved once, for every project.</small>`;
+}
+async function acctPress(e, pid, what) { const k = DEVK[e.service]; if (!k || !P(pid) || e.did) return; const [w, id] = what.split(/:(.*)/); let did;
+  try {
+    if (w === 'use') { if (!(S.devs || []).some(x => x.id === id)) throw 'that account is gone'; await devUseIn(pid, id); did = {ok: true, text: `Using ${S.devs.find(x => x.id === id).name}`}; }
+    else if (w === 'guide') { ACCWAIT[pid] = e; return devDlg(e.service, id || '', pid); }
+    else if (w === 'save') { const v = ACCV.get(e) || {}, keys = k.keys.map(x => [x, (v[x] || '').trim()]);
+      if (!keys.some(([, v]) => v)) return toast('Fill in the keys first, then press Connect.', 'warn');
+      await call('dev_check', {kind: e.service, keys}).catch(x => { if (/refused|wrong|denied|401|403/i.test(String(x))) throw x; });
+      const n = (S.devs || []).filter(x => x.kind === e.service).length, a = await call('dev_save', {id: '', kind: e.service, name: n ? `${k.name} ${n + 1}` : k.name, keys});
+      await devUseIn(pid, a.id); ACCV.delete(e); did = {ok: true, text: `${a.name} is connected`}; }
+    else return;
+  } catch (x) { did = {ok: false, text: String(x?.message || x).slice(0, 300)}; }
+  acctDone(e, pid, did);
+}
+async function acctDone(e, pid, did) { await refresh(); e.did = {...did, at: Date.now()}; saveLog(pid); partsDraw(); if (did.ok && e.ai) call('svc_tell', {pid, kind: e.service}); }
 // a form the AI wants filled (Rust browser.rs `fill`): each empty field with what Pubbi knows, editable; ticked ones are filled after Fill in.
 // New answers can be remembered (details.rs). The ask lives in this app run only: after a restart the card is just its line.
 const FILLS = new Set(), FROM = {saved: 'Saved', git: 'From git', project: 'From the project', ai: "The AI's answer"};
@@ -296,6 +327,7 @@ function partRow(e) {
     const b = document.createElement('div'); b.className = 'pbody'; b.dataset.part = e.part; b.dataset.pid = cur; d.append(b);
     if (e.part === 'confirm' || e.part === 'connect' || e.part === 'fill' || e.part === 'judge') { b._e = e; b.addEventListener('click', ev => { const x = ev.target.closest('[data-do]'); if (!x || !ev.isTrusted) return; // a real press: a script's click is not trusted
       if (x.dataset.do === 'again') { delete e.did; partsDraw(); } else (e.part === 'connect' ? conPress(e, b.dataset.pid, x.dataset.do) : e.part === 'fill' ? fillPress(e, b.dataset.pid, x.dataset.do, x.dataset.ref) : e.part === 'judge' ? judgePress(e, x.dataset.do) : doPress(e, b.dataset.pid, x.dataset.what, x.dataset.do === 'alt')).finally(() => partFill(b)); });
+      if (e.part === 'connect') b.addEventListener('input', ev => { const k = ev.target.dataset.k; if (k) { if (!ACCV.has(e)) ACCV.set(e, {}); ACCV.get(e)[k] = ev.target.value; } });
       if (e.part === 'fill') { b.addEventListener('input', ev => fillInput(b, ev)); b.addEventListener('change', ev => fillInput(b, ev)); } }
     // the controls act on `mp` (the project Settings shows): make it this part's project before any of them runs
     for (const ev of ['pointerdown', 'click', 'change', 'focusin']) b.addEventListener(ev, () => mp = b.dataset.pid, true);

@@ -1025,3 +1025,4 @@ dialog.tview { background:var(--bg); backdrop-filter:none; -webkit-backdrop-filt
 
 /* .env keys grouped by first letter: a faded letter with a chevron; click folds the group */
 .kgrp > summary { display:flex; align-items:center; gap:6px; list-style:none; cursor:pointer; margin:10px 0 2px; color:var(--faint); font:700 var(--fs-sm)/1 var(--head); } .kgrp > summary::-webkit-details-marker { display:none; } .kgrp > summary:hover { color:var(--dim); } .kgrp > summary > .i { width:14px; height:14px; flex:none; transition:rotate .15s; } .kgrp[open] > summary > .i { rotate:90deg; } /* the chevron like the Connections cards' */
+.part .secf { display:grid; gap:8px; margin:6px 0; } .part .secf label { display:flex; flex-direction:column; gap:3px; } .part .secf small { display:flex; align-items:center; gap:4px; } .part .secf input { width:100%; } /* an account's keys typed in the chat */

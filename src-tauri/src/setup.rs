@@ -586,7 +586,12 @@ pub(crate) fn dev_save(st: St, id: String, kind: String, name: String, keys: Vec
 /// the same key in each, tied to it with SUPABASE_ORG_ID and named after it. This one takes its own organization (or the
 /// first); the others get connections of their own when they have none yet. → the new name of this one.
 pub(crate) fn supabase_orgs(st: &State, id: &str) -> R<Option<String>> {
-    let Some(key) = connect::vault_get(id, "SUPABASE_API_KEY") else { return Ok(None) };
+    // the old name moves to the new one once; a browser approval (OAuth) only ties this connection to its first organization
+    if connect::vault_get(id, "SUPABASE_API_KEY").is_none() {
+        if let Some(old) = connect::vault_get(id, "SUPABASE_ACCESS_TOKEN") { connect::vault_put(id, "SUPABASE_API_KEY", &old)?; connect::vault_put(id, "SUPABASE_ACCESS_TOKEN", "")?; }
+    }
+    let oauth = connect::vault_get(id, "SUPABASE_API_KEY").is_none();
+    let Some(key) = connect::vault_get(id, "SUPABASE_API_KEY").or_else(|| crate::oauth::token(id)) else { return Ok(None) };
     let orgs: Value = ureq::get("https://api.supabase.com/v1/organizations").timeout(std::time::Duration::from_secs(20)).set("Authorization", &format!("Bearer {key}")).call()
         .map_err(|e| match e { ureq::Error::Status(401 | 403, _) => "Supabase refused this key: make a new one".to_string(), e => e.to_string() })?
         .into_string().map_err(|e| e.to_string()).and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))?;
@@ -599,9 +604,10 @@ pub(crate) fn supabase_orgs(st: &State, id: &str) -> R<Option<String>> {
     let mut name = None;
     for (oid, oname) in &orgs {
         if *oid == mine {
-            dev_put(st, id.into(), "supabase".into(), oname.clone(), vec![("SUPABASE_API_KEY".into(), connect::KEPT.into()), ("SUPABASE_ORG_ID".into(), oid.clone())])?;
+            let keep = if oauth { vec![] } else { vec![("SUPABASE_API_KEY".into(), connect::KEPT.into())] };
+            dev_put(st, id.into(), "supabase".into(), oname.clone(), [keep, vec![("SUPABASE_ORG_ID".into(), oid.clone())]].concat())?;
             name = Some(oname.clone());
-        } else if !others.iter().any(|(_, o)| o.as_deref() == Some(oid.as_str())) {
+        } else if !oauth && !others.iter().any(|(_, o)| o.as_deref() == Some(oid.as_str())) {
             dev_put(st, String::new(), "supabase".into(), oname.clone(), vec![("SUPABASE_API_KEY".into(), key.clone()), ("SUPABASE_ORG_ID".into(), oid.clone())])?;
         }
     }

@@ -179,9 +179,11 @@ function sitePrompt() {
     + `(what's required by Google Play / App Store); ask me via the ask tool for the owner name, contact email and country if you can't find them. `
     + (s.host === 'directadmin' ? 'Pubbi uploads site/ itself (Deploy site/ under the Website service), so write no deploy script and do not deploy. Only if the pages can\'t live in site/: d' : 'D')
     + `eploy to ${h.name} via ${h.how}${h.keys.length ? `, with a deploy script that reads ${h.keys.join(', ')} from .env at run time (never print or commit them)` : ''}. `
-    + (s.host === 'directadmin' ? '' : `Tell me the deploy command so I can set it as the project's Deploy step.`);
+    + (s.host === 'directadmin' || P().build.deploy && P().build.deploy !== SITEDEP ? '' : `Write that deploy script as ${SITEDEP.split(' ')[1]} (Node, no new packages unless needed): Pubbi's Deploy step already runs it.`);
 }
-async function siteMake(up) { const text = (up ? `The website at https://${siteOf().domain}/ is already live: update it in site/ (keep what works, improve the rest); Pubbi deploys it afterwards.\n\n` : '') + sitePrompt(); if (await sure(`Ask Pubbi?\n\n${text}\n${estTok()}`)) sendNow(cur, {text, atts: []}); }
+const SITEDEP = 'node scripts/deploy-site.mjs'; // the Deploy step a made-for-you site script gets
+async function siteMake(up) { const s = siteOf(); if (s.host && s.host !== 'directadmin' && !P().build.deploy) { await setP({build: {...P().build, deploy: SITEDEP}}); await refresh(); }
+  const text = (up ? `The website at https://${siteOf().domain}/ is already live: update it in site/ (keep what works, improve the rest); Pubbi deploys it afterwards.\n\n` : '') + sitePrompt(); if (await sure(`Ask Pubbi?\n\n${text}\n${estTok()}`)) sendNow(cur, {text, atts: []}); }
 // the project's Apple Developer account card (Mac signing needs nothing else)
 const appleOf = (p = P()) => (S.devs || []).find(d => d.kind === 'apple' && (p?.devs || []).includes(d.id));
 // signed = the Apple card, or signing keys already in .env / on GitHub (set up before the card existed)

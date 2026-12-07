@@ -684,7 +684,7 @@ async function devFile(kind) {
 async function devSave(kind, id, use = '') {
   const name = $('dkName').value.trim(); if (!name) return $('dkMsg').textContent = 'Give it a name';
   try { const d = await call('dev_save', {id, kind, name, keys: DEVK[kind].keys.map(x => [x, $('dk-' + x).value])}); delete DEVKEYS[d.id]; $('dlg2').close(); await devSpread(d.id); await refresh();
-    if (use) devUseIn(use, d.id); else acctDraw(); }
+    if (use) { await devUseIn(use, d.id); const w = ACCWAIT[use]; if (w?.service === kind) { delete ACCWAIT[use]; acctDone(w, use, {ok: true, text: `${d.name} is connected`}); } } else acctDraw(); }
   catch (e) { $('dkMsg').textContent = e; }
 }
 // projects using the account get its new keys too: set up once, every project follows
