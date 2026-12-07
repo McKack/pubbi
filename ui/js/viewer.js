@@ -346,14 +346,15 @@ async function janitorNow() { const pid = cur; addEntry(pid, {kind: 'note', text
 function send(nodup) {
   let t = unpad($('prompt').value); const a = atts[cur] || [];
   if (!a.length && !editing[cur] && /^\s*!\s*\S/.test(t) && !t.includes('\n')) { $('prompt').value = ''; grow(); keepDraft(); return bangDo(cur, t.trim().slice(1).trim()); } // !command: runs here, as in Claude Code
-  if (!a.length && !editing[cur] && t.trim() && rulesDo(t.trim())) { $('prompt').value = ''; grow(); keepDraft(); return; } // rules first: asks about the app itself
+  if (!a.length && !editing[cur] && t.trim() && !/^\s*\/image\b/i.test(t) && rulesDo(t.trim())) { $('prompt').value = ''; grow(); keepDraft(); return; } // rules first: asks about the app itself
   // the same as an open task: held, the user picks (add it there, or new)
   const dx = !nodup && !a.length && !editing[cur] && !/^\s*\//.test(t) && t.trim().split(/\s+/).length >= 3 && !stepReply(cur, t) && dupOf(cur, t);
   if (dx) { $('prompt').value = ''; grow(); keepDraft(); return dupHold(cur, t, dx); }
   // a short ask the rules missed: the small model looks first (milliseconds), then it is sent as typed or offered as "did you mean…?"
   if (!nodup && !a.length && !editing[cur] && SENSE.st === 'ready' && !/^\s*\//.test(t) && !t.includes('\n') && t.trim().split(/\s+/).length <= 14 && !SGUARD.test(t) && !stepReply(cur, t)) {
     $('prompt').value = ''; grow(); keepDraft(); return senseAsk(cur, t); }
-  const ask = /^\s*\/ask\b/i.test(t); if (ask) t = t.replace(/^\s*\/ask\b\s*/i, ''); // #227 pill pads display-only; #320 /ask = forced question (QNOTE), never filed
+  const ask = /^\s*\/ask\b/i.test(t); if (ask) t = t.replace(/^\s*\/ask\b\s*/i, '');
+  const img = /^\s*\/image\b/i.test(t); if (img) t = t.replace(/^\s*\/image\b\s*/i, ''); // /image = a picture whatever is said (IMGNOTE), never filed // #227 pill pads display-only; #320 /ask = forced question (QNOTE), never filed
   if (!t.trim() && !a.length) return;
   if (!a.length && !editing[cur] && (/^\s*\/build\b/i.test(t) || BUILD_RE.test(t))) { $('prompt').value = ''; grow(); keepDraft(); return buildLocal(cur, (t.match(/^\s*\/build\s+(all|windows|linux|macos|ios|android)\b/i)?.[1] || '').toLowerCase()); }
   if (!a.length && !editing[cur] && /^\s*\/janitor\s*$/i.test(t)) { $('prompt').value = ''; grow(); keepDraft(); return janitorNow(); }
@@ -370,8 +371,8 @@ function send(nodup) {
   // No guessing here: everything goes to Rust task_do, which keeps a local copy of the ask and decides task / question /
   // remark / status (anything with an image is always a task). Only /ask, slash commands and one- or two-word replies skip it.
   const isQ = ask, slash = !a.length && /^\s*\/[\w:-]+/.test(t); // a /command goes to the CLI as typed: never wrapped, triaged or slipped into a running turn
-  const step = !a.length && !ed && !isQ ? stepReply(pid, t) : null;
-  const file = issueOn(pid) && !isQ && !step && !/^\s*\//.test(t) && (a.length || t.trim().split(/\s+/).length >= 3) && !FILED_RE.test(t) && !QNOTE_RE.test(t);
+  const step = !a.length && !ed && !isQ && !img ? stepReply(pid, t) : null;
+  const file = issueOn(pid) && !isQ && !img && !step && !/^\s*\//.test(t) && (a.length || t.trim().split(/\s+/).length >= 3) && !FILED_RE.test(t) && !QNOTE_RE.test(t);
   // #101: bubble shows now (⏱ while filing); the chain re-checks below
   // #103: queued (turn running) → bubble now too, ⏱ Queued; QB ties it to its queue item
   const hold = qWait(pid); /* #422 open questions (≠ auto_answer) → queued only, flushed once they're answered */ if (hold) toast('Queued: answer the open question first', 'info');
@@ -383,7 +384,7 @@ function send(nodup) {
     // One path: file first, then deliver (the bubble already shows). cls = not a task (question / remark / status): never filed
     const f = file ? await fileAsk(pid, t, a, fm.id) : 0, cls = typeof f === 'string' ? f : '', n = cls ? 0 : f;
     if (n) { opt.filed = n; saveLog(pid); if (pid === cur) drawAtp(); } // a task now: its row in the list replaces "Your ask" at once
-    const now = n && fileNow(pid, t, n), text = step ? t + STEPNOTE(step) : isQ || cls === 'question' ? t + QNOTE : cls === 'remark' ? t + RNOTE : cls === 'status' ? t + SNOTE : n ? t + filedNote(n, now, URGENT_RE.test(t))
+    const now = n && fileNow(pid, t, n), text = img ? t + IMGNOTE : step ? t + STEPNOTE(step) : isQ || cls === 'question' ? t + QNOTE : cls === 'remark' ? t + RNOTE : cls === 'status' ? t + SNOTE : n ? t + filedNote(n, now, URGENT_RE.test(t))
       : file ? t + UNFILED : t;
     const q = queue[pid] ||= [], qw = qWait(pid);
     const m = {text, atts: a, work: now ? n : 0};
