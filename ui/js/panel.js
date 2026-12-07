@@ -8,9 +8,10 @@ function tabDots() {
   if (tab === 'build' && !$('right').hidden && !RC()) delete BUILT[cur];
   if (SVCDOT[cur] === undefined && svcOf(p).length) svcCheck();
   const dot = {gh: busy[cur] && 'var(--accent)', build: builds[cur]?.busy ? 'var(--accent)' : BUILT[cur] && 'var(--ok)'};
-  document.querySelectorAll('#rtabs button[data-t]').forEach(b => { const c = dot[b.dataset.t];
+  document.querySelectorAll(':is(#rtabs, #rsw) button[data-t]').forEach(b => { const c = dot[b.dataset.t];
     if (c) { b.dataset.dot = b.dataset.t === 'build' && builds[cur]?.busy ? 'pulse' : ''; b.style.setProperty('--dotc', c); } else delete b.dataset.dot; });
-  const d = document.querySelector('#rtabs button[data-dot]'), m = $('rmenu'); if (d) { m.dataset.dot = d.dataset.dot; m.style.setProperty('--dotc', d.style.getPropertyValue('--dotc')); } else delete m.dataset.dot;
+  // the More button's dot only for what its menu holds (Tasks and Build show theirs on the switch)
+  const d = [...document.querySelectorAll('#rtabs button[data-dot]')].find(b => !RSW.includes(b.dataset.t)), m = $('rmenu'); if (d) { m.dataset.dot = d.dataset.dot; m.style.setProperty('--dotc', d.style.getPropertyValue('--dotc')); } else delete m.dataset.dot;
 }
 function rightTab(t) { tab = UI.tab = t; try { localStorage.ui = JSON.stringify(UI); } catch {} drawRight(); } // restored at start (UI.tab)
 /* #114 tab right-click: Refresh = drop that tab's caches + redraw (opens the tab), Settings… = related page if any */
@@ -80,7 +81,7 @@ $('rmenu').oncontextmenu = e => { e.preventDefault(); if (cur && !RC()) menuAt($
 const RSW = ['gh', 'build', 'agents']; // in the header switch, so not in the menu
 const ptabsOn = () => document.querySelectorAll('#rsw button').forEach(b => b.classList.toggle('on', b.dataset.t === (RC() ? 'none' : tab)));
 const panelItems = () => !cur ? [{label: 'Settings', icon: 'gear', run: () => openSettings()}] : [...[...$('rtabs').children].filter(b => !RSW.includes(b.dataset.t)).map(b => b.tagName !== 'BUTTON' ? '-' : {label: b.textContent.trim(), icon: b.querySelector('use').getAttribute('href').slice(3), check: b.classList.contains('on'),
-  hint: b.dataset.t === 'build' && gbuilds().length ? $('rmenu').dataset.bt : '', run: () => barR(b.dataset.t)}), '-', {label: 'Settings', icon: 'gear', run: () => openSettings()}];
+  hint: b.dataset.t === 'build' && gbuilds().length ? $('rmenu').dataset.bt : 'dot' in b.dataset ? 'Something new' : '', run: () => barR(b.dataset.t)}), '-', {label: 'Settings', icon: 'gear', run: () => openSettings()}];
 // #586 no build steps yet: the AI reads the project's files (buildAi, settings.js), or the user types them in; no guessing
 const MAC = {}; // pid → ships for macOS (ships_mac), once per app run
 function guessHtml() { const s = BAI[cur];
