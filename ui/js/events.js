@@ -55,7 +55,8 @@ T.event.listen('clauracle', ({payload: {event, data: d}}) => { EVPID = d?.pid ||
   ask: () => addEntry(d.pid, {kind: 'ask', ...d}),
   fillask: () => { FILLS.add(d.id); addEntry(d.pid, {kind: 'part', part: 'fill', text: `May I fill in the form on ${d.site}?`, ask: d}); if (d.pid === cur) toEnd(true); }, // the AI's browser `fill`: the user says yes per field
   react: () => rxFrom(d.pid, d.emoji),
-  part: () => { addEntry(d.pid, {kind: 'part', part: d.part, text: d.text, ...d.part === 'confirm' && {action: d.action, service: d.service}, ...d.part === 'connect' && {service: d.service, ai: 1}, ...d.part === 'next' && {steps: d.steps}}); if (d.part === 'connect') yourStep(d.pid, 'connect ' + d.service); },
+  envchanged: () => { delete SVCDOT[d.pid]; if (d.pid === cur && (tab === 'svc' && !RC() || $('svcBox'))) drawServices(); }, // .env or a connection changed: the Accounts tab shows it at once
+  part: () => { addEntry(d.pid, {kind: 'part', part: d.part, text: d.text, ...d.part === 'confirm' && {action: d.action, service: d.service}, ...d.part === 'connect' && {service: d.service, ai: 1}, ...d.part === 'next' && {steps: d.steps}, ...d.part === 'secret' && {key: d.key, file: d.file}}); if (d.part === 'secret' && d.pid === cur) toEnd(true); if (d.part === 'connect') yourStep(d.pid, 'connect ' + d.service); },
   svccon: () => { if (d.done) { delete CON[d.pid]; CONI = {}; for (const k in DEVKEYS) delete DEVKEYS[k]; } else if (CON[d.pid]) Object.assign(CON[d.pid], {step: d.step, have: d.have}); partsDraw(); },
   usage: () => { S.usage[d.account] = d.usage; if (P()) drawChrome(); },
   commands: () => { if (Array.isArray(d.agents)) { agSkillOff(d.pid, CCAGS[d.pid], d.agents); CCAGS[d.pid] = d.agents = d.agents.filter(a => !AGHIDE.test(a.name)); try { localStorage.ccags = JSON.stringify(CCAGS); localStorage.removeItem('ccag'); } catch {} }

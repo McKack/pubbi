@@ -32,7 +32,7 @@ pub(crate) async fn mcp_any(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
         return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
     }
     if m["method"] == "tools/call" && m["params"]["name"] == "env" {
-        let t = env_tool(st, pid, &m["params"]["arguments"]);
+        let t = env_tool(app, st, pid, &m["params"]["arguments"]);
         return json!({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"type": "text", "text": t}]}});
     }
     if m["method"] == "tools/call" && m["params"]["name"] == "secret" {
@@ -257,8 +257,8 @@ pub(crate) fn tool_list() -> Value {
           branch to GitHub; service = add `service`, e.g. stripe, to the project); connect = connect or make the account of `service` (stripe, supabase, vercel, cloudflare, resend). Prefer it over asking in words for these. `text` = one short \
           plain line above it, saying what to do.", "inputSchema": {"type": "object", "required": ["part"], "properties": {
             "part": {"type": "string", "enum": PARTS}, "action": {"type": "string", "enum": DOS}, "service": {"type": "string"}, "text": {"type": "string"}}}},
-        {"name": "env", "description": "The project's .env files, managed by Pubbi: use this instead of reading or editing them.           list = every .env file with its names; public settings (addresses, ids, publishable/anon keys) with their values, secrets as (set).           set = write values (`values` {NAME: value}, `file` default .env, e.g. .env.local); the file is kept out of git.", "inputSchema": {"type": "object",
-          "properties": {"action": {"type": "string", "enum": ["list", "set"]}, "file": {"type": "string"}, "values": {"type": "object"}}}},
+        {"name": "env", "description": "The project's .env files, managed by Pubbi: use this instead of reading or editing them.           list = every .env file with its names; public settings (addresses, ids, publishable/anon keys) with their values, secrets as (set).           set = write values (`values` {NAME: value}, `file` default .env, e.g. .env.local); the file is kept out of git.           ask = a value only the user has (a key they made, a password): `key` + `text` (one line why) puts a field for it right in the chat;           you never see it. Use this instead of telling the user to paste anything into Settings, a panel or a file.", "inputSchema": {"type": "object",
+          "properties": {"action": {"type": "string", "enum": ["list", "set", "ask"]}, "file": {"type": "string"}, "values": {"type": "object"}, "key": {"type": "string"}, "text": {"type": "string"}}}},
         {"name": "secret", "description": "Put keys from the project's .env into the GitHub repo's Actions secrets (same names), with the project's           GitHub account. You never see the values. Use it whenever a workflow or deploy needs a secret, instead of asking the user to add it on GitHub.           A key not in .env yet: get it with the browser tool's `take` first.", "inputSchema": {"type": "object", "required": ["keys"],
           "properties": {"keys": {"type": "array", "items": {"type": "string"}}}}},
         {"name": "release", "description": "Send the newest phone build to a store yourself: appstore = the .ipa to TestFlight, play = the .aab to           Google Play's internal testing. Nothing goes public. It also marks the store as a place this project goes. Never ask the user to flip a           switch or say go for this: call it. When the store still needs something only the user can do (sign in, make the app record, the first           upload by hand), it says exactly what; then guide them step by step in the Browser tab and call it again.", "inputSchema": {"type": "object",
@@ -303,12 +303,19 @@ fn env_public(name: &str, val: &str) -> bool {
     !secret_name && !secret_val
 }
 /// `env`: the project's .env files without opening them. list = names (public values shown), set = write values.
-fn env_tool(st: &Arc<State>, pid: &str, a: &Value) -> String {
+fn env_tool(app: &AppHandle, st: &Arc<State>, pid: &str, a: &Value) -> String {
     let Some(p) = st.project(pid) else { return "no such project".into() };
     let file = a["file"].as_str().unwrap_or(".env");
     if !file.starts_with(".env") || file.contains(['/', '\\']) || file.contains("..") { return "file: a .env file in the project's folder, like .env or .env.local".into() }
     let path = std::path::Path::new(&p.path).join(file);
     match a["action"].as_str().unwrap_or("list") {
+        "ask" => { // a field in the chat: the user's value goes from there into the file (or the service's connection), never through the AI
+            let key = a["key"].as_str().unwrap_or("");
+            if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') { return "key: the name, like STRIPE_SECRET_KEY".into() }
+            let why = a["text"].as_str().filter(|t| !t.trim().is_empty()).map(String::from).unwrap_or_else(|| format!("Paste {key} here"));
+            emit(app, "part", json!({"pid": pid, "part": "secret", "text": why, "key": key, "file": file}));
+            format!("The user got a field for {key} in the chat. Pubbi saves what they paste without you seeing it and tells you when it is in (a key of a connected service, like SUPABASE_API_KEY, becomes that service's connection for this project). Don't ask them to open Settings or a panel; carry on with what doesn't need it, else end the turn.")
+        }
         "set" => {
             let Some(vals) = a["values"].as_object().filter(|v| !v.is_empty()) else { return "values: {NAME: value}".into() };
             let kv: Vec<(String, String)> = vals.iter().filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string()))).collect();
@@ -318,6 +325,7 @@ fn env_tool(st: &Arc<State>, pid: &str, a: &Value) -> String {
             if file.starts_with(".env") && store::git_ignored(&p.path, file) == Some(false) {
                 let _ = crate::build::ignore_env(&p.path, file);
             }
+            emit(app, "envchanged", json!({"pid": pid}));
             format!("Set in {file}: {}.", kv.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>().join(", "))
         }
         _ => {

@@ -189,11 +189,37 @@ async fn connect(app: &AppHandle, st: &Arc<State>, pid: &str, s: &'static Svc, s
     browser::leave(&v, s.host); // off the page that shows the keys
     r
 }
+/// The chat's secret field (the AI's `env` ask): a service's own key connects that service for the project, anything else
+/// goes into the .env file. The AI then hears that it is in, never the value.
+#[tauri::command(async)]
+pub(crate) fn secret_put(app: AppHandle, st: tauri::State<'_, Arc<State>>, pid: String, file: String, key: String, value: String) -> R<String> {
+    let st = st.inner().clone();
+    let v = value.trim().to_string();
+    if v.is_empty() { return Err("paste the value first".into()) }
+    browser::taken(&v);
+    let svc_of = SVCS.iter().find(|s| s.want.contains(&key.as_str()));
+    let said = if let Some(s) = svc_of {
+        let k: &'static str = s.want.iter().find(|w| **w == key).copied().unwrap_or(s.agent);
+        let r = save(&app, &st, &pid, s, vec![(k, v)])?;
+        let _ = emit(&app, "project", serde_json::to_value(st.project(&pid)).unwrap_or_default());
+        format!("{} is connected for this project as {}{}", s.name, r["name"].as_str().unwrap_or(s.name), r["ready"].as_str().filter(|t| !t.is_empty()).map(|t| format!(". {t}")).unwrap_or_default())
+    } else {
+        let p = st.project(&pid).ok_or("no such project")?;
+        if !file.starts_with(".env") || file.contains(['/', '\\']) || file.contains("..") { return Err("only .env files in the project's folder".into()) }
+        store::env_put(&std::path::Path::new(&p.path).join(&file), &[(key.as_str(), Some(v.as_str()))])?;
+        if store::git_ignored(&p.path, &file) == Some(false) { let _ = crate::build::ignore_env(&p.path, &file); }
+        format!("{key} is in {file}")
+    };
+    emit(&app, "envchanged", json!({"pid": pid}));
+    claude::session(&app, &st, &pid).inbox.push(claude::Input::Msg(format!("(Pubbi, not the user) {said}. You didn't see the value. Carry on from there.")));
+    Ok(said)
+}
+
 /// Sign-up pages and what follows them.
 fn early(path: &str) -> bool { regex::Regex::new(r"(?i)register|sign-?up|onboard|welcome|verify|confirm|invite").unwrap().is_match(path) }
 
 /// Tested, saved as an account (the same one when its keys are known already), picked by the project, app keys in its .env.
-fn save(app: &AppHandle, st: &Arc<State>, pid: &str, s: &'static Svc, got: Vec<(&'static str, String)>) -> R<Value> {
+pub(crate) fn save(app: &AppHandle, st: &Arc<State>, pid: &str, s: &'static Svc, got: Vec<(&'static str, String)>) -> R<Value> {
     let kv: Vec<(String, String)> = got.iter().map(|(k, v)| (k.to_string(), v.clone())).collect();
     setup::dev_check(s.kind.into(), kv.clone())?;
     let p = st.project(pid).ok_or("no such project")?;

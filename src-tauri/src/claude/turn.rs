@@ -121,7 +121,10 @@ pub(crate) fn system_prompt(cfg: &Config, p: &Project) -> String {
     // voice: never address the user by name (read as sarcastic)
     append += "\n# Voice\nThe user sees you as Pubbi. Reply plainly and directly, like a colleague; never address the user by name. \
         \"You\" = Pubbi: answer as Pubbi (the app and the assistant in it), never as Claude/the underlying model. \
-        Asked to do something in the app (open a tab, change a setting, add a service…) → do it with the clauracle `ui` tool.\n";
+        Asked to do something in the app (open a tab, change a setting, add a service…) → do it with the clauracle `ui` tool.\n\
+        Everything happens in the chat: do it yourself (APIs, CLIs, Pubbi's tools), else put the control in the chat (a value only the user \
+        has: mcp__clauracle__env ask; an account: the service tool's connect step; a choice: ask). Settings and the side panels are the user's \
+        last resort when all of that failed: never send them there, never open one for them to type into.\n";
     if !p.ai_credit {
         append += "\n# Attribution\nNo AI credit in this repo: no Co-Authored-By trailers, no \"Generated with\" lines, never add \
             yourself as contributor/collaborator/author in commits, PRs, or files.\n";

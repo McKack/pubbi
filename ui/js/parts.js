@@ -282,6 +282,8 @@ function partHtml(k, pid) { const p = P(pid), f = PARTS[k]?.[1]; if (!p || !f) r
 // a live part in the chat and no settings window: a change made there redraws it instead of opening Settings
 const inPart = () => !$('onb') && !$('dlg').open && !!$('log').querySelector('.part .pbody');
 function partRow(e) {
+  if (e.part === 'secret') { const d = document.createElement('div'); d.className = 'msg claude part secp'; d.innerHTML = secHtml(e); d._e = e; d.dataset.pid = cur;
+    d.onclick = ev => { if (ev.isTrusted && ev.target.closest('[data-do=save]')) secSave(d); }; d.onkeydown = ev => { if (ev.key === 'Enter' && ev.target.matches('input')) secSave(d); }; return chatRow('claude', d, e.ts); }
   if (e.part === 'next') { const d = document.createElement('div'); d.className = 'msg claude part nextp'; d.innerHTML = nextHtml(e); d._e = e; d.dataset.pid = cur; d.onclick = ev => nextPress(d, ev); return chatRow('claude', d, e.ts); }
   if (e.part === 'preview') { const d = document.createElement('div'); d.className = 'msg claude part pv';
     if (webSimple()) { if (PVSIDE) d.innerHTML = `<div class="ptext">The preview is open beside the chat.</div><button class="btn sm" onclick="prevSideSet(false)">${icon('wrest')}Put it back here</button>`; else if (PVFLOAT) d.innerHTML = `<div class="ptext">The preview floats over the app.</div><button class="btn sm" onclick="prevFloat(false)">${icon('wrest')}Put it back here</button>`; else d.append(PVBOX); if (PVBOX.dataset.pid !== cur) { PVBOX.dataset.pid = cur; PVBOX.replaceChildren(); requestAnimationFrame(drawWeb); } } // one box, moved along
@@ -302,6 +304,14 @@ function partRow(e) {
   return chatRow('claude', d, e.ts);
 }
 // the AI's `next`: its open steps as buttons, each started now or put on the task list in one press
+// the AI's `env` ask: a field right in the chat; the value goes from here to Rust (secret_put), never into the chat log or to the AI
+const secHtml = e => `<div class="ptext">${esc(e.text || 'Paste ' + e.key)}</div>` + (e.did ? `<div class="row">${icon('check')}<span class="grow">${esc(e.did)}</span></div>`
+  : e.old ? '<small class="dim">This ask ended. Ask the AI again if it still needs the value.</small>'
+  : `<label class="dim mono" style="font-size:var(--fs-sm)">${esc(e.key)}</label><div class="row"><input type="password" class="grow mono" autocomplete="off" spellcheck="false" placeholder="Paste it here"><button class="btn primary" data-do="save">${icon('key')}Save</button></div><small class="dim">Pubbi keeps it; the AI never sees it.</small>`);
+async function secSave(d) { const e = d._e, i = d.querySelector('input'), b = d.querySelector('[data-do=save]'); if (!i?.value.trim() || b.disabled) return;
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>Saving…';
+  try { e.did = await call('secret_put', {pid: d.dataset.pid, file: e.file || '.env', key: e.key, value: i.value}); i.value = ''; saveLog(d.dataset.pid); d.innerHTML = secHtml(e); await refresh(); toast(e.did + '.', 'ok'); }
+  catch (er) { b.disabled = false; b.innerHTML = icon('key') + 'Save'; toast(String(er), 'err'); } }
 const nextHtml = e => `<div class="ptext">Next steps</div>${(e.steps || []).map((x, k) => { const g = e.got?.[k];
   return `<div class="nrow"><span class="grow"><b>${esc(x.label)}</b>${g ? `<small class="dim">${icon('check')}${esc(g)}</small>` : ''}</span>${g ? '' : `<button class="btn sm${k ? '' : ' primary'}" data-k="${k}" data-do="now" data-tip="Start this step now">${icon('play')}Do it now</button><button class="btn sm" data-k="${k}" data-do="task" data-tip="Put it on the task list for later">${icon('plus')}Add as task</button>`}</div>`; }).join('')}`;
 async function nextPress(d, ev) { const b = ev.target.closest('[data-do]'), e = d._e, pid = d.dataset.pid; if (!b || !ev.isTrusted || !e) return; const k = +b.dataset.k, x = e.steps[k]; if (!x || e.got?.[k]) return;
