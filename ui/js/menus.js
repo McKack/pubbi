@@ -251,7 +251,7 @@ function goHome() { cur = null; simLay(); layout(); drawSide(); $('branch').hidd
 function projMenu(q) { const b = $('pname'), l = recent().filter(p => p.name.toLowerCase().includes((q || '').toLowerCase())); if (q != null) MENU_T = 0;
   const say = p => busy[p.id] ? 'Working' : p.questions.length ? `${p.questions.length} question${p.questions.length > 1 ? 's' : ''} for you` : p.ready ? 'Ready to continue' : p.shared ? `${p.owner}'s` : '';
   menuAt(b, [...(S.projects.length > 8 ? [{search: 'Find a project', value: q || '', input: projMenu}, '-'] : []), ...(l.length ? l.map(p => ({label: p.name, hint: say(p), check: p.id === cur, run: () => p.id !== cur && openProject(p.id)})) : [{title: q ? 'No match' : 'No projects yet'}]),
-    '-', ...addItems(), '-', ...(cur ? [{icon: 'gear', label: `Settings of ${P().name}`, run: () => openManager(cur)}] : []), {icon: 'bell', label: 'Notifications', hint: NUNREAD ? NUNREAD + ' new' : '', run: () => botBell() || gCard(b, 'notes')} /* Pubbi's list is the one; the card only while he's hidden */, {icon: 'home', label: 'All projects', run: goHome}]);
+    '-', ...addItems(), '-', ...(cur ? [{icon: 'gear', label: `Settings of ${P().name}`, run: () => openManager(cur)}] : []), {icon: 'bell', label: 'Notifications', hint: NUNREAD ? NUNREAD + ' new' : '', run: () => gCard($('gbell').hidden ? b : $('gbell'), 'notes')} /* the bell's list: everything */, {icon: 'home', label: 'All projects', run: goHome}]);
   const s = document.querySelector('.menu .msearch'); if (s) { s.focus({preventScroll: true}); s.setSelectionRange(s.value.length, s.value.length); } }
 async function install(what, btn) {
   btn.disabled = true; btn.textContent = 'Installing…';

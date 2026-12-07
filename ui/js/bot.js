@@ -79,15 +79,15 @@ const botKeys = held => '<rect x="38" y="168" width="176" height="54" rx="15" fi
 function botDraw(t) {
   // in the page (pvPub) he works the browser or points, never shows news; the chat keeps a dashed outline of him meanwhile
   const pg = $('botrow').classList.contains('inpage'), mood = pg ? (BOTYOURS > Date.now() ? 'Yours' : 'Browsing') : BOTM; // pointing outranks news there
-  const m = BOTMOOD[mood], [gy, gt, gl, gr] = m.f(t * .7), bell = !pg && NUNREAD > 0 && !BOTLIST, held = bell && !m.keys && !m.pad && !m.sweat, goal = [gy, gt, ...(held ? [36, 40 - Math.abs(botSin(t * 5)) * 7 * Math.max(0, botSin(t * 1.1))] : gl), ...gr, held ? 1 : m.h?.[0] || 0, m.h?.[1] || 0], still = !LOOK.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const m = BOTMOOD[mood], [gy, gt, gl, gr] = m.f(t * .7), bell = !pg && NURG() > 0 && !BOTLIST, held = bell && !m.keys && !m.pad && !m.sweat, goal = [gy, gt, ...(held ? [36, 40 - Math.abs(botSin(t * 5)) * 7 * Math.max(0, botSin(t * 1.1))] : gl), ...gr, held ? 1 : m.h?.[0] || 0, m.h?.[1] || 0], still = !LOOK.motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
   BOTP = BOTP && !still ? BOTP.map((v, i) => v + (goal[i] - v) * (m.keys ? .5 : .25)) : goal;
   const [y, tilt, lx, ly, rx, ry, hl, hr] = BOTP, poke = BOTPOKE > t, prop = m.keys || m.pad, dy = prop ? 0 : y, look = pg ? [6, m.mouse ? 2 : 0] /* toward the page he works on: it's on his right */ : m.zz ? [0, 2] : m.sweat ? [botSin(t * 2.3) > 0 ? 6 : -6, 1] : prop ? [BOTLOOK[0] * .25, 2] : BOTLOOK, sq = poke ? 1 - .22 * Math.cos((.9 - BOTPOKE + t) * 14) * Math.exp(-(.9 - BOTPOKE + t) * 4) : 1 /* clicked: flat at once, then wobbles back */;
   const hand = (x, yy, n, p) => n < .05 ? '' : `<g transform="translate(${x.toFixed(1)} ${yy.toFixed(1)}) scale(${n.toFixed(2)})" class="bh">${p === 'up' ? '<path d="M-1 -10V-27a8.5 8.5 0 0 1 17 0V-10Z" transform="rotate(14)"/>' : p ? '<path d="M0 -20h24a7 7 0 0 1 0 14H0Z"/>' : ''}<circle r="20"/></g>`;
   const eye = t < BOTBLINK && m.eye !== 'happy' ? 'closed' : m.eye, STAR = 'M0 -13Q2 -2 13 0Q2 2 0 13Q-2 2 -13 0Q-2 -2 0 -13Z';
   // news: his left hand up, finger raised for attention; red dots (the count) rise from the fingertip like bubbles and fade
-  const num = (x, yy) => `<circle cx="${x}" cy="${yy}" r="26" fill="#e5484d"/><text x="${x}" y="${yy + 10}" text-anchor="middle" font-size="28" font-weight="800" fill="#fff">${NUNREAD > 9 ? '9+' : NUNREAD}</text>`;
+  const num = (x, yy) => `<circle cx="${x}" cy="${yy}" r="26" fill="#e5484d"/><text x="${x}" y="${yy + 10}" text-anchor="middle" font-size="28" font-weight="800" fill="#fff">${NURG() > 9 ? '9+' : NURG()}</text>`;
   const bub = (x, yy) => { const q = still ? .3 : (t % 4.5) / 2.8; if (q > 1) return ''; const a = q < .12 ? q / .12 : 1 - ((q - .12) / .88) ** 1.6, r = 25 + q * 5, bx = x + botSin(q * 7) * 9 * q, by2 = yy - 24 - q * 56; // one dot at a time, every 4.5 s
-    return `<g opacity="${a.toFixed(2)}"><circle cx="${bx.toFixed(1)}" cy="${by2.toFixed(1)}" r="${r.toFixed(1)}" fill="#e5484d"/><text x="${bx.toFixed(1)}" y="${(by2 + r * .38).toFixed(1)}" text-anchor="middle" font-size="${(r * 1.1).toFixed(1)}" font-weight="800" fill="#fff">${NUNREAD > 9 ? '9+' : NUNREAD}</text></g>`; };
+    return `<g opacity="${a.toFixed(2)}"><circle cx="${bx.toFixed(1)}" cy="${by2.toFixed(1)}" r="${r.toFixed(1)}" fill="#e5484d"/><text x="${bx.toFixed(1)}" y="${(by2 + r * .38).toFixed(1)}" text-anchor="middle" font-size="${(r * 1.1).toFixed(1)}" font-weight="800" fill="#fff">${NURG() > 9 ? '9+' : NURG()}</text></g>`; };
   // he turns toward what he looks at (cursor: up to ±63°), nods with it; dips and leans into a fast turn, then springs back
   const lk = !pg && /^(Thinking|Working|Noting|Speaking|Listening)$/.test(mood) ? .3 : 1 /* busy: a glance at you, not a chase */, S = botMove(t, BOTYAW0 + look[0] * lk * (look[0] > 0 ? 4.5 : 9) /* he rests turned right: half as far that way */, -look[1] * lk * 3.5, still), by = y + S.dip, sy = sq * (1 - S.dip * .007), lean = tilt + Math.max(-7, Math.min(7, S.vy * .012));
   const el = botEl(), body = botBlob(poke ? t * 5 : t, poke ? 6 : m.keys || m.pad || m.sweat || mood === 'Thinking' ? 5 : 1), clip = 'bc-' + el.id;
@@ -121,7 +121,7 @@ function pvPub(force) {
   if (!on) { if (PUBPID) { call('web_pub', {pid: PUBPID, s: null}).catch(() => {}); PUBPID = ''; PUBSVG = PUBCSS = ''; PUBTXT = null; } return; }
   if (!force && now - PUBAT < 33) return; PUBAT = now;
   const cs = getComputedStyle($('botsvg')), v = n => cs.getPropertyValue(n).trim(), bb = $('botbub'); // his colours live on the chat, not the root
-  const css = `.bb,.bh{fill:${v('--pbody')}}.bs{fill:${v('--pubbi')}}.be{fill:${v('--peye')}}.bl{fill:none;stroke:${v('--peye')};stroke-width:11;stroke-linecap:round}svg{color:${v('--text')}}text{font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif}.bub{background:${v('--card')};color:${v('--text')};border-color:${v('--line')}}`;
+  const css = `.bb{fill:${v('--pbody')}}.bh{fill:color-mix(in srgb,${v('--pbody')} 84%,#000)}.bs{fill:${v('--pubbi')}}.be{fill:${v('--peye')}}.bl{fill:none;stroke:${v('--peye')};stroke-width:11;stroke-linecap:round}svg{color:${v('--text')}}text{font-family:"Nunito Sans","Segoe UI",system-ui,sans-serif}.bub{background:${v('--card')};color:${v('--text')};border-color:${v('--line')}}`;
   const svg = PUBDRAW, txt = bb.classList.contains('off') || BOTLIST || BOTN.length ? '' : /* news stays in the chat */ $('bottext').innerText.trim().slice(0, 400), s = {};
   if (svg !== PUBSVG || PUBPID !== cur) s.svg = PUBSVG = svg;
   if (txt !== PUBTXT || PUBPID !== cur) { s.text = PUBTXT = txt; s.cloud = bb.classList.contains('cloud'); }
@@ -202,7 +202,7 @@ let BOTNEW = [], BOTOLD = 0, BOTCLR = '';
 function botNotes() {
   const head = `<div class="row bnh"><b class="grow">Notifications</b><button class="ib${snoozed() ? ' on' : ''}" title="${snoozed() ? 'Snoozed: change or end it' : 'Snooze: no popups for a while'}" aria-label="Snooze" data-b="snz">${icon(snoozed() ? 'bell-off' : 'clock')}</button><button class="ib" title="Close" data-b="x">${icon('x')}</button></div>`
     + (snoozed() ? `<div class="row dim bsnz">${icon('bell-off')}<span class="grow">Snoozed${S.notify.snooze < 9e9 ? ' until ' + new Date(S.notify.snooze * 1000).toLocaleString([], {weekday: 'short', hour: '2-digit', minute: '2-digit'}) : ''}: they wait here, no popups.</span></div>` : '');
-  const fresh = BOTLIST ? BOTNEW.filter(n => NOTES.includes(n)) : BOTN.slice(0, 3), old = BOTLIST ? NOTES.filter(n => !fresh.includes(n)) : [], more = BOTLIST ? 0 : BOTN.length - fresh.length;
+  const fresh = BOTLIST ? BOTNEW.filter(n => NOTES.includes(n)) : BOTN.slice(0, 3), old = BOTLIST ? NOTES.filter(n => urgent(n) && !fresh.includes(n)) : [], more = BOTLIST ? 0 : BOTN.length - fresh.length;
   const show = [...fresh, ...old.slice(0, BOTOLD)]; window.BOTSHOW = show;
   if (!BOTLIST && !fresh.length) return '<b>All caught up.</b> I tell you when something comes in.';
   const row = (n, i) => { const [ic, c] = TOASTK[n.kind] || TOASTK.info, go = n.act || n.go || n.pid && n.pid !== cur && P(n.pid);
@@ -210,7 +210,7 @@ function botNotes() {
   const left = old.length - BOTOLD;
   return (BOTLIST ? head : '') + (BOTLIST && !fresh.length ? `<div class="bn dim"><span>${icon('check')}</span><span class="grow">${BOTCLR || 'Nothing new.'}</span></div>` : '') + `<div class="bnl">${fresh.map(row).join('')}${BOTOLD && old.length ? '<div class="bnold">Seen before</div>' + old.slice(0, BOTOLD).map((n, k) => row(n, fresh.length + k)).join('') : ''}</div>`
     + (() => { const opt = (left > 0 ? `<button class="btn ghost sm bnopt" data-b="old">Older ones… (${left})</button>` : '') + (more > 0 ? `<button class="btn ghost sm bnopt" data-b="list">${more} more…</button>` : '')
-        + (BOTLIST && NOTES.length ? `<button class="btn ghost sm bnopt" data-b="clr">${icon('trash')}Clear all</button>` : '');
+        + (BOTLIST ? `<button class="btn ghost sm bnopt" data-b="all">${icon('bell')}All notifications</button>` : '');
       return opt ? `<div class="bnfoot">${opt}</div>` : ''; })(); } // optional actions: one row, pushed right, faded accent
 function botText() { const sim = document.body.classList.contains('simple');
   if (BOTM === 'News') return botNotes();
@@ -260,7 +260,7 @@ function botTick() {
   // beside the preview (the narrow chat column) every bubble floats over the log: a notice never pushes the chat either
   const float = BOTLIST || PVSIDE && !!h, bb = $('botbub'); bb.classList.toggle('float', float);
   // position just past Pubbi (an SVG, so no offsetLeft/Width: measure with rects) and low, tail by his head, but out of the chat flow
-  if (float) { const sr = $('botsvg').getBoundingClientRect(), rr = $('botrow').getBoundingClientRect(); const left = Math.round(sr.right - rr.left + 10); bb.style.left = left + 'px'; bb.style.maxWidth = `min(560px, calc(100% - ${left + 12}px))`; /* never past the column's edge */ bb.style.bottom = $('botrow').classList.contains('onpv') ? 'calc(var(--pvy, 40px) + 16px)' : '24px'; }
+  if (float) { const sr = $('botsvg').getBoundingClientRect(), rr = $('botrow').getBoundingClientRect(); const left = Math.round(sr.right - rr.left + (th ? 22 : 10)); /* a thought's little clouds start clear of his mouth */ bb.style.left = left + 'px'; bb.style.maxWidth = `min(560px, calc(100% - ${left + 12}px))`; /* never past the column's edge */ bb.style.bottom = $('botrow').classList.contains('onpv') ? 'calc(var(--pvy, 40px) + 16px)' : '24px'; }
   else { bb.style.left = bb.style.bottom = bb.style.maxWidth = ''; }
   botOutline();
 }
@@ -272,14 +272,15 @@ function botSay(n, ms) { botTick(); if (!botVisible()) return false;
   const o = BOTN.findIndex(x => x.text === n.text); if (o >= 0) BOTN.splice(o, 1);
   BOTN.unshift(Object.assign(n, {end: Date.now() + ms})); BOTN.length = Math.min(BOTN.length, 12); n.seen = 0; botTick(); return true; }
 // his bell, or he himself while it lists: false = he can't be seen
-function botBell() { if (!botVisible()) return false; BOTLIST = !BOTLIST; BOTOLD = 0; BOTCLR = ''; BOTNEW = BOTLIST ? NOTES.filter(n => !n.seen) : []; BOTN.length = 0; if (BOTLIST) { NUNREAD = 0; NOTES.forEach(n => n.seen = 1); notesSave(); drawGbar(); } botTick(); return true; }
+function botBell() { if (!botVisible()) return false; BOTLIST = !BOTLIST; BOTOLD = 0; BOTCLR = ''; BOTNEW = BOTLIST ? NOTES.filter(n => !n.seen && urgent(n)) : []; BOTN.length = 0; if (BOTLIST) { BOTNEW.forEach(n => n.seen = 1); nRecount(); } botTick(); return true; }
 $('botrow').addEventListener('click', e => { const b = e.target.closest('[data-b]')?.dataset.b;
-  if (!b) { if (e.target.closest('#botsvg')) { if (NUNREAD || BOTLIST) return botBell(); BOTPOKE = performance.now() / 1e3 + .9; BOTS.shake = BOTPOKE + .25; BOTSEEN = Date.now(); } return; }
+  if (!b) { if (e.target.closest('#botsvg')) { if (!BOTLIST && P()?.questions?.length) { BOTN.length = 0; hiddenQs[cur] = false; qsOpen[cur] = true; drawLog(); requestAnimationFrame(() => seeEl($('log').querySelector('.card.qpin'))); return botTick(); }
+    if (NURG() || BOTLIST) return botBell(); BOTPOKE = performance.now() / 1e3 + .9; BOTS.shake = BOTPOKE + .25; BOTSEEN = Date.now(); } return; }
   if (b[0] === 'e') { const e = botTrouble(); if (e) b === 'efix' ? fixGo(fixOf(e.text).url) : b === 'eshow' ? textView('What happened', e.text) : (e.seen = 1, BOTERR = 0, saveLog(cur)); return botTick(); }
-  if (b === 'x') BOTLIST = false; else if (b === 'old') BOTOLD += 10; else if (b === 'list') return botBell(); else if (b === 'snz') return snoozeMenu(e.target.closest('[data-b]'));
+  if (b === 'x') BOTLIST = false; else if (b === 'old') BOTOLD += 10; else if (b === 'list') return botBell(); else if (b === 'all') { BOTLIST = false; botTick(); return gCard($('gbell'), 'notes'); } else if (b === 'snz') return snoozeMenu(e.target.closest('[data-b]'));
   else if (b === 'clr') { const n = NOTES.length; NOTES = []; BOTN.length = 0; notesSave(); drawGbar(); BOTNEW = []; BOTOLD = 0; BOTCLR = `Cleared ${n} notification${n === 1 ? '' : 's'}.`; } // said in the list itself: a toast would be one more notification
   else if (b === 'qs') { hiddenQs[cur] = false; qsOpen[cur] = true; drawLog(); requestAnimationFrame(() => seeEl($('log').querySelector('.card.qpin'))); }
-  else { const n = BOTSHOW[+b], i = BOTN.indexOf(n); if (i >= 0) BOTN.splice(i, 1); BOTLIST = false; n.act ? n.act[1]() : n.go ? n.go() : toProj(n.pid); }
+  else { const n = BOTSHOW[+b], i = BOTN.indexOf(n); if (i >= 0) BOTN.splice(i, 1); BOTLIST = false; noteDone(n.text); n.act ? n.act[1]() : n.go ? n.go() : toProj(n.pid); }
   botTick(); });
 $('botbub').addEventListener('pointerenter', () => BOTHOV = true);
 $('botbub').addEventListener('pointerleave', () => { BOTHOV = false; BOTN.forEach(n => n.end = Math.max(n.end, Date.now() + 2500)); });
@@ -292,5 +293,5 @@ setInterval(botTick, 300); botTick();
 // shortcut: 30 drawings a second, 12 while idle or asleep, none when he can't be seen or motion is off (then one per mood)
 let botLast = 0, botDrawn = '';
 (function loop(ms) { requestAnimationFrame(loop); if (document.hidden || !botOn() && !$('onbbot')) return;
-  if (!LOOK.motion) { if (botDrawn !== BOTM + NUNREAD) { botDrawn = BOTM + NUNREAD; botDraw(.6); } return; } botDrawn = '';
-  if (ms - botLast < (/Idle|Asleep/.test(BOTM) && !NUNREAD && BOTPOKE < ms / 1e3 && BOTS.shake < ms / 1e3 && !BOTS.spin && Math.abs(BOTS.vy) + Math.abs(BOTS.vd) < 6 ? 80 : 32) || !$('onbbot') && !botVisible() && ms - botLast < 1000) return; botLast = ms; botDraw(ms / 1e3); })(performance.now());
+  if (!LOOK.motion) { if (botDrawn !== BOTM + NURG()) { botDrawn = BOTM + NURG(); botDraw(.6); } return; } botDrawn = '';
+  if (ms - botLast < (/Idle|Asleep/.test(BOTM) && !NURG() && BOTPOKE < ms / 1e3 && BOTS.shake < ms / 1e3 && !BOTS.spin && Math.abs(BOTS.vy) + Math.abs(BOTS.vd) < 6 ? 80 : 32) || !$('onbbot') && !botVisible() && ms - botLast < 1000) return; botLast = ms; botDraw(ms / 1e3); })(performance.now());

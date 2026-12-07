@@ -40,6 +40,12 @@ const TOASTK = {info: ['info', 'var(--accent)'], ok: ['check', 'var(--ok)'], war
 // #284 notification center: every toast → NOTES (newest first, ≤50, localStorage.notes; act fn kept this run only) → the bell Pubbi holds
 let NOTES = []; try { NOTES = JSON.parse(localStorage.notes || '[]'); } catch {} NOTES = NOTES.filter((n, i) => NOTES.findIndex(m => m.text === n.text) === i); // #429 old stacked copies → newest only
 let NUNREAD = NOTES.filter(n => !n.seen).length;
+// Pubbi raises only what needs you: warnings, errors and notices with an action (questions are his own mood); the rest is in the header bell
+const urgent = n => /^(warn|err)$/.test(n.kind) || !!n.act;
+const NURG = () => NOTES.filter(n => !n.seen && urgent(n)).length;
+const nRecount = () => { NUNREAD = NOTES.filter(n => !n.seen).length; notesSave(); try { drawGbar(); } catch {} };
+// doing what a notice asks clears it: seen, gone from Pubbi's bubble
+const noteDone = text => { NOTES.forEach(n => { if (n.text === text) n.seen = 1; }); if (typeof BOTN !== 'undefined') for (let i = BOTN.length; i--;) if (BOTN[i].text === text) BOTN.splice(i, 1); nRecount(); };
 // #402 snooze = S.notify.snooze unix secs (Rust notify() skips desktop/phone too); ∞ = 9999999999
 const snoozed = () => Date.now() / 1000 < (S.notify?.snooze || 0);
 const snooze = s => saveNotify({snooze: s && (s > 1e9 ? s : Math.floor(Date.now() / 1000) + s)});
@@ -66,14 +72,14 @@ function fixIt(text, pid) { pid = pid || cur; if (!pid || !P(pid)) return toast(
 const fixAct = (kind, text, pid) => /^(warn|err)$/.test(kind) ? ['Fix it', () => fixIt(text, pid)] : null;
 NOTES.forEach(n => { if (typeof n.act?.[1] !== 'function') n.act = fixAct(n.kind, n.text, n.pid); }); // buttons don't survive a reload: warnings get Fix it back
 function toast(text, kind = 'info', act, log = true, go, pid = EVPID || (typeof cur === 'undefined' ? '' : cur)) {
-  if (!act && act !== 0) act = fixAct(kind, text, pid); // pid = the project it is about. act = [label, fn] → button, stays 20s; log false = popup only (ⓘ help); go = fn that opens the toast's source on click
+  if (!act && act !== 0) act = fixAct(kind, text, pid); if (act) { const f = act[1]; act = [act[0], () => { noteDone(text); f(); }]; } // pid = the project it is about. act = [label, fn] → button, stays 20s; log false = popup only (ⓘ help); go = fn that opens the toast's source on click
   // #429 same text = one entry: older copy (list + open popup) replaced, never stacked
   if (log) { const o = NOTES.findIndex(n => n.text === text); if (o >= 0) { if (!NOTES[o].seen) NUNREAD--; NOTES.splice(o, 1); }
     NOTES.unshift({text, kind, ts: Date.now(), act, go, pid}); NOTES.length = Math.min(NOTES.length, 50); NUNREAD++; notesSave(); try { drawGbar(); } catch {} } /* toast before S loaded */
   TQ.filter(x => x._t === text).forEach(x => toastOut(x, 1));
   if (snoozed()) return; /* #402 still logged in the bell list, no popup */
   if (kind === 'err') BOTERR = Date.now() + 8000;
-  if (log && botSay({text, kind, act, go, pid, ts: Date.now()}, act ? 20000 : 8000)) return; // Pubbi says it in the chat
+  if (log && urgent({kind, act}) && botSay({text, kind, act, go, pid, ts: Date.now()}, act ? 20000 : 8000)) return; // Pubbi says the urgent ones in the chat; the rest pops up small and waits in the bell
   const [ic, c] = TOASTK[kind] || TOASTK.info, t = Object.assign(document.createElement('div'), {className: 'toast glass in', _t: text, _ms: act ? 20000 : 8000, title: go || pid && pid !== cur ? 'Open' : ''});
   t.innerHTML = `<div class="row" style="gap:10px;align-items:flex-start"><span style="color:${c};flex:none;display:inline-flex">${icon(ic)}</span><span class="grow">${esc(text)}</span>${act ? `<button class="btn sm primary">${esc(act[0])}</button>` : ''}</div>`;
   let box = $('toasts'); if (!box) document.body.append(box = Object.assign(document.createElement('div'), {id: 'toasts', popover: 'manual'}));
@@ -170,7 +176,7 @@ function drawGbar() {
   const bsw = document.querySelector('#rsw [data-t=build]'); // a running build shows on the switch's Build button
   const bt = bd.length ? `Building ${bd.map(x => x.name).join(', ')}${pc == null ? '' : `, about ${pc}%`}` : ''; bb.dataset.bt = bt; if (bsw) { bsw.classList.toggle('bld', !!bd.length); const t = bt || 'Build'; if (bsw.dataset.tip !== t) bsw.dataset.tip = t; }
   const ti = 'More: ' + panelItems().filter(i => i.label).map(i => i.label).join(', '); if (bb.dataset.tip !== ti) bb.dataset.tip = ti; // what the menu really lists
-  put($('gbell'), NUNREAD ? icon(snoozed() ? 'bell-off' : 'bell') + `<i class="gnum">${Math.min(NUNREAD, 99)}</i>` : ''); $('gbell').hidden = !NUNREAD || !p || botOn(); // only where Pubbi isn't
+  put($('gbell'), icon(snoozed() ? 'bell-off' : 'bell') + (NUNREAD ? `<i class="gnum">${Math.min(NUNREAD, 99)}</i>` : '')); $('gbell').hidden = !p; // always in a project: everything lands here, Pubbi only raises the urgent ones
   if (!p) return;
   const u = S.usage[p.account] || {}, l = localUse(u), m = (k, v, t) => v == null ? '' : `<i class="um1 ${k}"><i style="width:${Math.max(4, Math.min(100, v))}%"></i></i>`;
   const tips = [ctx[cur] != null && `Chat memory ${ctx[cur]}%`, l ? `Used ${l}` : '', u.five_hour != null && `5 hours ${u.five_hour}%`, u.seven_day != null && `7 days ${u.seven_day}%`].filter(Boolean).join(' | ');

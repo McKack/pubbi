@@ -171,7 +171,7 @@ body.pvside #log .crow:has(.msg.part.pv) { display:none; } /* the chat column is
 /* Pubbi (bot.js): at the end of the chat, instead of the Working pill */
 #botrow { flex-direction:row; align-items:flex-end; gap:0; margin-top:10px; } #botrow[hidden], .hasbot #log:not(.term) #skel { display:none; }
 #botsvg { width:124px; height:108px; flex:none; margin:0 8px 0 -12px; overflow:visible; cursor:pointer; color:var(--text); }
-:is(#botsvg, #onbbot) .bb { fill:var(--pbody); } :is(#botsvg, #onbbot) .bs { fill:var(--pubbi); } :is(#botsvg, #onbbot) .bh { fill:var(--pbody); } :is(#botsvg, #onbbot) .be { fill:var(--peye); } :is(#botsvg, #onbbot) .bl { fill:none; stroke:var(--peye); stroke-width:11; stroke-linecap:round; }
+:is(#botsvg, #onbbot) .bb { fill:var(--pbody); } :is(#botsvg, #onbbot) .bs { fill:var(--pubbi); } :is(#botsvg, #onbbot) .bh { fill:color-mix(in srgb, var(--pbody) 84%, #000); } /* a shade darker: his hands show against his body */ :is(#botsvg, #onbbot) .be { fill:var(--peye); } :is(#botsvg, #onbbot) .bl { fill:none; stroke:var(--peye); stroke-width:11; stroke-linecap:round; }
 :is(#botbub, .botbub) { position:relative; max-width:min(560px, calc(100% - 140px)); min-width:0; margin:0 0 26px 14px; padding:11px 16px; min-height:44px; overflow-wrap:anywhere; } #botbub.off { visibility:hidden; } #botbub.cloud { padding:17px 24px; margin-left:32px; font-style:italic; color:var(--dim); }
 :is(#botshape, .botshape) { position:absolute; inset:0; width:100%; height:100%; overflow:visible; fill:var(--card); stroke:var(--pubbi); stroke-width:2; stroke-linejoin:round; pointer-events:none; } #bottext, .botbub > div { position:relative; }
 .part .pbody { margin-top:10px; max-height:440px; overflow:auto; } .part .pbody:is([data-part=look], [data-part=notify]) { max-height:none; } .part .pbody .box { border:0; background:none; padding:0; } .part .pbody .box .opt-row { padding-inline:2px; } .part.typing > :not(.bdots), .part:not(.typing) > .bdots { display:none; }
@@ -360,6 +360,7 @@ pre.diff .ctx { color:var(--faint); }
 .card.perm { border-color:color-mix(in srgb, var(--err) 35%, transparent); }
 .card { background:var(--card); border:1px solid var(--line); border-radius:var(--r-lg); padding:16px 18px; box-shadow:var(--shadow); }
 .card.qs { border-color:color-mix(in srgb, var(--accent) 45%, var(--line)); padding:12px 14px; }
+body.pvside.simple #log .crow.claude:has(.card.qs) > .av { display:none; } body.pvside.simple #log .crow.claude:has(.card.qs) .cb { max-width:none; flex:1; } /* beside the preview the questions take the column's full width */
 .card.qs .q { padding:8px 0; } .card.qs.done { box-shadow:none; border-color:var(--line); }
 .q .ans { margin:4px 0 0 28px; white-space:pre-wrap; } .q .ans.dim { font-size:var(--fs); }
 .card h4 { margin:0 0 4px; font-size:var(--fs-md); }
