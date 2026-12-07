@@ -149,16 +149,17 @@ function face(name, px = 32) { name = ROLES[name] || name; // one face per surfa
   const r = n => { h = Math.imul(h ^ h >>> 15, 2246822519) + 0x6D2B79F5 | 0; return ((h ^ h >>> 13) >>> 0) % n; };
   const hue = r(360), kind = r(5), gap = 1.9 + r(3) * .4, d = r(40) / 10; // eye gap varies a little; a random delay so faces don't blink in step
   const cx = 10, cy = 10.6, ey = cy - 1.8, xl = cx - gap - .2, xr = cx + gap + .2; // eyes sit a little above the middle, like Pubbi's
-  const eye = x => [ // Pubbi's rounded pills, round, square, wide, tall
-    `<rect x="${x - 1.3}" y="${cy - 3.8}" width="2.6" height="4" rx=".8"/>`,
-    `<circle cx="${x}" cy="${ey}" r="1.7"/>`,
-    `<rect x="${x - 1.5}" y="${cy - 3.3}" width="3" height="3" rx=".45"/>`,
-    `<ellipse cx="${x}" cy="${ey}" rx="2" ry="1.25"/>`,
-    `<ellipse cx="${x}" cy="${ey}" rx="1.1" ry="2.2"/>`][kind];
+  const eye = (x, k) => [ // Pubbi's rounded pills, round, square, wide, tall; k = size (smaller behind glasses)
+    `<rect x="${x - 1.3 * k}" y="${ey - 2 * k}" width="${2.6 * k}" height="${4 * k}" rx="${.8 * k}"/>`,
+    `<circle cx="${x}" cy="${ey}" r="${1.7 * k}"/>`,
+    `<rect x="${x - 1.5 * k}" y="${ey - 1.5 * k}" width="${3 * k}" height="${3 * k}" rx="${.45 * k}"/>`,
+    `<ellipse cx="${x}" cy="${ey}" rx="${2 * k}" ry="${1.25 * k}"/>`,
+    `<ellipse cx="${x}" cy="${ey}" rx="${1.1 * k}" ry="${2.2 * k}"/>`][kind];
   // glasses (4 in 10): round, square or dark sunglasses, the frame in its own colour
   const gl = r(10) < 4 ? r(3) : -1, gh = r(360), gc = gl === 2 ? 'hsl(0 0% 12%)' : `hsl(${gh} 45% 30%)`;
-  const lens = x => gl === 1 ? `<rect x="${x - 2.1}" y="${ey - 1.8}" width="4.2" height="3.6" rx=".7"/>` : `<circle cx="${x}" cy="${ey}" r="2.1"/>`;
-  const glasses = gl < 0 ? '' : `<g fill="${gl === 2 ? 'hsl(0 0% 10% / .88)' : 'none'}" stroke="${gc}" stroke-width=".55">${lens(xl)}${lens(xr)}<path d="M${xl + 2.1} ${ey - .3}h${xr - xl - 4.2}" fill="none"/></g>`;
+  const L = 2.45, gxl = xl - .3, gxr = xr + .3; // lenses a little bigger than the eyes, set a touch apart
+  const lens = x => gl === 1 ? `<rect x="${x - L}" y="${ey - L * .86}" width="${2 * L}" height="${L * 1.72}" rx=".8"/>` : `<circle cx="${x}" cy="${ey}" r="${L}"/>`;
+  const glasses = gl < 0 ? '' : `<g fill="${gl === 2 ? 'hsl(0 0% 10% / .88)' : 'none'}" stroke="${gc}" stroke-width=".55">${lens(gxl)}${lens(gxr)}<path d="M${gxl + L} ${ey - .3}h${Math.max(.3, gxr - gxl - 2 * L)}" fill="none"/></g>`;
   // in its hands (6 in 10): a keyboard (light or dark, in a colour) or a notepad (spiral or sticky)
   const it = r(10), ih = r(360), st = r(2);
   const keyboard = () => { const kb = st ? `hsl(${ih} 25% 22%)` : `hsl(${ih} 30% 88%)`, key = st ? `hsl(${ih} 20% 60%)` : `hsl(${ih} 20% 55%)`;
@@ -170,7 +171,7 @@ function face(name, px = 32) { name = ROLES[name] || name; // one face per surfa
   const sz = px * 20 / 16; // same outer size as before: the round background shows as a ring (CSS: .pxf)
   return `<svg class="pxf" width="${sz}" height="${sz}" viewBox="0 0 20 20" aria-hidden="true" style="--d:-${d}s">
     <g class="bod" fill="hsl(${hue} 65% 66%)"><circle cx="10" cy="10.4" r="7.4"/>
-    <g class="eyes" fill="hsl(${hue} 30% 22%)">${eye(xl)}${eye(xr)}</g>${glasses}${hands}</g></svg>`;
+    <g class="eyes" fill="hsl(${hue} 30% 22%)">${eye(xl, gl < 0 ? 1 : .72)}${eye(xr, gl < 0 ? 1 : .72)}</g>${glasses}${hands}</g></svg>`;
 }
 // Agents tab: every enabled agent (own helpers + Claude Code's) with its state this session; ran-but-disabled ones too
 // an agent's description cut to its first clause: provider texts can run to a whole paragraph
