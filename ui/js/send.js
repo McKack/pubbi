@@ -145,11 +145,27 @@ function sendNow(pid, {text: t, atts: a, work}, e) {
 function drawQueue() {
   const q = queue[cur] || [], words = m => (bare(m.text).trim().split(/\s+/).slice(0, 5).join(' ') || m.atts.map(x => x.name).join(', ')) + (bare(m.text).trim().split(/\s+/).length > 5 ? '…' : '');
   $('queue').hidden = !q.length;
-  $('qrow').innerHTML = q.map((m, i) => `<span class="qp" title="${esc(bare(m.text))}" onclick="editQueued(${i})"><span class="qi">${icon('clock')}</span>${m.atts?.length ? `<span class="qa" data-tip="${esc(m.atts.map(x => x.name).join(', '))}">${icon('file')}${m.atts.length > 1 ? m.atts.length : ''}</span>` : ''}<span class="qt">${esc(words(m))}</span>
+  $('qrow').innerHTML = q.map((m, i) => `<span class="qp${m.next && !i ? ' next' : ''}" title="${esc(bare(m.text))}" onclick="editQueued(${i})"><span class="qi">${m.next && !i ? icon('up') : icon('clock')}</span>${m.next && !i ? '<span class="qn">Next</span>' : ''}${m.atts?.length ? `<span class="qa" data-tip="${esc(m.atts.map(x => x.name).join(', '))}">${icon('file')}${m.atts.length > 1 ? m.atts.length : ''}</span>` : ''}<span class="qt">${esc(words(m))}</span>
     <button class="ib" title="Edit (↑ in an empty box)" onclick="event.stopPropagation(); editQueued(${i})">${icon('pen')}</button>
-    <button class="ib" title="Send next: first in line when this turn ends" onclick="event.stopPropagation(); queue[cur].unshift(...queue[cur].splice(${i},1)); drawQueue(); keepDraft(cur, true); flushQueue(cur)">${icon('up')}</button>
+    <button class="ib${m.next && !i ? ' on' : ''}" title="${m.next && !i ? 'Up next: goes first when this turn ends' : 'Send now (a picture in it: first when this turn ends)'}" onclick="event.stopPropagation(); qNext(${i})">${icon('up')}</button>
     <button class="ib" title="Remove" onclick="event.stopPropagation(); qDrop(cur, queue[cur].splice(${i},1)[0]); drawQueue(); keepDraft(cur, true)">${icon('trash')}</button></span>`).join('');
   requestAnimationFrame(() => { const r = $('qrow'); $('queue').classList.toggle('over', r.scrollWidth > r.clientWidth + 1); });
+}
+// the arrow on a queued message: to Pubbi now, mid-turn, like a message typed while he works (files go as their paths);
+// pictures can't go mid-turn: then it is marked Next and goes first when the turn ends
+async function qNext(i, pid = cur) {
+  const q = queue[pid] || [], m = q[i]; if (!m) return;
+  q.forEach(x => delete x.next); q.unshift(...q.splice(i, 1)); m.next = true; drawQueue(); keepDraft(pid, true);
+  if (!busy[pid]) return flushQueue(pid);
+  const a = m.atts || [], files = a.filter(x => x.path).map(x => x.path);
+  if (RESTARTING || qWait(pid) || a.some(x => x.data || x.text && !x.path)) return toast(a.some(x => x.data) ? 'Up next: a picture can only go when this turn ends, so it goes first then.' : 'Up next: it goes first when this turn ends.', 'info');
+  const rx = rxNew(pid), t = m.text + noteTxt(a) + (files.length ? `\n\nAttached files (read them as needed):\n${files.map(f => '- ' + f).join('\n')}` : '') + rxTxt(rx);
+  if (!await call('send_mid', {pid, text: t, work: m.work || null}).catch(() => false)) return toast('Up next: Pubbi can\'t take it right now, so it goes first when this turn ends.', 'info');
+  rxTold(pid, rx); if (m.work) P(pid).work = m.work;
+  const j = queue[pid].indexOf(m); if (j >= 0) queue[pid].splice(j, 1); const e = QB.get(m); QB.delete(m);
+  if (e) { e.st = 'read'; logs[pid] = (logs[pid] || []).filter(x => x !== e); saveLog(pid); (USEREL.get(e)?.closest('.crow') || USEREL.get(e))?.remove(); }
+  userEntry(pid, m.text, a, {st: 'read'}); /* at the end of the chat: Pubbi sees it now */
+  if (pid === cur) drawQueue(); keepDraft(pid, true); toast('Sent to Pubbi now: he reads it while he works.', 'ok');
 }
 const qscroll = d => $('qrow').scrollBy({left: d * $('qrow').clientWidth * .8, behavior: 'smooth'});
 // into the composer; what was there comes back after send/cancel
