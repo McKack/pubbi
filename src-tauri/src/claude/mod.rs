@@ -54,6 +54,8 @@ const HANDOVER_RULES: &str = "
   work you can start now. \"## Waiting on the user\" = YOUR OWN ideas needing the user's yes (shown as suggestions): rare,
   only clearly high-value ones, never already in the Queue, done (the change file) or asked by the user. A user's request
   stays in the Queue even while blocked on an answer (skip it until answered; never demote it to Waiting).
+  Each task = one or two lines saying what is LEFT to do: never a log. Finished parts leave it (to the change file),
+  history and how-it-went go to HANDOVER.md or notes, and a task with several separate steps becomes that many tasks.
   HANDOVER.md lets a fresh session resume: goal, current state, how to build and test, gotchas; no task list. Each
   under ~50 lines. If HANDOVER.md (or TODO.md) still has open tasks, move them into TASKS.md. In a git repo
   where these aren't tracked, add them to .git/info/exclude. Finished work goes to the change file, docs/CHANGELOG.md
@@ -158,7 +160,7 @@ dark) plus one accent, the product's own colour (its theme's default, readable o
 sell (half the headline, the strong half of each selling point), the main button, the logo and a soft glow round the first
 screenshot, which shows the same accent; body text stays plain. Minimal, generous space, an Apple Liquid Glass look only on floating parts (header, buttons). No template filler.";
 
-const PREPARE: &str = "Pause here; don't start anything new{why}. Update HANDOVER.md so a fresh session can pick up exactly where you are (goal, what you were doing and how far it got, what is verified and what isn't, gotchas learned). Task list: TASKS.md's Queue (local), or with GitHub issues a progress comment on the issue you're on (it stays open and is resumed first; file no new issues). Put finished work in the change file (docs/CHANGELOG.md, under Unreleased), then call mcp__clauracle__ready as the LAST action.";
+const PREPARE: &str = "Pause here; don't start anything new{why}. Update HANDOVER.md so a fresh session can pick up exactly where you are (goal, what you were doing and how far it got, what is verified and what isn't, gotchas learned). Task list: TASKS.md's Queue (local: rewrite the task you're on to only what's left, one or two lines, split separate steps into their own tasks, drop anything done or stale), or with GitHub issues a progress comment on the issue you're on (it stays open and is resumed first; file no new issues). Put finished work in the change file (docs/CHANGELOG.md, under Unreleased), then call mcp__clauracle__ready as the LAST action.";
 
 const RESUMED: &str = "continue
 

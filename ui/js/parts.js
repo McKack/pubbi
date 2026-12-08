@@ -318,7 +318,12 @@ const inPart = () => !$('onb') && !$('dlg').open && !!$('log').querySelector('.p
    time left; Stop while it runs. The rows are kept in the log entry (saved on each state change, not each tick). DLSEEN = ids this
    page heard from Rust (events, or dl_list at load): a row still "running" that Rust doesn't know stopped when Pubbi closed. */
 const DLSEEN = new Set(), IMGSEEN = new Set(), IMGPV = {};
-call('dl_list').then(l => l.forEach(x => DLSEEN.add(x.id))).catch(() => {});
+/* after a page reload: Rust's rows replace the saved ones (saved only on state changes, so their numbers are old) and the cards redraw;
+   a stuck download sends no events, so without this it read "Pubbi was closed" until it moved again */
+const dlSync = () => call('dl_list').then(l => { l.forEach(x => { DLSEEN.add(x.id); const e = (logs[x.pid] || []).findLast(y => y.part === 'dl' && y.batch === x.batch), i = e ? e.dl.findIndex(r => r.id === x.id) : -1;
+  if (i >= 0) e.dl[i] = {id: x.id, name: x.name, path: x.path, got: x.got, total: x.total, bps: x.bps, state: x.state, err: x.err}; });
+  document.querySelectorAll('.dlp[data-batch]').forEach(c => { const e = (logs[cur] || []).findLast(y => y.part === 'dl' && y.batch === c.dataset.batch); if (e) c.innerHTML = dlHtml(e); }); }).catch(() => {});
+dlSync(); setTimeout(dlSync, 1500); /* again once the chat is drawn */
 const dlSize = b => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(1) + ' MB';
 const dlLeft = s => s < 60 ? 'under a minute left' : s < 3600 ? `about ${Math.round(s / 60)} min left` : `about ${(s / 3600).toFixed(1)} h left`;
 function dlRow(x) {
