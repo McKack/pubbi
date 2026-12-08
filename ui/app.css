@@ -1063,3 +1063,5 @@ body.pvside.simple #botrow:not(.onpv):not(.spk) #botbub:not(.float) { position:a
 /* the queued message marked to go first: solid accent frame, an arrow and the word Next (not colour alone) */
 .qp.next { border:2px solid var(--accent); animation:qnext 1.6s ease-in-out infinite; } .qp .qn { font-size:var(--fs-xs); font-weight:700; color:var(--accent); padding-left:2px; flex:none; } .qp .ib.on { background:var(--accent); color:var(--bg); }
 @keyframes qnext { 50% { box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); } } @media (prefers-reduced-motion: reduce) { .qp.next { animation:none; } }
+/* a Markdown table in a chat message */
+.mdtbl { margin:.4em 0 .7em; overflow-x:auto; max-width:100%; } .mdtbl table { border-collapse:collapse; font-size:.95em; } .mdtbl th, .mdtbl td { border:1px solid var(--line2); padding:4px 10px; text-align:left; vertical-align:top; } .mdtbl th { font-weight:700; background:var(--soft); }

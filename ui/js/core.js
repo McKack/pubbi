@@ -85,15 +85,17 @@ const permN = m => Object.keys(PERMS).indexOf(m) + 1 || '?';
 const PERM_C = ['', '#4ade80', '#60a5fa', '#c084fc', '#fb923c']; // #300 RPG rarity by level 1–5: common grey (default) → uncommon green → rare blue → epic purple → legendary orange
 const PERM_S = {plan: 'Plan', default: 'Ask', acceptEdits: 'Edits', auto: 'Auto', bypassPermissions: 'Bypass'}; // #116 status label; number when narrow (.lb hidden)
 
-// ponytail: tiny markdown (fences, inline code, bold, headings, lists, links); a library when tables matter
+// ponytail: tiny markdown (fences, inline code, bold, headings, lists, links); tables go through mdDoc's
+const MDTBL = /^[ \t]*\|.*\|[ \t]*\n[ \t]*\|[ \t:|-]+\|[ \t]*(?:\n[ \t]*\|.*\|[ \t]*)*/gm;
 function md(src) {
+  const tb = [];
   return src.split(/```([^\n]*)\n?/).map((part, i, a) => i % 2 ? '' /* fence lang */ : i % 4 ? (a[i - 1].trim() === 'tasks' ? sugCards(part) : `<pre><code>${esc(part)}</code></pre>`) :
-    esc(part).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+    esc(part.replace(MDTBL, t => `\n\n\x01${tb.push(`<div class="mdtbl">${mdDoc(t)}</div>`) - 1}\x01\n\n`)).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
       .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="#" data-url="$2">$1</a>')
       .replace(/\[([^\]\n]+)\]\(((?![a-z]+:\/\/)[^)\s<>"&]+\.\w+(?::\d+)?)\)/gi, '<code data-f="$2">$1</code>')
       .replace(/^#{1,4} (.*)$/gm, '<b>$1</b>')
       .replace(/(?:^[ \t]*(?:[-*]|\d+[.)]) .*(?:\n|$))+/gm, l => `<div class="tlist">${l.trim().split('\n').map(x => tli(x.replace(/^\s*(?:[-*]|\d+[.)]) /, ''))).join('')}</div>\n`)
-      .split(/\n{2,}/).map(p => p.trim() && (p.startsWith('<div class="tlist"') ? p : `<p>${p.trim().replace(/\n/g, '<br>')}</p>`)).join('')).join('');
+      .split(/\n{2,}/).map(p => p.trim() && (p.startsWith('<div class="tlist"') || /^\x01\d+\x01$/.test(p.trim()) ? p.trim() : `<p>${p.trim().replace(/\n/g, '<br>')}</p>`)).join('')).join('').replace(/\x01(\d+)\x01/g, (m, k) => tb[k]);
 }
 /* #371 document markdown (Notes tab, Code tab/File viewer for .md): headings, lists (+ [ ]/[x]), quotes, hr, tables, fences (hiCode colour), inline code/bold/italic/strike/links/images.
    ponytail: line-based, no nested lists/quotes beyond indent → margin; add a real parser only if docs need it. Check: node scripts/mddoc-check.js */

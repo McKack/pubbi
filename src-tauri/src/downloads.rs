@@ -136,7 +136,7 @@ fn line(d: &Dl) -> String {
     match d.state.as_str() {
         "done" => format!("- {} done: {} ({})", d.name, d.path, mb(d.got)),
         "err" => format!("- {} failed: {}", d.name, d.err),
-        "stop" => format!("- {} stopped by the user ({} of it kept; download it again to go on)", d.name, mb(d.got)),
+        "stop" => format!("- {} stopped ({} of it kept in {}.part; download it again to go on from there)", d.name, mb(d.got), d.path),
         _ => format!("- {} {}: {}{}", d.name, if d.state == "wait" { "waiting" } else { "downloading" }, mb(d.got), if d.total > 0 { format!(" of {} ({}%)", mb(d.total), d.got * 100 / d.total.max(1)) } else { String::new() }),
     }
 }
@@ -147,6 +147,19 @@ pub(crate) async fn run(app: &AppHandle, st: &Arc<crate::State>, pid: &str, a: &
     let proj = st.project(pid).map(|p| p.path).unwrap_or_default();
     let mut want: Vec<(String, String)> = a["files"].as_array().into_iter().flatten().filter_map(|f| Some((f["url"].as_str()?.trim().to_string(), f["to"].as_str().unwrap_or("").to_string()))).collect();
     if let Some(u) = a["url"].as_str() { want.push((u.trim().to_string(), a["to"].as_str().unwrap_or("").to_string())); }
+    // stop: names, paths or addresses (a part of one is enough), or "all": this project's running and waiting downloads
+    let stop: Vec<String> = match &a["stop"] { Value::String(s) => vec![s.clone()], Value::Array(v) => v.iter().filter_map(|x| x.as_str().map(String::from)).collect(), _ => vec![] };
+    if !stop.is_empty() {
+        let all = stop.iter().any(|s| s.eq_ignore_ascii_case("all"));
+        let hit: Vec<String> = DLS.lock().unwrap().iter().filter(|x| x.pid == pid && (x.state == "run" || x.state == "wait")
+            && (all || stop.iter().any(|s| { let s = s.to_lowercase(); [&x.name, &x.path, &x.url, &x.id].iter().any(|v| v.to_lowercase().contains(&s)) }))).map(|x| x.id.clone()).collect();
+        if hit.is_empty() { return "None of this project's running or waiting downloads matches that.".into() }
+        for (i, f) in STOP.lock().unwrap().iter() { if hit.contains(i) { f.store(true, SeqCst); } }
+        let t = Instant::now();
+        while t.elapsed() < Duration::from_secs(5) && DLS.lock().unwrap().iter().any(|x| hit.contains(&x.id) && (x.state == "run" || x.state == "wait")) { tokio::time::sleep(Duration::from_millis(200)).await; }
+        let mut l = DLS.lock().unwrap();
+        return format!("Stopped:\n{}", l.iter_mut().filter(|x| hit.contains(&x.id)).map(|x| { x.told = true; line(x) }).collect::<Vec<_>>().join("\n"));
+    }
     if want.is_empty() {
         let l: Vec<String> = DLS.lock().unwrap().iter().filter(|x| x.pid == pid).map(line).collect();
         return if l.is_empty() { "No downloads in this project.".into() } else { l.join("\n") };
