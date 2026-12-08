@@ -661,6 +661,7 @@ const webLast = (pid, u) => { if (!u || u === 'about:blank' || WEBLAST[pid] === 
 //   3. the last page it showed (Pubbi restarted): a site as it was; the project's own app when it runs again, else stopped (its Run button),
 //   4. the AI's last site (remembered, or from its browser steps in the chat),
 //   5. the project's own app from its build log.
+const localUp = u => fetch(u, {mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(1500)}).then(() => true, () => false); // refused or silent = not running
 async function pvUrl(pid) {
   if (webUrl[pid]) return webUrl[pid];
   if (webUrl[pid] === undefined) {
@@ -668,6 +669,7 @@ async function pvUrl(pid) {
     if (now && !localPort(now)) return webUrl[pid] = webNav[pid] = now;
     const last = WEBLAST[pid], own = (builds[pid]?.out.match(/https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?[^\s]*/g) || []).pop() || '';
     if (last && !localPort(last)) return webUrl[pid] = last;
+    if (last && await localUp(last)) return webUrl[pid] = last; /* the local page you last saw still runs (another server than the app's own too, e.g. a tool on :8095): that one */
     if (last) return own ? webUrl[pid] = webAuto[pid] = own : '';
     if (!WEBAI[pid]) webAiAt(pid, webAiLog(pid));
     if (WEBAI[pid]) return webUrl[pid] = WEBAI[pid];
