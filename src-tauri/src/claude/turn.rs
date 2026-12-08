@@ -594,7 +594,7 @@ pub(crate) async fn after_turn(app: &AppHandle, st: &Arc<State>, pid: &str, live
                 live.fixed.store(false, SeqCst);
             }
         }
-        let auto = p.cont.starts_with("auto") || (p.cont == "off" && was_handover);
+        let auto = p.cont.starts_with("auto");
         st.with_project(pid, |p| p.ready = true);
         emit(app, "ready", json!({"pid": pid, "ready": true}));
         if restart_self {
@@ -612,6 +612,14 @@ pub(crate) async fn after_turn(app: &AppHandle, st: &Arc<State>, pid: &str, live
         if !auto {
             if !p.questions.is_empty() {
                 emit(app, "questions", json!({"pid": pid, "questions": p.questions}));
+            }
+            // a handover (context limit, Start fresh) clears the context in every mode: it used to wait for Continue, so
+            // your next message went on in the same full session. Nothing starts: that message carries the handover pointer.
+            if was_handover {
+                live.fresh_note.store(true, SeqCst);
+                line(app, pid, "note", "Context cleared and saved in HANDOVER.md. Pubbi waits for your next message.");
+                fresh(app, st, pid, live, None);
+                if p.cont != "off" { st.with_project(pid, |p| p.ready = true); emit(app, "ready", json!({"pid": pid, "ready": true})); } // One at a time: Start still starts the next task
             }
             return; // manual: the Continue button takes it from here
         }
@@ -736,6 +744,7 @@ pub fn fresh(app: &AppHandle, st: &State, pid: &str, live: &Live, cont: Option<S
     live.handing_over.store(false, SeqCst);
     live.first_turn.store(true, SeqCst);
     live.nagged.store(false, SeqCst);
+    if cont.is_some() { live.fresh_note.store(false, SeqCst); } // a Continue brings its own pointer
     let pin = cont.as_deref().map_or(0, pin_of);
     let answers = st.with_project(pid, |p| {
         if pin > 0 { p.work = pin; } // #83 + persisted: a crash/restart/handover resumes this issue first
