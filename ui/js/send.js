@@ -153,20 +153,24 @@ function drawQueue() {
 }
 // the arrow on a queued message: to Pubbi now, mid-turn, like a message typed while he works (files go as their paths);
 // pictures can't go mid-turn: then it is marked Next and goes first when the turn ends
-async function qNext(i, pid = cur) {
+// force (Ctrl+Enter): when it can't reach him mid-turn, the turn is stopped and it goes at once
+async function qNext(i, pid = cur, force = false) {
   const q = queue[pid] || [], m = q[i]; if (!m) return;
   q.forEach(x => delete x.next); q.unshift(...q.splice(i, 1)); m.next = true; drawQueue(); keepDraft(pid, true);
   if (!busy[pid]) return flushQueue(pid);
   const a = m.atts || [], files = a.filter(x => x.path).map(x => x.path);
+  const stop = why => { call('interrupt', {pid}).catch(() => {}); toast(`${why}, so Pubbi stopped the current turn: your message goes right away.`, 'info'); }; /* busy:false then sends the queue, this first */
+  if (force && !RESTARTING && !qWait(pid) && a.some(x => x.data || x.text && !x.path)) return stop('A picture can\'t reach him mid-turn');
   if (RESTARTING || qWait(pid) || a.some(x => x.data || x.text && !x.path)) return toast(a.some(x => x.data) ? 'Up next: a picture can only go when this turn ends, so it goes first then.' : 'Up next: it goes first when this turn ends.', 'info');
   const rx = rxNew(pid), t = m.text + noteTxt(a) + (files.length ? `\n\nAttached files (read them as needed):\n${files.map(f => '- ' + f).join('\n')}` : '') + rxTxt(rx);
-  if (!await call('send_mid', {pid, text: t, work: m.work || null}).catch(() => false)) return toast('Up next: Pubbi can\'t take it right now, so it goes first when this turn ends.', 'info');
+  if (!await call('send_mid', {pid, text: t, work: m.work || null}).catch(() => false)) return force ? stop('He couldn\'t take it mid-turn') : toast('Up next: Pubbi can\'t take it right now, so it goes first when this turn ends.', 'info');
   rxTold(pid, rx); if (m.work) P(pid).work = m.work;
   const j = queue[pid].indexOf(m); if (j >= 0) queue[pid].splice(j, 1); const e = QB.get(m); QB.delete(m);
   if (e) { e.st = 'read'; logs[pid] = (logs[pid] || []).filter(x => x !== e); saveLog(pid); (USEREL.get(e)?.closest('.crow') || USEREL.get(e))?.remove(); }
   userEntry(pid, m.text, a, {st: 'read'}); /* at the end of the chat: Pubbi sees it now */
   if (pid === cur) drawQueue(); keepDraft(pid, true); toast('Sent to Pubbi now: he reads it while he works.', 'ok');
 }
+const FORCE = {}; // pid → the message being sent was Ctrl+Enter: goes now even if the turn has to stop for it
 const qscroll = d => $('qrow').scrollBy({left: d * $('qrow').clientWidth * .8, behavior: 'smooth'});
 // into the composer; what was there comes back after send/cancel
 function editQueued(i) {
@@ -245,6 +249,8 @@ $('prompt').addEventListener('keydown', e => {
   if ((e.key === 'Backspace' || e.key === 'Delete') && !e.ctrlKey && !e.altKey) { const p = $('prompt'), c = p.selectionStart;
     if (c === p.selectionEnd) { const m = e.key === 'Backspace' ? /@\[([^\]\n]+)\]$/.exec(p.value.slice(0, c)) : /^@\[([^\]\n]+)\]/.exec(p.value.slice(c));
       if (m && attAt(m[1]) >= 0) e.key === 'Backspace' ? p.setSelectionRange(c - m[0].length, c) : p.setSelectionRange(c, c + m[0].length); } }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.shiftKey) { e.preventDefault(); $('slash').hidden = true; /* Ctrl+Enter: right away, as in the terminal: what you typed, or else the first queued message */
+    if ($('prompt').value.trim() || atts[cur]?.length) { FORCE[cur] = true; send(true); } else if (queue[cur]?.length) qNext(0, cur, true); else toast('Nothing to send: type a message, or queue one first.', 'info'); return; }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); $('slash').hidden = true; } // #206 value cleared w/o an input event → popup lingered
   if (e.key === 'Tab' && cur) { e.preventDefault(); const k = Object.keys(PERMS), i = k.indexOf(P().mode); setP({mode: k[(i + (e.shiftKey ? k.length - 1 : 1)) % k.length]}); } // #116 Tab/Shift+Tab cycles permission mode (like Claude Code)
   if (e.key === 'ArrowUp' && !hasInput() && queue[cur]?.length) { e.preventDefault(); editQueued(queue[cur].length - 1); }

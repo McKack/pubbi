@@ -344,6 +344,7 @@ async function janitorNow() { const pid = cur; addEntry(pid, {kind: 'note', text
   const n = await call('janitor').catch(e => (toast(`Storage Janitor failed: ${e}`, 'err'), -1)); if (n < 0) return;
   addEntry(pid, {kind: 'note', text: n ? `Storage Janitor freed ${mb(n)} (old build caches, Claude Code versions, temp files).` : 'Storage Janitor found nothing to remove.'}); }
 function send(nodup) {
+  const force = FORCE[cur]; delete FORCE[cur]; /* Ctrl+Enter */
   let t = unpad($('prompt').value); const a = atts[cur] || [];
   if (!a.length && !editing[cur] && /^\s*!\s*\S/.test(t) && !t.includes('\n')) { $('prompt').value = ''; grow(); keepDraft(); return bangDo(cur, t.trim().slice(1).trim()); } // !command: runs here, as in Claude Code
   if (!a.length && !editing[cur] && t.trim() && !/^\s*\/image\b/i.test(t) && rulesDo(t.trim())) { $('prompt').value = ''; grow(); keepDraft(); return; } // rules first: asks about the app itself
@@ -392,6 +393,7 @@ function send(nodup) {
     if (!qw && !slash && busy[pid] && !RESTARTING && !a.length && !ed && await call('send_mid', {pid, text: text + rxTxt(rx), work: m.work || null}).catch(() => false)) { // CLI feel: reaches Pubbi mid-turn
       rxTold(pid, rx);
       if (m.work) P(pid).work = m.work; if (opt?.log) { reBub(opt, text, a); tick(opt, 'read'); } }
+    else if (force && busy[pid] && !RESTARTING && !qw) { q.unshift(m); if (opt?.log) { reBub(opt, text, a); tick(opt, 'queue'); QB.set(m, opt); } qNext(0, pid, true); }
     else if (busy[pid] || RESTARTING || qw) { q.splice(ed ? ed.i : q.length, 0, m); /* an edited one goes back to its place */ if (opt?.log) { reBub(opt, text, a); tick(opt, 'queue'); QB.set(m, opt); } }
     else sendNow(pid, m, opt?.log && opt);
     if (pid === cur) drawQueue();

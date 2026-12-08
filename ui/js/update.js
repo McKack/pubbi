@@ -64,7 +64,7 @@ function drawChrome() {
   drawGbar();
   const sendBtn = $('send');
   sendBtn.innerHTML = busy[cur] && !hasInput() ? icon('stop') : icon('up');
-  sendBtn.title = busy[cur] && !hasInput() ? 'Stop' : 'Send (Enter)';
+  sendBtn.title = busy[cur] && !hasInput() ? 'Stop' : busy[cur] ? 'Send (Enter: he reads it while he works | Ctrl+Enter: right away, stopping him if needed)' : 'Send (Enter)';
 }
 // session timers per project (this computer): you = time active in the app (input within the last 2 min, window focused),
 // ai = time Claude worked, total = time either was going. Reset with a fresh session. Shown at the end of the status row.
