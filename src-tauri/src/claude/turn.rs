@@ -696,7 +696,7 @@ pub(crate) fn auto_continue(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
         return; // ready stays: answer_questions → continue_now
     }
     let agents = st.cfg.lock().unwrap().agents_auto; // read first: the lock must not be held while gh runs (the window waits for it)
-    let msg = cont_text(&p, agents); // ponytail: blocking gh call on a runtime worker (~1s, once per session)
+    let msg = if p.cont == "off" { Some(CONTINUE_ONE.to_string()) } else { cont_text(&p, agents) }; // ponytail: blocking gh call on a runtime worker (~1s, once per session); off = only a handover gets here: finish that task, nothing more
     // gh failing (logged out, token revoked) → generic continue; twice in a row = endless empty sessions burning tokens → pause
     let blind = msg.as_deref().is_some_and(|m| m.starts_with(CONTINUE_ISSUES) && pin_of(m) == 0);
     if live.blind.swap(blind, SeqCst) && blind {
