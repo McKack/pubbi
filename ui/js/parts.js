@@ -422,9 +422,9 @@ async function nextPress(d, ev) { const b = ev.target.closest('[data-do]'), e = 
   if (b.dataset.do !== 'go') return;
   const p = (e.pick || []).filter(k => e.steps[k] && !e.got?.[k]); if (!p.length) return;
   let started = false;
-  p.forEach((k, i) => { const x = e.steps[k];
-    if (!i && !busy[pid] && !RESTARTING) { sendNow(pid, {text: x.task, atts: []}); started = true; (e.got ||= {})[k] = 'Started.'; }
-    else { (queue[pid] ||= []).push({text: x.task, atts: []}); (e.got ||= {})[k] = `In the queue as number ${started ? i : i + 1}.`; } });
+  p.forEach((k, i) => { const x = e.steps[k]; const text = x.task.toLowerCase().includes(x.label.toLowerCase()) ? x.task : `${x.label}: ${x.task}`; /* the bubble starts with the name you clicked, not only the AI's wording of it */
+    if (!i && !busy[pid] && !RESTARTING) { sendNow(pid, {text, atts: []}); started = true; (e.got ||= {})[k] = 'Started.'; }
+    else { (queue[pid] ||= []).push({text, atts: []}); (e.got ||= {})[k] = `In the queue as number ${started ? i : i + 1}.`; } });
   e.steps.forEach((x, k) => { if (!e.got?.[k]) e.got[k] = 'Not now.'; });
   delete e.pick; if (pid === cur) drawQueue(); keepDraft(pid, true); redraw();
   toast(started ? (p.length > 1 ? `Started: ${e.steps[p[0]].label}. ${p.length - 1} more wait in the queue.` : `Started: ${e.steps[p[0]].label}.`) : `${p.length} in the queue: ${p.length > 1 ? 'they start' : 'it starts'} after the current reply.`, 'ok'); }
