@@ -166,10 +166,6 @@ Pubbi restarted while you were working (a restart you asked for, an update, or a
 
 pub const CONTINUE: &str = "continue\n\nThis is a fresh session (Pubbi cleared the context). Read HANDOVER.md and \
 TASKS.md at the project root and carry on with the next step.";
-// Just chat (cont off): a handover mid-task only finishes that one task; the task list is the user's to start
-pub const CONTINUE_ONE: &str = "continue\n\nThis is a fresh session (Pubbi cleared the context). Read HANDOVER.md and \
-finish only the work that was in progress when the context was cleared. If it is already done, say so in one line and stop. \
-Don't start any other task from TASKS.md or anywhere else: the user starts those.";
 // #87: nothing queued but user text rides along (answers) → no TASKS.md/task wording because issue mode has no TASKS.md
 pub const CONTINUE_BARE: &str = "continue\n\nThis is a fresh session (Pubbi cleared the context). Read HANDOVER.md \
 for context; no tasks are open, so handle the message below.";
@@ -300,6 +296,8 @@ pub struct Live {
     pub conn: Mutex<Option<Arc<Conn>>>,
     pub oc: Mutex<Option<Arc<opencode::Server>>>, // OpenCode accounts (provider "opencode"): the engine instead of a Conn
     pub armed: AtomicBool,        // ready was called this turn
+    pub fresh_note: AtomicBool,   // Just chat: the context was cleared and nothing was sent; the user's next message gets the handover pointer
+    pub stopped: AtomicBool,      // the user pressed Stop: this turn's end starts no handover
     pub handing_over: AtomicBool, // Pubbi asked for a handover (context limit / Clear & continue)
     first_turn: AtomicBool,   // a fresh session already past the context limit must not hand over forever
     nagged: AtomicBool,       // pin refusal already sent → 2nd ready goes through (AI insists: blocked/waiting)

@@ -169,6 +169,8 @@ pub(crate) fn send(app: AppHandle, st: St, pid: String, text: String, images: Op
     let text = if files.is_empty() { text } else {
         format!("{text}\n\nAttached files (read them as needed):\n{}", files.iter().map(|f| format!("- {f}")).collect::<Vec<_>>().join("\n"))
     };
+    // the first message after a Just chat handover: the fresh session learns where things stand
+    let text = if live.fresh_note.swap(false, SeqCst) && !text.trim_start().starts_with('/') { format!("{}\n\n{text}", "(Pubbi cleared the context; HANDOVER.md has where things stood. Read it if this message needs it, then answer just this message and start nothing else.)") } else { text };
     if images.is_empty() {
         return live.inbox.push(Input::Msg(text));
     }
@@ -251,6 +253,7 @@ pub(crate) async fn send_mid(st: St<'_>, pid: String, text: String, work: Option
 
 #[tauri::command]
 pub(crate) async fn interrupt(st: St<'_>, pid: String) -> R<()> {
+    if let Some(l) = st.live.lock().unwrap().get(&pid) { l.stopped.store(true, std::sync::atomic::Ordering::SeqCst); }
     let (conn, oc) = st.live.lock().unwrap().get(&pid).map(|l| (l.conn.lock().unwrap().clone(), l.oc.lock().unwrap().clone())).unwrap_or_default();
     if let Some(o) = oc { claude::Backend::interrupt(&*o).await?; }
     if let Some(c) = conn {

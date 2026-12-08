@@ -468,6 +468,11 @@ pub fn resume_interrupted(app: &AppHandle, st: &Arc<State>) {
         .map(|p| p.id.clone()).collect();
     for pid in cut {
         let live = session(app, st, &pid);
+        if st.project(&pid).is_some_and(|p| p.cont == "off") { // Just chat: nothing runs on its own, a restart included
+            st.with_project(&pid, |p| p.working = false);
+            line(app, &pid, "note", "Pubbi restarted mid-turn. Just chat is on, so he waits: tell him to carry on if you want that.");
+            continue;
+        }
         if !limit_route(app, st, &pid, &live) { continue; } // all at a limit: resumes at the reset, not into the wall
         live.inbox.push(Input::Msg(RESUMED.into()));
         line(app, &pid, "note", "Pubbi restarted mid-turn: resuming");

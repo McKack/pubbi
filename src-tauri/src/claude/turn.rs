@@ -632,11 +632,12 @@ pub(crate) async fn after_turn(app: &AppHandle, st: &Arc<State>, pid: &str, live
         let pct = r["percentage"].as_f64().unwrap_or(0.0);
         let max = r["totalTokens"].as_f64().filter(|_| pct > 0.0).map(|t| (t * 100.0 / pct).round()); // window size, for the saved-tokens cap
         emit(app, "status", json!({"pid": pid, "context": pct.round(), "tokens": r["totalTokens"], "max": max}));
-        if p.context_limit > 0.0 && pct >= p.context_limit && !live.first_turn.load(SeqCst) {
+        if p.context_limit > 0.0 && pct >= p.context_limit && !live.first_turn.load(SeqCst) && !live.stopped.load(SeqCst) {
             prepare(app, live, pid, &format!(": the context window is at {}%", pct.round()));
         }
     }
     live.first_turn.store(false, SeqCst);
+    live.stopped.store(false, SeqCst);
     // the user's ask held the run (auto_continue below): it is answered or filed now, so the run goes on, unless more of theirs waits
     resume_held(app, st, pid, live);
 }
@@ -688,6 +689,12 @@ pub(crate) fn auto_continue(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
     HELD.lock().unwrap().remove(pid);
     if !limit_route(app, st, pid, live) { return; } // ready stays: resumes at the reset (or Continue)
     let p = st.project(pid).unwrap();
+    // Just chat: a handover only clears the context; nothing starts until the user writes (their next message carries the handover pointer)
+    if p.cont == "off" {
+        live.fresh_note.store(true, SeqCst);
+        line(app, pid, "note", "Context cleared and saved in HANDOVER.md. Pubbi waits for your next message.");
+        return fresh(app, st, pid, live, None);
+    }
     // #9/#67: ANY open question pauses the run (auto only; auto_answer holds them by design) ∵ a clear while the card
     // is up = card gone + work goes on without the user → answering the last one resumes it
     if p.cont != "auto_answer" && !p.questions.is_empty() { // #220: off+handover too
@@ -696,7 +703,7 @@ pub(crate) fn auto_continue(app: &AppHandle, st: &Arc<State>, pid: &str, live: &
         return; // ready stays: answer_questions → continue_now
     }
     let agents = st.cfg.lock().unwrap().agents_auto; // read first: the lock must not be held while gh runs (the window waits for it)
-    let msg = if p.cont == "off" { Some(CONTINUE_ONE.to_string()) } else { cont_text(&p, agents) }; // ponytail: blocking gh call on a runtime worker (~1s, once per session); off = only a handover gets here: finish that task, nothing more
+    let msg = cont_text(&p, agents); // ponytail: blocking gh call on a runtime worker (~1s, once per session)
     // gh failing (logged out, token revoked) → generic continue; twice in a row = endless empty sessions burning tokens → pause
     let blind = msg.as_deref().is_some_and(|m| m.starts_with(CONTINUE_ISSUES) && pin_of(m) == 0);
     if live.blind.swap(blind, SeqCst) && blind {
