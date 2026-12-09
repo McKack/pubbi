@@ -600,6 +600,8 @@ function addEntry(pid, e) {
   if (busy[pid] && (wrap ? !hand[pid] : e.kind === 'tool' && !isProcess(e) && hand[pid] === 'soft')) { hand[pid] = wrap ? 'soft' : false; if (pid === cur) drawChrome(); }
   e.ts ||= new Date().toISOString(); // all kinds: #214 report timeline/worked time
   { const l = logs[pid] ||= []; if (e.part !== 'preview' && pvPinned(pid)) l.splice(l.length - 1, 0, e); else l.push(e); } saveLog(pid); // a running preview stays the newest: new entries go in above it
+  // an open Next steps card follows the reply's own text ("the button below"): it moves under each later text of the same turn
+  let nx = null; if (e.kind === 'claude') { const l = logs[pid], i = l.indexOf(e); for (let k = i - 1; k >= 0 && l[k].kind !== 'user'; k--) if (l[k].part === 'next') { if (nextOpen(l[k])) { nx = l.splice(k, 1)[0]; l.splice(i, 0, nx); saveLog(pid); } break; } }
   if (e.kind === 'note' && !e.act) { const l = logs[pid], i = l.findLastIndex(x => x.act === 'rep'), r = i >= 0 && REPS[l[i].rid]; // #363 notes right after Done (commit, stage…) = same work run → into its report
     if (r && l.slice(i + 1).every(x => x.kind === 'note')) { (r.notes ||= []).push({ts: e.ts, text: e.text}); r.t1 = e.ts; call('report_save', {pid, rep: r}).catch(() => {}); } }
   if (e.kind === 'tool' && /^(Edit|MultiEdit|Write|NotebookEdit)\b/.test(toolName(e)) && (e.detail?.file_path || e.detail?.notebook_path)) {
@@ -610,6 +612,7 @@ function addEntry(pid, e) {
   const log = $('log'), box = log.querySelector('.col'), stick = atEnd();
   box.querySelector('#empty')?.remove(); const lv = $('live'); (lv?.closest('.crow') || lv)?.remove();
   box._swap = !!lv && e.kind === 'claude'; put(box, e); box._swap = false; // final text replacing the streamed one: hatched already
+  if (nx) { const r = [...box.querySelectorAll('.nextp')].find(d => d._e === nx)?.closest('.crow'); if (r) box.appendChild(r); }
   if (live[pid]) box.appendChild(liveEl(pid));
   pvPin(box); toEnd(stick, 1);
   if (stick && logs[pid].length - (box._from || 0) > LOGSTEP + 100) { delete LOGN[pid]; drawLog(); } /* at the end and grown well past the limit: drop the oldest again */
